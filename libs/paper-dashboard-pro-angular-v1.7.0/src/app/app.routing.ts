@@ -33,7 +33,9 @@ export const AppRoutes: Routes = [{
         },{
             path: 'calendar',
             loadChildren:() => import( './calendar/calendar.module').then(x=>x.CalendarModule)
-        },{
+        },
+        { path: 'blogs', loadChildren: () => import('./blogs/blogs.module').then(m => m.BlogsModule) },
+        {
             path: '',
             loadChildren:() => import( './userpage/user.module').then(x=>x.UserModule)
         },{
@@ -42,6 +44,12 @@ export const AppRoutes: Routes = [{
         },{
             path: '',
             loadChildren:() => import( './widgets/widgets.module').then(x=>x.WidgetsModule)
+        },{
+            path: 'blog',
+            loadChildren:() => import( './blogs/blogs.module').then(x=>x.BlogsModule)
+        },{
+            path: 'treePages',
+            loadChildren:() => import( './tree-pages/treePages.module').then(x=>x.TreePagesModule)
         }]
         },{
             path: '',

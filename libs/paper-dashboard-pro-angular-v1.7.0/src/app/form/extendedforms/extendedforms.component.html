@@ -37,31 +37,57 @@
               <div class="row">
                 <div class="col-md-4">
                   <p class="category">Default</p>
-                  <bSwitch [switch-on-color]="'primary'" [switch-off-color]="'primary'">
-                  </bSwitch>
-                  <bSwitch [switch-on-color]="'primary'" [switch-off-color]="'primary'" [(ngModel)]="state_default">
-                  </bSwitch>
+                  <div class="d-flex flex-row">
+                    <div class="onOff">
+                      <div class="custom-control custom-switch">
+                        <input type="checkbox" class="custom-control-input" id="customSwitch1">
+                        <label class="custom-control-label" for="customSwitch1"></label>
+                      </div>
+                    </div>
+                    <div class="ml-5 onOff">
+                      <div class="custom-control custom-switch ">
+                        <input type="checkbox" class="custom-control-input" id="customSwitch2" checked>
+                        <label class="custom-control-label" for="customSwitch2"></label>
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
                 <div class="col-md-4">
                   <p class="category">Plain</p>
-                  <bSwitch [switch-on-color]="'primary'" [switch-off-color]="'primary'" [switch-off-text]="' '"
-                    [switch-on-text]="' '">
-                  </bSwitch>
-                  <bSwitch [switch-on-color]="'primary'" [switch-off-color]="'primary'" [switch-off-text]="' '"
-                    [switch-on-text]="' '" [(ngModel)]="state_plain">
-                  </bSwitch>
+                  <div class="d-flex flex-row">
+                    <div class="plain">
+                      <div class="custom-control custom-switch">
+                        <input type="checkbox" class="custom-control-input" id="customSwitch3">
+                        <label class="custom-control-label" for="customSwitch3"></label>
+                      </div>
+                    </div>
+                    <div class="ml-5 plain">
+                      <div class="custom-control custom-switch">
+                        <input type="checkbox" class="custom-control-input" id="customSwitch4" checked>
+                        <label class="custom-control-label" for="customSwitch4"></label>
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
 
                 <div class="col-md-4">
                   <p class="category">With Icons</p>
-                  <bSwitch [switch-on-color]="'primary'" [switch-off-color]="'primary'" [switch-off-text]="'&#x2715;'"
-                    [switch-on-text]="'&#x2714;'">
-                  </bSwitch>
-                  <bSwitch [switch-on-color]="'primary'" [switch-off-color]="'primary'" [switch-off-text]="'&#x2715;'"
-                    [switch-on-text]="'&#x2714;'" [(ngModel)]="state_with_icons">
-                  </bSwitch>
+                  <div class="d-flex flex-row">
+                    <div class="icons">
+                      <div class="custom-control custom-switch">
+                        <input type="checkbox" class="custom-control-input" id="customSwitch5">
+                        <label class="custom-control-label" for="customSwitch5"></label>
+                      </div>
+                    </div>
+                    <div class="ml-5 icons">
+                      <div class="custom-control custom-switch">
+                        <input type="checkbox" class="custom-control-input" id="customSwitch6" checked>
+                        <label class="custom-control-label" for="customSwitch6"></label>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>

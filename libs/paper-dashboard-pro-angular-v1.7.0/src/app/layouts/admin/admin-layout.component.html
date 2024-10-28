@@ -3,10 +3,10 @@
     <div class="sidebar" data-color="brown" data-active-color="danger">
         <sidebar-cmp></sidebar-cmp>
     </div>
-    <div class="main-panel">
+    <div class="main-panel d-flex flex-column min-vh-100">
         <navbar-cmp></navbar-cmp>
         <router-outlet></router-outlet>
-        <div *ngIf="!isMap()">
+        <div *ngIf="!isMap()" class="mt-auto w-100 p-3">
             <footer-cmp></footer-cmp>
         </div>
     </div>

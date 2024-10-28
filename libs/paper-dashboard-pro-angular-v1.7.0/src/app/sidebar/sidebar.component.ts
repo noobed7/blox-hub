@@ -24,7 +24,20 @@ export const ROUTES: RouteInfo[] = [{
         title: 'Dashboard',
         type: 'link',
         icontype: 'nc-icon nc-bank'
-    },{
+    },
+    {
+        path: '/blog',
+        title: 'Blog',
+        type: 'link',
+        icontype: 'nc-icon nc-single-copy-04'
+    },
+    {
+        path: '/treePages',
+        title: 'Pages',
+        type: 'link',
+        icontype: 'nc-icon nc-single-copy-04'
+    },
+    {
         path: '/components',
         title: 'Components',
         type: 'sub',

@@ -1,0 +1,15 @@
+::ng-deep .jodit .jodit_wysiwyg {
+    text-align: left !important; /* Default alignment */
+}
+
+::ng-deep .jodit .jodit_wysiwyg[style*="text-align: center"] {
+    text-align: center !important;
+}
+
+::ng-deep .jodit .jodit_wysiwyg[style*="text-align: right"] {
+    text-align: right !important;
+}
+
+::ng-deep .jodit .jodit_wysiwyg[style*="text-align: justify"] {
+    text-align: justify !important;
+}
