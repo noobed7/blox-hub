@@ -1,0 +1,95 @@
+
+.tree ul {
+    list-style-type: none;
+    margin: 0;
+}
+
+.node-header {
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    margin-bottom: 5px;
+    border: 1px solid lightgray;
+    border-radius: 4px;
+    padding: 10px;
+    width: 100%;
+}
+
+.d-flex {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.toggle-icon {
+    width: 15px;
+    display: inline-block;
+    text-align: center;
+    cursor: pointer;
+}
+
+.node-icon {
+    margin-right: 8px;
+}
+
+li {
+    margin: 5px 0;
+}
+
+ul {
+    &:not(:first-child) {
+        border-left: 1px dashed #ccc;
+    }
+
+    margin-left: 15px;
+    padding-left: 10px;
+}
+
+.menu {
+    margin-left: auto;
+    position: relative;
+}
+
+.menu-icon {
+    cursor: pointer;
+    padding: 5px;
+    font-weight: bold;
+}
+
+
+.menu-content {
+    position: absolute;
+    top: 20px;
+    right: 0;
+    background-color: white;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+    display: flex;
+    flex-direction: column;
+    z-index: 1033;
+    width: 120px;
+}
+
+.menu-content.position-above {
+    top: auto;
+    bottom: 20px; /* Adjust this as needed */
+}
+
+.menu-content button {
+    background: none;
+    border: none;
+    padding: 8px 12px;
+    cursor: pointer;
+    text-align: left;
+}
+
+.menu-content button:hover {
+    background-color: #f0f0f0;
+}
+
+.input-txt {
+    width: 100%;
+    outline: none;
+    border: none;
+}

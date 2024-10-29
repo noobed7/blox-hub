@@ -3,13 +3,13 @@ import { RouterModule } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
-import { NguiMapModule} from '@ngui/map';
 
 import { MapsRoutes } from './maps.routing';
 
 import { FullScreenMapsComponent } from './fullscreenmap/fullscreenmap.component';
 import { GoogleMapsComponent } from './googlemaps/googlemaps.component';
 import { VectorMapsComponent } from './vectormaps/vectormaps.component';
+import { GoogleMapsModule } from '@angular/google-maps';
 
 
 @NgModule({
@@ -17,7 +17,7 @@ import { VectorMapsComponent } from './vectormaps/vectormaps.component';
         CommonModule,
         RouterModule.forChild(MapsRoutes),
         FormsModule,
-        NguiMapModule.forRoot({apiUrl: 'https://maps.google.com/maps/api/js?key=YOUR_KEY_HERE'})
+        GoogleMapsModule
     ],
     declarations: [
         FullScreenMapsComponent,

@@ -192,3 +192,124 @@
   outline: none;
   display: none;
 }
+
+.custom-switch .custom-control-label:before{
+  width: 3.75rem;
+    height: 26px;
+    border-radius: 18px;
+    background: #cfcfca !important;
+    border-color: transparent;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    text-align: right;
+    display: flex;
+    align-items: center;
+    text-indent: 29px;
+    color: #fff;
+    font-size: 11px;
+    line-height: 15px;
+    content: '';
+}
+
+.custom-switch .custom-control-input + .custom-control-label:after{
+  width: 22px;
+  height: 22px;
+  border-radius: 18px;
+  background: #fff;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  transition: transform .3s ease-in-out, background-color 0.3s ease-in-out, border-color 0.3s ease-in-out, box-shadow .3s ease-in-out;
+}
+
+.custom-control-input:checked~.custom-control-label:before{
+  background: #7a9e9f !important;
+  border-color: transparent;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  /* content: "ON"; */
+  justify-content: start;
+  text-indent: 9px;
+}
+
+.custom-switch .custom-control-input:checked~.custom-control-label:after{
+  transform: translate(33px);
+}
+
+.onOff .custom-control-input:checked~.custom-control-label:before {
+  content: "ON";
+}
+
+.onOff .custom-switch .custom-control-label:before {
+  content: "OFF";
+}
+
+.icons .custom-control-input:checked~.custom-control-label::before{
+  content: "\2714";
+  text-indent: 12px;
+}
+
+.icons .custom-switch .custom-control-label:before {
+  content: "\2716";
+  text-indent: 37px;
+}
+
+.plain .custom-control-input:checked~.custom-control-label:before {
+  content: "";
+}
+
+.plain .custom-switch .custom-control-label:before {
+  content: "";
+}
+
+.main-content google-map .map-container {
+  width: 100vw !important;
+  height: 100vh !important;
+}
+
+.card-body google-map .map-container {
+  width: 100% !important;
+}
+
+table tr td{
+  border: 1px solid var(--jd-color-border);
+  min-width: 2em;
+  padding: .4em;
+  -webkit-user-select: text;
+  user-select: text;
+  vertical-align: middle;
+}
+
+ngb-modal-backdrop {
+  z-index: 1050 !important;
+}
+
+/* For Webkit browsers */
+::-webkit-scrollbar {
+  width: 8px; /* Set the scrollbar width */
+}
+
+/* Track styling */
+::-webkit-scrollbar-track {
+  background: transparent; /* Background of the scrollbar track */
+}
+
+/* Handle (thumb) styling */
+::-webkit-scrollbar-thumb {
+  background-color: #aaa; /* Color of the scrollbar handle */
+  border-radius: 10px; /* Rounded corners */
+}
+
+/* Handle on hover */
+::-webkit-scrollbar-thumb:hover {
+  background-color: #aaa; /* Darker color on hover */
+}
+
+
+.toast-container {
+  position: fixed;        /* Keep the toast in a fixed position */
+  top: 1rem;             /* Distance from the top */
+  left: 50%;             /* Position from the left */
+  transform: translateX(-50%); /* Center horizontally */
+  z-index: 1050;         /* Ensure it stays on top of other content */
+  padding: 1rem;         /* Optional padding around the toast */
+}
