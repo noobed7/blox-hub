@@ -26,12 +26,11 @@ import { findNodeById } from "../utility/tree.helpers";
   styleUrls: ["./tree.component.scss"],
 })
 export class TreeComponent implements OnInit, AfterViewInit {
-  // Define the class properties
   @ViewChildren("menuContent") menuContents!: QueryList<ElementRef>;
   treeData$: Observable<TreeNode[]>;
   treeData: TreeNode[] = [];
-  showSuccessToaster = signal<boolean>(false); // Property to track success toaster visibility
-  //private variables
+  showSuccessToaster = signal<boolean>(false);
+
   private tempTreeData: TreeNode[] = [];
   private activeMenuIndex: number | null = null;
 
@@ -47,15 +46,12 @@ export class TreeComponent implements OnInit, AfterViewInit {
     }
   }
 
-  // Define the constructor() method to inject the Store and UtilityService dependencies.
   constructor(private store: Store, private _utilityService: UtilityService) {
     this.treeData$ = this.store.select(selectTreeData);
   }
 
-  // Define an ngOnInit() method to handle any additional initialization tasks.
   ngOnInit(): void {
     this.treeData$.subscribe((res) => {
-      // Filter out undefined or null values      
       const filteredTreeData = res ? res.filter((item) => item != null) : [];
       this.treeData = cloneDeep(filteredTreeData);
       this.tempTreeData = cloneDeep(filteredTreeData);
@@ -73,10 +69,7 @@ export class TreeComponent implements OnInit, AfterViewInit {
         );
   }
 
-  // Define an ngAfterViewInit() method to handle any additional initialization tasks.
   ngAfterViewInit(): void {
-    //Called after ngAfterContentInit when the component's view has been initialized. Applies to components only.
-    //Add 'implements AfterViewInit' to the class.
     this.store.subscribe(function (data: unknown) {
       if (data["tree"].tree.entities) {
         const entitiesArray = Object.keys(data["tree"].tree.entities).map(
@@ -89,7 +82,6 @@ export class TreeComponent implements OnInit, AfterViewInit {
     });
   }
 
-  // Define an ngOnDestroy() method to handle any additional cleanup tasks.
   ngOnDestroy(): void {
     this.closeAllMenus();
   }

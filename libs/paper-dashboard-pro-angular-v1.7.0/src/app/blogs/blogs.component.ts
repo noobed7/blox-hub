@@ -73,8 +73,6 @@ export class BlogsComponent {
   }
 
   ngOnInit(): void {
-    //Called after the constructor, initializing input properties, and the first call to ngOnChanges.
-    //Add 'implements OnInit' to the class.
     this.posts$ = this.store.select(selectAllPosts);
     localStorage.getItem("postState")
       ? this.store.dispatch(
@@ -86,8 +84,6 @@ export class BlogsComponent {
   }
 
   ngAfterViewInit(): void {
-    //Called after ngAfterContentInit when the component's view has been initialized. Applies to components only.
-    //Add 'implements AfterViewInit' to the class.
     this.store.subscribe(function (data) {
       if (data["post-data"].posts.entities) {
         const entitiesArray = Object.keys(data["post-data"].posts.entities).map(
@@ -198,7 +194,6 @@ export class BlogsComponent {
     postContent.componentInstance.updatedContent.subscribe(
       (updatedContent: string) => {
         this.postContent.set(updatedContent);
-        // Handle the updated content (e.g., save it or update the UI)
       }
     );
   }

@@ -52,12 +52,6 @@ export class EditorComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-
-  getContent() {
-    const content = this.jodit.value; // Get the content directly from the jodit instance
-    return content;
-  }
-
   setContent() {
     this.jodit.value = this.content;
   }
