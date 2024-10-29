@@ -1,4 +1,4 @@
-import { Component, OnInit, signal, TemplateRef } from '@angular/core';
+import { AfterViewInit, Component, OnInit, signal, TemplateRef } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Store } from '@ngrx/store';
 import { Post } from 'app/models/post.model';
@@ -44,7 +44,7 @@ import { EditorComponent } from "./editor/editor.component";
     ]),
   ],
 })
-export class BlogsComponent {
+export class BlogsComponent implements OnInit, AfterViewInit{
   postContent = signal<string>("");
   postForm: FormGroup;
   posts$: Observable<Post[]>;

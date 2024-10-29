@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, AfterViewInit } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 
@@ -7,7 +7,7 @@ import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
     templateUrl: './post-model.component.html',
 })
 
-export class PostModalComponent {
+export class PostModalComponent implements AfterViewInit{
   @Input() title!: string; // Data passed to modal
   @Input() content!: string ; // Data passed to modal
   sanitizerContent: SafeHtml;
