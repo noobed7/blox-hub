@@ -1,0 +1,38 @@
+<div class="main-content">
+  <div class="row">
+    <div class="col-md-12">
+      <div class="card ">
+        <div class="card-header">
+            <h4 class="card-title">Satellite Map</h4>
+        </div>
+        <div class="card-body ">
+          <google-map 
+          [center]="{lat: 40.748817, lng: -73.985428}" 
+          [zoom]="3" 
+          [mapTypeId]="'satellite'">
+          <map-marker 
+              [position]="{lat: 40.748817, lng: -73.985428}">
+          </map-marker>
+      </google-map>      
+        </div>
+      </div>
+    </div>
+    <div class="col-md-12">
+      <div class="card ">
+        <div class="card-header ">
+          <h4 class='card-title'>Regular Map</h4>
+        </div>
+        <div class="card-body ">
+          <google-map 
+          [center]="{lat: 40.748817, lng: -73.985428}" 
+          [zoom]="13" 
+          >
+          <map-marker 
+              [position]="{lat: 40.748817, lng: -73.985428}">
+          </map-marker>
+      </google-map>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
