@@ -12,6 +12,8 @@ import {NgbToastModule} from '@ng-bootstrap/ng-bootstrap';
 import {PostEffects} from "./effects/post.effects";
 import {EffectsModule} from "@ngrx/effects";
 import {PostService} from "./service/post.service";
+import {NotificationService} from "./service/notification.service";
+import {NotificationEffects} from "./effects/notification.effects";
 
 @NgModule({
     imports: [
@@ -24,10 +26,10 @@ import {PostService} from "./service/post.service";
         }),
         FormsModule,
         NgbToastModule,
-        EffectsModule.forFeature([PostEffects])
+        EffectsModule.forFeature([PostEffects, NotificationEffects])
     ],
     declarations: [BlogsComponent, EditorComponent, PostModalComponent],
-    providers: [PostService],
+    providers: [PostService, NotificationService],
 })
 
 export class BlogsModule {

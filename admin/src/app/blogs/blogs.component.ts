@@ -1,15 +1,16 @@
-import {AfterViewInit, Component, OnInit, signal, TemplateRef} from '@angular/core';
+import {AfterViewInit, Component, OnDestroy, OnInit, signal, TemplateRef} from '@angular/core';
 import {FormBuilder, FormGroup, Validators} from '@angular/forms';
 import {Store} from '@ngrx/store';
 import {Post} from 'app/models/post.model';
-import {Observable} from 'rxjs';
+import {Observable, Subscription} from 'rxjs';
 import {trigger, state, style, transition, animate} from '@angular/animations';
 import {addPost, deletePost, loadPostsSuccess, updatePost} from './store/actions/post.actions';
-import {selectAllPosts} from './store/selectors/post.selectors';
+import {selectAllPosts, selectLoading} from './store/selectors/post.selectors';
 import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
 import {PostModalComponent} from './post-model/post-model.component';
 import Swal from 'sweetalert2';
 import {EditorComponent} from "./editor/editor.component";
+import {NotificationService} from "./service/notification.service";
 
 @Component({
     selector: "blog-cmp",
@@ -44,20 +45,21 @@ import {EditorComponent} from "./editor/editor.component";
         ]),
     ],
 })
-export class BlogsComponent implements OnInit, AfterViewInit {
+export class BlogsComponent implements OnInit, OnDestroy, AfterViewInit {
     postContent = signal<string>("");
     postForm: FormGroup;
     posts$: Observable<Post[]>;
     showForm = signal<boolean>(false); // Property to track form visibility
-    showSuccessToaster = signal<boolean>(false); // Property to track success toaster visibility
-    updatePostContent = signal<boolean>(false); // Property to track update a post content
     selectedPost: Post;
     toast: { template: TemplateRef<any>; classname: string; delay: number };
+    loading$: Observable<boolean>;
+    private loadingSubscription: Subscription;
 
     constructor(
         private fb: FormBuilder,
         private store: Store,
-        private modalService: NgbModal
+        private modalService: NgbModal,
+        public notificationService: NotificationService
     ) {
         this.postForm = this.fb.group({
             id: [""],
@@ -70,6 +72,8 @@ export class BlogsComponent implements OnInit, AfterViewInit {
                 ],
             ],
         });
+
+        this.loading$ = this.store.select(selectLoading);
     }
 
     ngOnInit(): void {
@@ -81,6 +85,27 @@ export class BlogsComponent implements OnInit, AfterViewInit {
                 })
             )
             : this.store.dispatch(loadPostsSuccess({posts: []}));
+        this.loadingSubscription = this.store.select(selectLoading).subscribe(loading => {
+            if (loading) {
+                // Show the loading modal using SweetAlert2
+                Swal.fire({
+                    title: 'Loading...',
+                    allowOutsideClick: false,
+                    didOpen: () => {
+                        Swal.showLoading();
+                    }
+                });
+            } else {
+                // Close the modal when loading is false
+                Swal.close();
+            }
+        });
+    }
+
+    ngOnDestroy(): void {
+        if (this.loadingSubscription) {
+            this.loadingSubscription.unsubscribe();
+        }
     }
 
     ngAfterViewInit(): void {
@@ -96,33 +121,30 @@ export class BlogsComponent implements OnInit, AfterViewInit {
         });
     }
 
-  // Function to submit the post form
-  submitPost() {
-    if (this.postForm.valid) {
-      const postData = {
-        id:
-          this.postForm.value.id !== "" && this.postForm.value.id !== null
-            ? this.postForm.value.id
-            : Math.random().toString(36).substring(7),
-        title: this.postForm.value.title,
-        content: this.postContent(),
-      };
-      if (this.postForm.value.id !== "" && this.postForm.value.id !== null) {
-        this.store.dispatch(
-          updatePost({ post: { changes: postData, id: postData.id } })
-        );
-        this.showSuccessToaster.set(true);
-      } else {
-        this.store.dispatch(addPost({ post: postData }));
-      }
-      this.updatePostContent.set(false);
-      this.postForm.reset();
-      this.showForm.set(false); // Hide the form after submission
+    // Function to submit the post form
+    submitPost() {
+        if (this.postForm.valid) {
+            const postData = {
+                id:
+                    this.postForm.value.id !== "" && this.postForm.value.id !== null
+                        ? this.postForm.value.id
+                        : Math.random().toString(36).substring(7),
+                title: this.postForm.value.title,
+                content: this.postContent(),
+            };
+            if (this.postForm.value.id !== "" && this.postForm.value.id !== null) {
+                this.store.dispatch(
+                    updatePost({post: {changes: postData, id: postData.id}})
+                );
+            } else {
+                this.store.dispatch(addPost({post: postData}));
+            }
+            this.postForm.reset();
+            this.showForm.set(false); // Hide the form after submission
+        }
     }
-  }
 
     resetForm() {
-        this.updatePostContent.set(false);
         this.postContent.set(""); // Clear the post content
         this.showForm.set(!this.showForm());
         this.postForm.reset();
@@ -143,15 +165,6 @@ export class BlogsComponent implements OnInit, AfterViewInit {
         }).then((result) => {
             if (result.value) {
                 this.store.dispatch(deletePost({id: id}));
-                Swal.fire({
-                    title: "Deleted!",
-                    text: "Your post has been deleted.",
-                    icon: "success",
-                    customClass: {
-                        confirmButton: "btn btn-success",
-                    },
-                    buttonsStyling: false,
-                });
             }
         });
     }
@@ -163,7 +176,6 @@ export class BlogsComponent implements OnInit, AfterViewInit {
         });
         this.postContent.set(post.content);
         this.showForm.set(true);
-        this.updatePostContent.set(true);
     }
 
     openPostModal(post: Post) {

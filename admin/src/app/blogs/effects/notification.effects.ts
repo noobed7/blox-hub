@@ -1,0 +1,95 @@
+import {inject, Injectable} from "@angular/core";
+import {Actions, createEffect, ofType} from "@ngrx/effects";
+import {
+    addPostFailure,
+    addPostSuccess, deletePostFailure,
+    deletePostSuccess,
+    updatePostFailure,
+    updatePostSuccess
+} from "../store/actions/post.actions";
+import {tap} from "rxjs/operators";
+import {NotificationService} from "../service/notification.service";
+import Swal from "sweetalert2";
+
+@Injectable()
+export class NotificationEffects {
+
+    private actions$ = inject(Actions);
+    private notificationService = inject(NotificationService)
+
+    successAddPostNotificationEffect$ = createEffect(() =>
+            this.actions$.pipe(
+                ofType(addPostSuccess),
+                tap(() => {
+                    this.notificationService.showSuccess("Post added successfully");
+                })
+            ),
+        {dispatch: false}
+    );
+
+    errorAddPostNotificationEffect$ = createEffect(() =>
+            this.actions$.pipe(
+                ofType(addPostFailure),
+                tap(() => {
+                    this.notificationService.showError("Failed to add post");
+                })
+            ),
+        {dispatch: false}
+    );
+
+    successUpdatePostNotificationEffect$ = createEffect(() =>
+            this.actions$.pipe(
+                ofType(updatePostSuccess),
+                tap(() => {
+                    this.notificationService.showSuccess("Post updated successfully");
+                })
+            ),
+        {dispatch: false}
+    );
+
+    errorUpdateNotificationEffect$ = createEffect(() =>
+            this.actions$.pipe(
+                ofType(updatePostFailure),
+                tap(() => {
+                    this.notificationService.showError("Failed to update post");
+                })
+            ),
+        {dispatch: false}
+    );
+
+    successDeletePostNotificationEffect$ = createEffect(() =>
+            this.actions$.pipe(
+                ofType(deletePostSuccess),
+                tap(() => {
+                    Swal.fire({
+                        title: "Deleted!",
+                        text: "Your post has been deleted.",
+                        icon: "success",
+                        customClass: {
+                            confirmButton: "btn btn-success",
+                        },
+                        buttonsStyling: false,
+                    });
+                })
+            ),
+        {dispatch: false}
+    );
+
+    errorDeletePostNotificationEffect$ = createEffect(() =>
+            this.actions$.pipe(
+                ofType(deletePostFailure),
+                tap(() => {
+                    Swal.fire({
+                        title: "Error!",
+                        text: "Your post could not be deleted.",
+                        icon: "error",
+                        customClass: {
+                            confirmButton: "btn btn-danger",
+                        },
+                        buttonsStyling: false,
+                    });
+                })
+            ),
+        {dispatch: false}
+    );
+}

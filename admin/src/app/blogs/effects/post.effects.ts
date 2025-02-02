@@ -12,6 +12,7 @@ import {
     updatePostSuccess
 } from "../store/actions/post.actions";
 import {PostService} from "../service/post.service";
+import Swal from "sweetalert2";
 
 @Injectable()
 export class PostEffects {
@@ -25,8 +26,8 @@ export class PostEffects {
             ofType(addPost),
             mergeMap(action =>
                 this.postService.addPost(action.post).pipe(
-                    map((postFromApi: Post) => addPostSuccess({post: {...postFromApi, id: action.post.id}})),
-                    catchError(error => of(addPostFailure({error})))
+                    map((postFromApi: Post) => addPostSuccess({ post: { ...postFromApi, id: action.post.id } })),
+                    catchError(error => of(addPostFailure({ error })))
                 )
             )
         )
@@ -38,9 +39,7 @@ export class PostEffects {
             ofType(updatePost),
             mergeMap(action =>
                 this.postService.updatePost(action.post).pipe(
-                    map(() =>
-                        updatePostSuccess({ post: action.post })
-                    ),
+                    map(() => updatePostSuccess({ post: action.post })),
                     catchError(error => of(updatePostFailure({ error })))
                 )
             )
