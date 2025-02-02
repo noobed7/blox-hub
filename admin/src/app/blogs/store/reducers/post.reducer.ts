@@ -21,6 +21,6 @@ export const postReducer = createReducer(
     initialState,
     on(PostActions.loadPostsSuccess, (state, {posts}) => adapter.setAll(posts, state)),
     on(PostActions.addPostSuccess, (state, {post}) => adapter.addOne(post, state)),
-    on(PostActions.updatePost, (state, {post}) => adapter.updateOne(post, state)),
-    on(PostActions.deletePost, (state, {id}) => adapter.removeOne(id, state))
+    on(PostActions.updatePostSuccess, (state, {post}) => adapter.updateOne(post, state)),
+    on(PostActions.deletePostSuccess, (state, {id}) => adapter.removeOne(id, state))
 );
