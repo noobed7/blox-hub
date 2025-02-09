@@ -4,7 +4,7 @@ import {Store} from '@ngrx/store';
 import {Post} from 'app/models/post.model';
 import {Observable, Subscription} from 'rxjs';
 import {trigger, state, style, transition, animate} from '@angular/animations';
-import {addPost, deletePost, loadPostsSuccess, updatePost} from './store/actions/post.actions';
+import {addPost, deletePost, loadPosts, loadPostsSuccess, updatePost} from './store/actions/post.actions';
 import {selectAllPosts, selectLoading} from './store/selectors/post.selectors';
 import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
 import {PostModalComponent} from './post-model/post-model.component';
@@ -78,13 +78,7 @@ export class BlogsComponent implements OnInit, OnDestroy, AfterViewInit {
 
     ngOnInit(): void {
         this.posts$ = this.store.select(selectAllPosts);
-        localStorage.getItem("postState")
-            ? this.store.dispatch(
-                loadPostsSuccess({
-                    posts: JSON.parse(localStorage.getItem("postState")),
-                })
-            )
-            : this.store.dispatch(loadPostsSuccess({posts: []}));
+        this.store.dispatch(loadPosts());
         this.loadingSubscription = this.store.select(selectLoading).subscribe(loading => {
             if (loading) {
                 // Show the loading modal using SweetAlert2

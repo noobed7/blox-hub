@@ -6,7 +6,7 @@ import {Post} from 'app/models/post.model';
 import {
     addPost,
     addPostFailure,
-    addPostSuccess, deletePost, deletePostFailure, deletePostSuccess,
+    addPostSuccess, deletePost, deletePostFailure, deletePostSuccess, loadPosts, loadPostsFailure, loadPostsSuccess,
     updatePost,
     updatePostFailure,
     updatePostSuccess
@@ -19,6 +19,19 @@ export class PostEffects {
 
     private actions$ = inject(Actions);
     private postService = inject(PostService);
+
+    // Effect for loading the posts
+    loadPosts$ = createEffect(() =>
+        this.actions$.pipe(
+            ofType(loadPosts),
+            mergeMap(() =>
+                this.postService.loadPosts().pipe(
+                    map((posts: Post[]) => loadPostsSuccess({ posts })),
+                    catchError(error => of(loadPostsFailure({ error })))
+                )
+            )
+        )
+    );
 
     // Effect for adding a post
     addPost$ = createEffect(() =>

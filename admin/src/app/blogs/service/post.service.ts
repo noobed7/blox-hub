@@ -11,6 +11,10 @@ export class PostService {
     // Use a test API endpoint. JSONPlaceholder is used as an example.
     private apiUrl = 'https://jsonplaceholder.typicode.com/posts';
 
+    loadPosts(): Observable<Post[]> {
+        return this.http.get<Post[]>(this.apiUrl);
+    }
+
     addPost(post: Post): Observable<Post> {
         return this.http.post<Post>(this.apiUrl, post);
     }
