@@ -8,10 +8,10 @@ import * as fromTree from './store/selectors/tree.selectors';
 import {StoreModule} from '@ngrx/store';
 import {NgbToastModule} from '@ng-bootstrap/ng-bootstrap';
 import {EffectsModule} from "@ngrx/effects";
-import {NotificationEffects} from "../blogs/effects/notification.effects";
+import {NotificationEffects} from "../blogs/notifications/notification.effects";
 import {TreeEffects} from "./effects/tree.effects";
 import {TreeService} from "./service/tree.service";
-import {NotificationService} from "../blogs/service/notification.service";
+import {NotificationService} from "../blogs/notifications/notification.service";
 
 @NgModule({
     imports: [
