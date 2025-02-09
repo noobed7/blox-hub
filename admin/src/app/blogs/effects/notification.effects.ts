@@ -10,6 +10,7 @@ import {
 import {tap} from "rxjs/operators";
 import {NotificationService} from "../service/notification.service";
 import Swal from "sweetalert2";
+import {saveTreeFailure, saveTreeSuccess} from "../../tree-pages/store/actions/tree.actions";
 
 @Injectable()
 export class NotificationEffects {
@@ -85,6 +86,42 @@ export class NotificationEffects {
                         icon: "error",
                         customClass: {
                             confirmButton: "btn btn-danger",
+                        },
+                        buttonsStyling: false,
+                    });
+                })
+            ),
+        {dispatch: false}
+    );
+
+    saveTreeFailureNotificationEffect$ = createEffect(() =>
+            this.actions$.pipe(
+                ofType(saveTreeFailure),
+                tap(() => {
+                    Swal.fire({
+                        title: "Error!",
+                        text: "Your changes could not be saved.",
+                        icon: "error",
+                        customClass: {
+                            confirmButton: "btn btn-danger",
+                        },
+                        buttonsStyling: false,
+                    });
+                })
+            ),
+        {dispatch: false}
+    );
+
+    saveTreeSuccessNotificationEffect$ = createEffect(() =>
+            this.actions$.pipe(
+                ofType(saveTreeSuccess),
+                tap(() => {
+                    Swal.fire({
+                        title: "Saved!",
+                        text: "Your changes have been saved.",
+                        icon: "success",
+                        customClass: {
+                            confirmButton: "btn btn-success",
                         },
                         buttonsStyling: false,
                     });
