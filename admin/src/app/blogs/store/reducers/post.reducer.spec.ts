@@ -19,7 +19,7 @@ describe('Post Reducer', () => {
 
     it('should add a post', () => {
         const post: Post = { id: '2', title: 'New Post', content: 'More Content' };
-        const action = PostActions.addPost({ post });
+        const action = PostActions.addPostSuccess({ post });
         const newState = postReducer(initialState, action);
 
         expect(newState.entities['2']).toEqual(post);
@@ -28,7 +28,7 @@ describe('Post Reducer', () => {
     it('should update a post', () => {
         const post: Post = { id: '3', title: 'Old Title', content: 'Old Content' };
         const stateWithPost = adapter.addOne(post, initialState);
-        const updateAction = PostActions.updatePost({ post: { id: '3', changes: { title: 'Updated Title' } } });
+        const updateAction = PostActions.updatePostSuccess({ post: { id: '3', changes: { title: 'Updated Title' } } });
 
         const newState = postReducer(stateWithPost, updateAction);
 
@@ -38,7 +38,7 @@ describe('Post Reducer', () => {
     it('should delete a post', () => {
         const post: Post = { id: '4', title: 'Delete Me', content: 'Content' };
         const stateWithPost = adapter.addOne(post, initialState);
-        const action = PostActions.deletePost({ id: '4' });
+        const action = PostActions.deletePostSuccess({ id: '4' });
 
         const newState = postReducer(stateWithPost, action);
 
