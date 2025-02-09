@@ -17,7 +17,7 @@ import {StoreModule} from '@ngrx/store';
 import 'jodit-pro';
 import {HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi} from "@angular/common/http";
 import {EffectsModule} from "@ngrx/effects";
-import {MockHttpInterceptor} from "./blogs/interceptor/post.mock.interceptor";
+import {MockHttpInterceptor} from "./interceptor/mock.interceptor";
 
 @NgModule({
     providers: [provideHttpClient(withInterceptorsFromDi()),
