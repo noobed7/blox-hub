@@ -10,7 +10,7 @@ import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
 import {PostModalComponent} from './post-model/post-model.component';
 import Swal from 'sweetalert2';
 import {EditorComponent} from "./editor/editor.component";
-import {NotificationService} from "./notifications/notification.service";
+import {NotificationService} from "../notifications/notification.service";
 
 @Component({
     selector: "blog-cmp",

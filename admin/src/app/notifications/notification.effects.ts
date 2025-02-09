@@ -6,11 +6,11 @@ import {
     deletePostSuccess,
     updatePostFailure,
     updatePostSuccess
-} from "../store/actions/post.actions";
+} from "../blogs/store/actions/post.actions";
 import {tap} from "rxjs/operators";
 import {NotificationService} from "./notification.service";
 import Swal from "sweetalert2";
-import {saveTreeFailure, saveTreeSuccess} from "../../tree-pages/store/actions/tree.actions";
+import {saveTreeFailure, saveTreeSuccess} from "../tree-pages/store/actions/tree.actions";
 
 @Injectable()
 export class NotificationEffects {
