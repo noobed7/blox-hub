@@ -11,12 +11,12 @@
                             <div class="node-header">
                               <span class="toggle-icon" *ngIf="node.children && node.children.length" (click)="toggleNode(node, null)">
                                 <i [ngClass]="node.expanded ? 'bi bi-caret-down-fill' : 'bi bi-caret-right-fill'"></i>
-                              </span>  
+                              </span>
                               <span *ngIf="node.isEditing" class="w-100"  [ngClass]="{'ml-3': node.children && node.children.length} ">
                                 <input type="text" class="form-control" [(ngModel)]="node.name" (blur)="saveNodeName(node)" />
                               </span>
                               <span class="w-100" [ngClass]="{'ml-3': node.children && node.children.length} " *ngIf="!node.isEditing" (click)="nodeEditEnable(node)">{{ node.name }}</span>
-                    
+
                               <div class="menu ml-auto position-relative">
                                 <span class="menu-icon" (click)="onMenuClick($event)">⋮</span>
                                 <div #menuContent [id]="node.id"[ngClass]="{'position-above': isParentLastNode(nodeIndex)}"  class="menu-content position-absolute bg-white border rounded shadow-sm d-none">
@@ -26,18 +26,18 @@
                                   <button class="btn btn-link my-1 mx-0" (click)="moveNodeDown(node.id)" [disabled]="isMoveDownDisabled(null, nodeIndex)">Move Down</button>
                                   <button class="btn btn-link my-1 mx-0 text-danger" (click)="deleteNode(node.id)">Delete</button>
                                 </div>
-                              </div>                              
+                              </div>
                             </div>
-                    
+
                             <ul *ngIf="node.expanded && node.children">
-                              <ng-container 
+                              <ng-container
                                 *ngTemplateOutlet="recursiveTemplate; context: { $implicit: node.children, parentNode: node }">
                               </ng-container>
                             </ul>
                           </li>
                         </ng-container>
                       </ul>
-                    
+
                       <ng-template #recursiveTemplate let-children="$implicit" let-parentNode="parentNode">
                         <ng-container *ngFor="let child of children; let childIndex = index">
                           <li>
@@ -45,14 +45,14 @@
                               <span class="toggle-icon" *ngIf="child.children && child.children.length" (click)="toggleNode(child, parentNode)">
                                 <i [ngClass]="child.expanded ? 'bi bi-caret-down-fill' : 'bi bi-caret-right-fill'"></i>
                               </span>
-                    
+
                               <span *ngIf="child.isEditing" class="w-100" [ngClass]="{'ml-3': child.children && child.children.length} ">
-                                <input type="text" class="form-control" [(ngModel)]="child.name" 
+                                <input type="text" class="form-control" [(ngModel)]="child.name"
                                 (blur)="saveNodeName(child)" />
                               </span>
                               <span  class="w-100" [ngClass]="{'ml-3': child.children && child.children.length} " *ngIf="!child.isEditing" (click)="nodeEditEnable(child)">{{ child.name }}</span>
 
-                              
+
                               <div class="menu ml-auto position-relative">
                                 <span class="menu-icon" (click)="onMenuClick($event)">⋮</span>
                                 <div #menuContent [id]="child.id"  [ngClass]="{'position-above': isLastNode(parentNode,child)}" class="menu-content position-absolute bg-white border rounded shadow-sm d-none">
@@ -62,11 +62,11 @@
                                   <button class="btn btn-link my-1 mx-0" (click)="moveNodeDown(child.id)" [disabled]="isMoveDownDisabled(parentNode, childIndex)">Move Down</button>
                                   <button class="btn btn-link my-1 mx-0 text-danger" (click)="deleteNode(child.id)">Delete</button>
                                 </div>
-                              </div>  
+                              </div>
                             </div>
-                    
+
                             <ul *ngIf="child.expanded && child.children">
-                              <ng-container 
+                              <ng-container
                                 *ngTemplateOutlet="recursiveTemplate; context: { $implicit: child.children, parentNode: child }">
                               </ng-container>
                             </ul>
@@ -80,10 +80,7 @@
       </div>
   </div>
 </div>
-@if (showSuccessToaster()) {
-  <div class="toast-container">
-      <ngb-toast class="bg-success text-light" [autohide]="true" (hidden)="showSuccessToaster.set(false)">
-          Node saved successfully
-      </ngb-toast>
-  </div>
-}
+
+<div class="save-button-container text-center mt-3">
+    <button class="btn btn-primary" (click)="onSaveTree()">Save Changes</button>
+</div>

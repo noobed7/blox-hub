@@ -12,8 +12,8 @@ import {NgbToastModule} from '@ng-bootstrap/ng-bootstrap';
 import {PostEffects} from "./effects/post.effects";
 import {EffectsModule} from "@ngrx/effects";
 import {PostService} from "./service/post.service";
-import {NotificationService} from "./service/notification.service";
-import {NotificationEffects} from "./effects/notification.effects";
+import {NotificationService} from "../notifications/notification.service";
+import {NotificationEffects} from "../notifications/notification.effects";
 
 @NgModule({
     imports: [

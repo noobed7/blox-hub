@@ -4,4 +4,4 @@ export interface TreeNode {
     children?: TreeNode[];
     expanded?: boolean;
     isEditing?: boolean;
-  }
+}
