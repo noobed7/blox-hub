@@ -11,6 +11,7 @@ import {tap} from "rxjs/operators";
 import {NotificationService} from "./notification.service";
 import Swal from "sweetalert2";
 import {saveTreeFailure, saveTreeSuccess} from "../tree-pages/store/actions/tree.actions";
+import {submitContactFailure, submitContactSuccess} from "../pages/contact-page/store/actions/contact.actions";
 
 @Injectable()
 export class NotificationEffects {
@@ -119,6 +120,42 @@ export class NotificationEffects {
                     Swal.fire({
                         title: "Saved!",
                         text: "Your changes have been saved.",
+                        icon: "success",
+                        customClass: {
+                            confirmButton: "btn btn-success",
+                        },
+                        buttonsStyling: false,
+                    });
+                })
+            ),
+        {dispatch: false}
+    );
+
+    saveContactFailureNotificationEffect$ = createEffect(() =>
+            this.actions$.pipe(
+                ofType(submitContactFailure),
+                tap(() => {
+                    Swal.fire({
+                        title: "Error!",
+                        text: "Something went wrong. Your contact details were not saved.",
+                        icon: "error",
+                        customClass: {
+                            confirmButton: "btn btn-danger",
+                        },
+                        buttonsStyling: false,
+                    });
+                })
+            ),
+        {dispatch: false}
+    );
+
+    saveContactSuccessNotificationEffect$ = createEffect(() =>
+            this.actions$.pipe(
+                ofType(submitContactSuccess),
+                tap(() => {
+                    Swal.fire({
+                        title: "Saved!",
+                        text: "Your contact information has been successfully saved!",
                         icon: "success",
                         customClass: {
                             confirmButton: "btn btn-success",
