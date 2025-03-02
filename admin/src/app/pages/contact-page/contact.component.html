@@ -1,0 +1,143 @@
+<div class="main-content" *ngIf="contactForm">
+    <div class="header text-center">
+        <h3 class="title">Contacts</h3>
+    </div>
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card card-contacts card-plain">
+                <div class="card-body">
+                    <form [formGroup]="contactForm" (ngSubmit)="onSubmit()">
+                        <!-- First Name -->
+                        <div class="form-group">
+                            <label for="firstName">First Name</label>
+                            <input
+                                    id="firstName"
+                                    type="text"
+                                    formControlName="firstName"
+                                    class="form-control"
+                                    [ngClass]="{'is-invalid': firstName?.invalid && (firstName?.touched || firstName?.dirty)}"
+                            />
+                            <div *ngIf="firstName?.invalid && (firstName?.touched || firstName?.dirty)" class="invalid-feedback">
+                                <small *ngIf="firstName?.errors?.['required']">This field is required.</small>
+                                <small *ngIf="firstName?.errors?.['minlength']">Minimum length not met.</small>
+                                <small *ngIf="firstName?.errors?.['maxlength']">Maximum length exceeded.</small>
+                            </div>
+                        </div>
+
+                        <!-- Last Name -->
+                        <div class="form-group">
+                            <label for="lastName">Last Name</label>
+                            <input
+                                    id="lastName"
+                                    type="text"
+                                    formControlName="lastName"
+                                    class="form-control"
+                                    [ngClass]="{'is-invalid': lastName?.invalid && (lastName?.touched || lastName?.dirty)}"
+                            />
+                            <div *ngIf="lastName?.invalid && (lastName?.touched || lastName?.dirty)" class="invalid-feedback">
+                                <small *ngIf="lastName?.errors?.['required']">This field is required.</small>
+                                <small *ngIf="lastName?.errors?.['minlength']">Minimum length not met.</small>
+                                <small *ngIf="lastName?.errors?.['maxlength']">Maximum length exceeded.</small>
+                            </div>
+                        </div>
+
+                        <!-- Office/Store Name -->
+                        <div class="form-group">
+                            <label for="officeName">Office/Store Name</label>
+                            <input
+                                    id="officeName"
+                                    type="text"
+                                    formControlName="officeName"
+                                    class="form-control"
+                                    [ngClass]="{'is-invalid': officeName?.invalid && (officeName?.touched || officeName?.dirty)}"
+                            />
+                            <div *ngIf="officeName?.invalid && (officeName?.touched || officeName?.dirty)" class="invalid-feedback">
+                                <small *ngIf="officeName?.errors?.['required']">This field is required.</small>
+                                <small *ngIf="officeName?.errors?.['minlength']">Minimum length not met.</small>
+                                <small *ngIf="officeName?.errors?.['maxlength']">Maximum length exceeded.</small>
+                            </div>
+                        </div>
+
+                        <!-- Email -->
+                        <div class="form-group">
+                            <label for="email">Email</label>
+                            <input
+                                    id="email"
+                                    type="email"
+                                    formControlName="email"
+                                    class="form-control"
+                                    [ngClass]="{'is-invalid': email?.invalid && (email?.touched || email?.dirty)}"
+                            />
+                            <div *ngIf="email?.invalid && (email?.touched || email?.dirty)" class="invalid-feedback">
+                                <small *ngIf="email?.errors?.['required']">This field is required.</small>
+                                <small *ngIf="email?.errors?.['email']">Please enter a valid email address.</small>
+                            </div>
+                        </div>
+
+                        <!-- Phone -->
+                        <div class="form-group">
+                            <label for="phone">Phone</label>
+                            <input
+                                    id="phone"
+                                    type="text"
+                                    formControlName="phone"
+                                    class="form-control"
+                                    [ngClass]="{'is-invalid': phone?.invalid && (phone?.touched || phone?.dirty)}"
+                            />
+                            <div *ngIf="phone?.invalid && (phone?.touched || phone?.dirty)" class="invalid-feedback">
+                                <small *ngIf="phone?.errors?.['required']">This field is required.</small>
+                                <small *ngIf="phone?.errors?.['pattern']">Invalid format.</small>
+                            </div>
+                        </div>
+
+                        <!-- Address -->
+                        <div class="form-group">
+                            <label for="address">Address</label>
+                            <input
+                                    id="address"
+                                    type="text"
+                                    formControlName="address"
+                                    class="form-control"
+                                    placeholder="Select location on map"
+                                    readonly
+                                    value="Sofia"
+                                    [ngClass]="{'is-invalid': address?.invalid && (address?.touched || address?.dirty)}"
+                            />
+                            <div *ngIf="address?.invalid && (address?.touched || address?.dirty)" class="invalid-feedback">
+                                <small *ngIf="address?.errors?.['required']">This field is required.</small>
+                            </div>
+                        </div>
+
+                        <!-- Google Map Integration -->
+                        <div class="form-group">
+                            <div class="map-container">
+                                <label>Select Location:</label>
+                                <google-map
+                                        height="300px"
+                                        width="100%"
+                                        [center]="mapCenter"
+                                        [zoom]="mapZoom"
+                                        (mapClick)="onMapClick($event)"
+                                        (click)="$event.stopPropagation()"
+                                        (wheel)="$event.stopPropagation()">
+                                    <map-marker [position]="markerPosition" *ngIf="markerPosition"></map-marker>
+                                </google-map>
+                            </div>
+                        </div>
+
+                        <!-- Additional Info -->
+                        <div class="form-group">
+                            <label for="additionalInfo">Additional Info</label>
+                            <textarea id="additionalInfo" formControlName="additionalInfo" class="form-control"></textarea>
+                        </div>
+
+                        <!-- Submit Button -->
+                        <button type="submit" class="btn btn-primary" [disabled]="contactForm.invalid || loading">
+                            Submit
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
