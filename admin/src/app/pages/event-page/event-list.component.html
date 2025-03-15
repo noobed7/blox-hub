@@ -1,0 +1,38 @@
+<!-- src/app/pages/event-page/event-list.component.html -->
+<div class="event-list-page">
+    <!-- Menu: Search & Create Event (below the header) -->
+    <p-toolbar class="menu">
+        <div class="p-toolbar-group-left">
+      <span class="p-input-icon-left">
+        <i class="pi pi-search"></i>
+        <input pInputText type="text" placeholder="Search events..." [(ngModel)]="searchText" />
+      </span>
+        </div>
+        <div class="p-toolbar-group-right">
+            <button pButton type="button" icon="pi pi-plus" label="Create Event" (click)="openCreateEventModal()"></button>
+        </div>
+    </p-toolbar>
+
+    <!-- Loading Spinner -->
+    <div *ngIf="loadingEvents$ | async" class="loading">
+        <p-progressSpinner></p-progressSpinner>
+    </div>
+
+    <!-- Events List -->
+    <div *ngIf="!(loadingEvents$ | async)">
+        <div *ngIf="(events$ | async)?.length > 0; else noEvents" class="event-cards">
+            <div class="event-card" *ngFor="let event of events$ | async | filter:searchText">
+                <p-card class="card-header-wrap" header="{{ event.title }}" subheader="{{ event.date }} at {{ event.time }}">
+                    <ng-template pTemplate="content">
+                        <p>{{ event.description }}</p>
+                        <p><strong>Location:</strong> {{ event.location }}</p>
+                        <p><strong>Organizer:</strong> {{ event.organizerName }} ({{ event.organizerEmail }})</p>
+                    </ng-template>
+                </p-card>
+            </div>
+        </div>
+        <ng-template #noEvents>
+            <p>No events found.</p>
+        </ng-template>
+    </div>
+</div>

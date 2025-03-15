@@ -12,6 +12,7 @@ import {NotificationService} from "./notification.service";
 import Swal from "sweetalert2";
 import {saveTreeFailure, saveTreeSuccess} from "../tree-pages/store/actions/tree.actions";
 import {submitContactFailure, submitContactSuccess} from "../pages/contact-page/store/actions/contact.actions";
+import {submitEventFailure, submitEventSuccess} from "../pages/event-page/store/actions/event.actions";
 
 @Injectable()
 export class NotificationEffects {
@@ -156,6 +157,42 @@ export class NotificationEffects {
                     Swal.fire({
                         title: "Saved!",
                         text: "Your contact information has been successfully saved!",
+                        icon: "success",
+                        customClass: {
+                            confirmButton: "btn btn-success",
+                        },
+                        buttonsStyling: false,
+                    });
+                })
+            ),
+        {dispatch: false}
+    );
+
+    saveEventFailureNotificationEffect$ = createEffect(() =>
+            this.actions$.pipe(
+                ofType(submitEventFailure),
+                tap(() => {
+                    Swal.fire({
+                        title: "Error!",
+                        text: "Something went wrong. Your event details were not saved.",
+                        icon: "error",
+                        customClass: {
+                            confirmButton: "btn btn-danger",
+                        },
+                        buttonsStyling: false,
+                    });
+                })
+            ),
+        {dispatch: false}
+    );
+
+    saveEventSuccessNotificationEffect$ = createEffect(() =>
+            this.actions$.pipe(
+                ofType(submitEventSuccess),
+                tap(() => {
+                    Swal.fire({
+                        title: "Saved!",
+                        text: "Your event information has been successfully saved!",
                         icon: "success",
                         customClass: {
                             confirmButton: "btn btn-success",

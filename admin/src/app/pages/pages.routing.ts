@@ -4,6 +4,7 @@ import {RegisterComponent} from './register/register.component';
 import {LockComponent} from './lock/lock.component';
 import {LoginComponent} from './login/login.component';
 import {ContactComponent} from "./contact-page/contact.component";
+import {EventListComponent} from "./event-page/event-list.component";
 
 export const PagesRoutes: Routes = [{
     path: '',
@@ -17,6 +18,7 @@ export const PagesRoutes: Routes = [{
         path: 'register',
         component: RegisterComponent
     },
-        {path: 'contact-page', component: ContactComponent}
+        {path: 'contact-page', component: ContactComponent},
+        {path: 'event-page', component: EventListComponent}
     ]
 }];
