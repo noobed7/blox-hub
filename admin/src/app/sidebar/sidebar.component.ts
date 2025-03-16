@@ -111,6 +111,7 @@ export const ROUTES: RouteInfo[] = [{
         icontype: 'nc-icon nc-book-bookmark',
         children: [
             {path: 'contact-page', title: 'Contact Page', ab: 'C'},
+            {path: 'comments-page', title: 'Comments Page', ab: 'CM'},
             {path: 'event-page', title: 'Event Page', ab: 'E'},
             {path: 'timeline', title: 'Timeline Page', ab:'T'},
             {path: 'user', title: 'User Page', ab:'UP'},

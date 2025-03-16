@@ -55,6 +55,9 @@ export const AppRoutes: Routes = [{
             loadChildren: () => import('./pages/contact-page/contact.module').then(x => x.ContactModule)
         }, {
             path: '',
+            loadChildren: () => import('./pages/comments/comments.module').then(x => x.CommentsModule)
+        }, {
+            path: '',
             loadChildren: () => import('./pages/event-page/event.module').then(x => x.EventModule)
         }]
 }, {

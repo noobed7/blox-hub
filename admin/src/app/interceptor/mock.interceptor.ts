@@ -12,6 +12,65 @@ export class MockHttpInterceptor implements HttpInterceptor {
             return next.handle(request);
         }
 
+        if (request.method === 'POST' && request.url.includes('/comments')) {
+            const mockResponse = new HttpResponse({
+                status: 200,
+                body: request.body
+            });
+            return of(mockResponse).pipe(delay(500));
+        }
+
+        if (request.method === 'GET' && request.url.includes('/posts?blogId')) {
+            const mockedComments = [
+                {
+                    id: '1',
+                    blogId: 'blog-123',
+                    content: 'This is the first top-level comment.',
+                    author: 'Alice',
+                    date: '2025-03-15T10:00:00Z'
+                },
+                {
+                    id: '2',
+                    blogId: 'blog-123',
+                    content: 'This is another insightful comment.',
+                    author: 'Bob',
+                    date: '2025-03-15T10:05:00Z'
+                },
+                {
+                    id: '3',
+                    blogId: 'blog-123',
+                    content: 'I completely agree with the post!',
+                    author: 'Charlie',
+                    date: '2025-03-15T10:10:00Z',
+                    parentId: '1' // Reply to comment 1
+                },
+                {
+                    id: '4',
+                    blogId: 'blog-123',
+                    content: 'I have a question regarding the topic.',
+                    author: 'Dave',
+                    date: '2025-03-15T10:15:00Z'
+                },
+                {
+                    id: '5',
+                    blogId: 'blog-123',
+                    content: 'Replying to Dave: The post already answers that question.',
+                    author: 'Eve',
+                    date: '2025-03-15T10:20:00Z',
+                    parentId: '4' // Reply to comment 4
+                },
+                {
+                    id: '6',
+                    blogId: 'blog-123',
+                    content: 'Great insights, looking forward to more!',
+                    author: 'Frank',
+                    date: '2025-03-15T10:25:00Z'
+                }
+            ];
+
+            return of(new HttpResponse({status: 200, body: mockedComments})).pipe(delay(500));
+        }
+
         // Check if the current environment is not production and no backend and the request is a GET to the posts endpoint
         if (request.method === 'GET' && request.url.includes('/posts')) {
             const mockedPosts = [
@@ -85,7 +144,7 @@ export class MockHttpInterceptor implements HttpInterceptor {
                 }
             ];
 
-            return of(new HttpResponse({ status: 200, body: mockedEvents })).pipe(delay(500));
+            return of(new HttpResponse({status: 200, body: mockedEvents})).pipe(delay(500));
         }
 
 
