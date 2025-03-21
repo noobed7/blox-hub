@@ -1,0 +1,40 @@
+<!-- src/app/pages/comments/comments.component.html -->
+<div class="main-content">
+    <div class="comments-side-menu">
+        <h3>Comments</h3>
+        <!-- Button for adding a new comment -->
+        <button mat-raised-button color="accent" class="add-comment-btn" (click)="openCommentModal()">
+            Add Comment
+        </button>
+
+        <div *ngIf="loading$ | async" class="loading">
+            Loading comments...
+        </div>
+
+        <div *ngIf="!(loading$ | async)">
+            <ng-container *ngIf="comments$ | async as comments">
+                <div class="comment" *ngFor="let comment of getTopLevelComments(comments)">
+                    <div class="comment-content">
+                        <p class="author">{{ comment.author }}</p>
+                        <p class="date">{{ comment.date | date:'short' }}</p>
+                        <p class="content">{{ comment.content }}</p>
+                    </div>
+                    <!-- Reply button only for top-level comments -->
+                    <button mat-button class="reply-btn" (click)="openReplyModal(comment)">Reply</button>
+
+                    <!-- Render replies, indented -->
+                    <div class="replies" *ngIf="getReplies(comment.id, comments)?.length">
+                        <div class="reply" *ngFor="let reply of getReplies(comment.id, comments)">
+                            <div class="comment-content">
+                                <p class="author">{{ reply.author }}</p>
+                                <p class="date">{{ reply.date | date:'short' }}</p>
+                                <p class="content">{{ reply.content }}</p>
+                            </div>
+                            <!-- No reply button for replies -->
+                        </div>
+                    </div>
+                </div>
+            </ng-container>
+        </div>
+    </div>
+</div>

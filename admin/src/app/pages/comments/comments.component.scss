@@ -1,0 +1,69 @@
+/* src/app/pages/comments/comments.component.scss */
+.comments-side-menu {
+  padding: 16px;
+  max-width: 350px;
+  background: #f7f7f7;
+  border-right: 1px solid #ccc;
+  height: 100%;
+
+  h3 {
+    margin-bottom: 16px;
+  }
+
+  .loading {
+    font-style: italic;
+  }
+
+  .comment {
+    padding: 8px;
+    border-bottom: 1px solid #ddd;
+    margin-bottom: 8px;
+
+    .comment-content {
+      margin-bottom: 4px;
+
+      .author {
+        font-weight: bold;
+      }
+
+      .date {
+        font-size: 0.8rem;
+        color: #666;
+      }
+
+      .content {
+        margin-top: 4px;
+      }
+    }
+
+    .reply-btn {
+      font-size: 0.8rem;
+      margin-bottom: 8px;
+    }
+
+    .replies {
+      padding-left: 16px;
+      border-left: 2px solid #ddd;
+
+      .reply {
+        margin-top: 8px;
+        padding: 4px 0;
+
+        .comment-content {
+          .author {
+            font-weight: bold;
+          }
+
+          .date {
+            font-size: 0.75rem;
+            color: #666;
+          }
+        }
+
+        .reply-btn {
+          font-size: 0.75rem;
+        }
+      }
+    }
+  }
+}

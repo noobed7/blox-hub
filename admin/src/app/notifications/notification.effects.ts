@@ -13,6 +13,11 @@ import Swal from "sweetalert2";
 import {saveTreeFailure, saveTreeSuccess} from "../tree-pages/store/actions/tree.actions";
 import {submitContactFailure, submitContactSuccess} from "../pages/contact-page/store/actions/contact.actions";
 import {submitEventFailure, submitEventSuccess} from "../pages/event-page/store/actions/event.actions";
+import {
+    createComment,
+    createCommentFailure,
+    createCommentSuccess, createReplyFailure, createReplySuccess
+} from "../pages/comments/store/actions/comments.actions";
 
 @Injectable()
 export class NotificationEffects {
@@ -193,6 +198,78 @@ export class NotificationEffects {
                     Swal.fire({
                         title: "Saved!",
                         text: "Your event information has been successfully saved!",
+                        icon: "success",
+                        customClass: {
+                            confirmButton: "btn btn-success",
+                        },
+                        buttonsStyling: false,
+                    });
+                })
+            ),
+        {dispatch: false}
+    );
+
+    saveReplyFailureNotificationEffect$ = createEffect(() =>
+            this.actions$.pipe(
+                ofType(createReplyFailure),
+                tap(() => {
+                    Swal.fire({
+                        title: "Error!",
+                        text: "Something went wrong. Your reply was not saved.",
+                        icon: "error",
+                        customClass: {
+                            confirmButton: "btn btn-danger",
+                        },
+                        buttonsStyling: false,
+                    });
+                })
+            ),
+        {dispatch: false}
+    );
+
+    saveReplySuccessNotificationEffect$ = createEffect(() =>
+            this.actions$.pipe(
+                ofType(createReplySuccess),
+                tap(() => {
+                    Swal.fire({
+                        title: "Saved!",
+                        text: "Your reply has been successfully saved!",
+                        icon: "success",
+                        customClass: {
+                            confirmButton: "btn btn-success",
+                        },
+                        buttonsStyling: false,
+                    });
+                })
+            ),
+        {dispatch: false}
+    );
+
+    saveCommentFailureNotificationEffect$ = createEffect(() =>
+            this.actions$.pipe(
+                ofType(createCommentFailure),
+                tap(() => {
+                    Swal.fire({
+                        title: "Error!",
+                        text: "Something went wrong. Your comment was not saved.",
+                        icon: "error",
+                        customClass: {
+                            confirmButton: "btn btn-danger",
+                        },
+                        buttonsStyling: false,
+                    });
+                })
+            ),
+        {dispatch: false}
+    );
+
+    saveCommentSuccessNotificationEffect$ = createEffect(() =>
+            this.actions$.pipe(
+                ofType(createCommentSuccess),
+                tap(() => {
+                    Swal.fire({
+                        title: "Saved!",
+                        text: "Your comment has been successfully saved!",
                         icon: "success",
                         customClass: {
                             confirmButton: "btn btn-success",

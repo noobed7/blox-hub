@@ -1,0 +1,27 @@
+<!-- src/app/pages/comments/reply-comment-modal.component.html -->
+<h2 mat-dialog-title>{{ data.parentComment ? 'Reply to Comment' : 'Add Comment' }}</h2>
+<div mat-dialog-content>
+    <form [formGroup]="replyForm" (ngSubmit)="onSubmit()" class="reply-form">
+        <mat-form-field appearance="fill" class="full-width">
+            <mat-label>Your Name</mat-label>
+            <input matInput formControlName="author" />
+            <mat-error *ngIf="replyForm.get('author')?.hasError('required')">Name is required</mat-error>
+        </mat-form-field>
+        <mat-form-field appearance="fill" class="full-width">
+            <mat-label>{{ data.parentComment ? 'Your Reply' : 'Your Comment' }}</mat-label>
+            <textarea matInput formControlName="content"></textarea>
+            <mat-error *ngIf="replyForm.get('content')?.hasError('required')">
+                {{ data.parentComment ? 'Reply is required' : 'Comment is required' }}
+            </mat-error>
+        </mat-form-field>
+        <div mat-dialog-actions align="end">
+            <button mat-button type="button" (click)="dialogRef.close()">Cancel</button>
+            <button mat-raised-button color="primary" type="submit" [disabled]="replyForm.invalid || loadingSubmit">
+                <ng-container *ngIf="!loadingSubmit; else loadingTpl">Submit</ng-container>
+                <ng-template #loadingTpl>
+                    <mat-progress-spinner mode="indeterminate" diameter="20"></mat-progress-spinner>
+                </ng-template>
+            </button>
+        </div>
+    </form>
+</div>
