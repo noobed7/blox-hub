@@ -1,0 +1,17 @@
+/* You can add global styles to this file, and also import other style files */
+/* Custom backdrop: Darker overlay */
+.custom-backdrop {
+  background-color: rgba(0, 0, 0, 0.7) !important;
+}
+
+/* Custom dialog container: Center the dialog vertically and horizontally */
+.custom-dialog-container {
+  position: static !important;
+  transform: none !important;
+}
+
+.cdk-overlay-pane {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

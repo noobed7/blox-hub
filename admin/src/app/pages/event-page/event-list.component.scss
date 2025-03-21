@@ -1,0 +1,46 @@
+/* src/app/pages/event-page/event-list.component.scss */
+.event-list-page {
+  margin-top: 65px;
+  padding: 20px;
+
+  // Menu styling below the header
+  .menu {
+    margin-bottom: 20px;
+  }
+
+  // Center the spinner during loading
+  .loading {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 200px;
+  }
+
+  // Responsive grid layout for event cards
+  .event-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 20px;
+    margin-top: 20px;
+    align-items: flex-start;
+  }
+
+  // Card styling with hover effect
+  .event-card {
+    padding: 20px;
+    width: 100%;
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    cursor: pointer;
+
+    &:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
+    }
+  }
+
+  .card-header-wrap {
+    max-width: 100%; /* Adjust the max-width as needed */
+    white-space: normal; /* Allows the text to wrap to the next line */
+    word-wrap: break-word; /* Ensures long words break to fit within the container */
+  }
+}

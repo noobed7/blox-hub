@@ -1,0 +1,8 @@
+@media (max-width: 750px) {
+  form mat-form-field {
+    width: 100% !important;
+    display: block;
+    margin-right: 0 !important;
+    margin-bottom: 16px; /* Adds spacing between fields */
+  }
+}
