@@ -12,6 +12,27 @@ export class MockHttpInterceptor implements HttpInterceptor {
             return next.handle(request);
         }
 
+        if (request.method === 'GET' && request.url.includes('/media')) {
+            const mockedMedia = [
+                { id: '1', type: 'image', url: './assets/img/Screen02.png', title: 'Image 1', description: 'Description 1', date: '2025-03-20T10:00:00Z' },
+                { id: '2', type: 'video', url: 'https://videos.pexels.com/video-files/31219121/13334683_360_640_30fps.mp4', title: 'Video 1', description: 'Description 1', date: '2025-03-21T10:00:00Z' },
+                { id: '3', type: 'image', url: 'https://images.pexels.com/photos/31223301/pexels-photo-31223301/free-photo-of-dramatic-tokyo-skyline-at-twilight-with-tokyo-tower.jpeg?auto=compress&cs=tinysrgb&w=600&lazy=load', title: 'Image 2', description: 'Description 2', date: '2025-03-22T10:00:00Z' },
+                { id: '4', type: 'video', url: 'https://videos.pexels.com/video-files/30730662/13146453_640_360_25fps.mp4', title: 'Video 2', description: 'Description 3', date: '2025-03-23T10:00:00Z' },
+                { id: '5', type: 'image', url: 'https://images.pexels.com/photos/13003306/pexels-photo-13003306.jpeg?auto=compress&cs=tinysrgb&w=600&lazy=load', title: 'Image 3', description: 'Description 3', date: '2025-03-24T10:00:00Z' },
+                { id: '6', type: 'video', url: 'https://videos.pexels.com/video-files/31032885/13263570_640_360_25fps.mp4', title: 'Video 3', description: 'Description 3', date: '2025-03-25T10:00:00Z' },
+                { id: '7', type: 'image', url: 'https://images.pexels.com/photos/31074953/pexels-photo-31074953/free-photo-of-young-woman-posing-outdoors-with-arms-raised.jpeg?auto=compress&cs=tinysrgb&w=600&lazy=load', title: 'Image 1', description: 'Description 1', date: '2025-03-20T10:00:00Z' },
+                { id: '8', type: 'video', url: 'https://videos.pexels.com/video-files/31219121/13334683_360_640_30fps.mp4', title: 'Video 1', description: 'Description 1', date: '2025-03-21T10:00:00Z' },
+                { id: '9', type: 'image', url: 'https://images.pexels.com/photos/31223301/pexels-photo-31223301/free-photo-of-dramatic-tokyo-skyline-at-twilight-with-tokyo-tower.jpeg?auto=compress&cs=tinysrgb&w=600&lazy=load', title: 'Image 2', description: 'Description 2', date: '2025-03-22T10:00:00Z' },
+                { id: '10', type: 'video', url: 'https://videos.pexels.com/video-files/30730662/13146453_640_360_25fps.mp4', title: 'Video 2', description: 'Description 3', date: '2025-03-23T10:00:00Z' },
+                { id: '11', type: 'image', url: 'https://images.pexels.com/photos/13003306/pexels-photo-13003306.jpeg?auto=compress&cs=tinysrgb&w=600&lazy=load', title: 'Image 3', description: 'Description 3', date: '2025-03-24T10:00:00Z' },
+                { id: '12', type: 'video', url: 'https://videos.pexels.com/video-files/31032885/13263570_640_360_25fps.mp4', title: 'Video 3', description: 'Description 3', date: '2025-03-25T10:00:00Z' },
+                { id: '1', type: 'image', url: 'https://images.pexels.com/photos/31074953/pexels-photo-31074953/free-photo-of-young-woman-posing-outdoors-with-arms-raised.jpeg?auto=compress&cs=tinysrgb&w=600&lazy=load', title: 'Image 1', description: 'Description 1', date: '2025-03-20T10:00:00Z' },
+                { id: '2', type: 'video', url: 'https://videos.pexels.com/video-files/31219121/13334683_360_640_30fps.mp4', title: 'Video 1', description: 'Description 1', date: '2025-03-21T10:00:00Z' },
+                { id: '3', type: 'image', url: 'https://images.pexels.com/photos/31223301/pexels-photo-31223301/free-photo-of-dramatic-tokyo-skyline-at-twilight-with-tokyo-tower.jpeg?auto=compress&cs=tinysrgb&w=600&lazy=load', title: 'Image 2', description: 'Description 2', date: '2025-03-22T10:00:00Z' },
+            ];
+            return of(new HttpResponse({ status: 200, body: mockedMedia })).pipe(delay(500));
+        }
+
         if (request.method === 'POST' && request.url.includes('/comments')) {
             const mockResponse = new HttpResponse({
                 status: 200,

@@ -59,6 +59,9 @@ export const AppRoutes: Routes = [{
         }, {
             path: '',
             loadChildren: () => import('./pages/event-page/event.module').then(x => x.EventModule)
+        }, {
+            path: '',
+            loadChildren: () => import('./pages/media/media.module').then(x => x.MediaModule)
         }]
 }, {
     path: '',
