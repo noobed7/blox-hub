@@ -1,0 +1,156 @@
+.media-page {
+  display: flex;
+  height: 100%;
+  position: relative; // needed if side menu is toggled on small screens
+}
+
+.side-menu {
+  margin-top: 63px;
+  width: 200px;
+  padding: 16px;
+  background: #f4f4f4;
+  border-right: 1px solid #ccc;
+  transition: transform 0.3s ease;
+  position: relative; // so that inner toggle can be positioned absolutely
+
+  // For mobile, we’ll hide it by default and slide it in
+  &.closed {
+    transform: translateX(-100%);
+    display: none;
+  }
+
+  .side-menu-content {
+    margin-top: 10px;
+  }
+
+  h3 {
+    margin-bottom: 16px;
+  }
+
+  ul {
+    list-style: none;
+    padding: 0;
+
+    li {
+      padding: 8px;
+      cursor: pointer;
+      border-radius: 4px;
+      transition: background 0.3s;
+
+      &:hover,
+      &.active {
+        background: #e0e0e0;
+      }
+    }
+  }
+
+  // Toggle Button when the side menu is open (inside the side menu)
+  .side-menu-toggle.toggle-open {
+    position: absolute;
+    top: 0;
+    right: 0;
+    background: #fff;
+    border: 1px solid #ccc;
+    cursor: pointer;
+    z-index: 20;
+  }
+}
+
+/* Toggle Button when the side menu is closed (positioned at the top left) */
+.side-menu-toggle.toggle-closed {
+  position: absolute;
+  top: 63px; // aligned with the top of where the side menu normally starts
+  left: 0;
+  z-index: 20;
+  background: #fff;
+  border: 1px solid #ccc;
+  cursor: pointer;
+}
+
+@media (max-width: 991px) {
+  .side-menu {
+    margin-top: 52px;
+  }
+}
+
+@media (max-width: 600px) {
+  .side-menu {
+    position: absolute;
+    left: 0;
+    height: calc(100% - 63px);
+    z-index: 10;
+  }
+
+  .side-menu-toggle {
+    display: block;
+  }
+}
+
+/* Media Grid Styles */
+.media-grid {
+  margin-top: 83px;
+  padding: 16px;
+  flex: 1;
+  /* Ensure media grid takes available width even on small screens */
+  overflow-y: auto;
+}
+
+/* Media Cards Container with CSS Columns for a masonry layout */
+.media-cards-container {
+  column-count: 3; // Default 3 columns
+  column-gap: 16px; // Gap between columns
+
+  @media (max-width: 1024px) {
+    column-count: 2;
+  }
+
+  @media (max-width: 600px) {
+    column-count: 1;
+  }
+}
+
+/* Media Card Styles */
+.media-card {
+  display: inline-block; // Inline-block so that items flow into columns
+  width: 100%;
+  margin-bottom: 16px; // Space at the bottom of each card
+
+  background: #fff;
+  border: 1px solid #ddd;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  transition: transform 0.3s;
+  overflow: hidden;
+
+  &:hover {
+    transform: translateY(-5px);
+  }
+
+  img,
+  video {
+    width: 100%;
+    height: auto;
+    display: block;
+    cursor: pointer; // for full view action
+  }
+
+  .media-info {
+    padding: 8px;
+
+    h4 {
+      margin: 0 0 4px;
+      font-size: 1rem;
+    }
+
+    p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: #666;
+    }
+  }
+}
+
+/* Loading Indicator Style */
+.loading {
+  text-align: center;
+  padding: 16px;
+}

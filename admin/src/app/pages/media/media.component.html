@@ -1,0 +1,52 @@
+<div class="media-page">
+    <!-- Side Menu -->
+    <aside class="side-menu" [ngClass]="{'closed': !sideMenuOpen}">
+        <!-- Toggle Button inside Side Menu when open -->
+        <button
+                *ngIf="sideMenuOpen"
+                class="side-menu-toggle toggle-open"
+                (click)="toggleSideMenu()">
+            <mat-icon>chevron_left</mat-icon>
+        </button>
+
+        <div class="side-menu-content">
+            <h3>Categories</h3>
+            <ul>
+                <li *ngFor="let category of categories"
+                    [class.active]="selectedCategory === category"
+                    (click)="filterByCategory(category)">
+                    {{ category }}
+                </li>
+            </ul>
+        </div>
+    </aside>
+
+    <!-- Toggle Button outside Side Menu when closed -->
+    <button
+            *ngIf="!sideMenuOpen"
+            class="side-menu-toggle toggle-closed"
+            (click)="toggleSideMenu()">
+        <mat-icon>chevron_right</mat-icon>
+    </button>
+
+    <!-- Media Grid -->
+    <section class="media-grid">
+        <div *ngIf="loading$ | async" class="loading">
+            <mat-spinner></mat-spinner>
+        </div>
+        <div *ngIf="!(loading$ | async)">
+            <div class="media-cards-container">
+                <div class="media-card" *ngFor="let item of filteredMedia$ | async">
+                    <ng-container [ngSwitch]="item.type">
+                        <img *ngSwitchCase="'image'" [src]="item.url" [alt]="item.title" (click)="openFullView(item)">
+                        <video *ngSwitchCase="'video'" [src]="item.url" controls></video>
+                    </ng-container>
+                    <div class="media-info">
+                        <h4>{{ item.title }}</h4>
+                        <p>{{ item.description }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+</div>

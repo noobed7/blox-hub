@@ -1,0 +1,16 @@
+.full-view-container {
+  position: relative;
+  padding: 16px;
+  text-align: center;
+  background: #fff;
+  max-width: 100%;
+  overflow: hidden; // ensure zoomed image stays within container if needed
+
+  #media-image {
+    width: 100%;
+    height: auto;
+    margin: 0 auto;
+    display: block;
+    transition: transform 0.2s ease; // smooth zoom transition
+  }
+}

@@ -6,6 +6,7 @@ import {LoginComponent} from './login/login.component';
 import {ContactComponent} from "./contact-page/contact.component";
 import {EventListComponent} from "./event-page/event-list.component";
 import {CommentsComponent} from "./comments/comments.component";
+import {MediaComponent} from "./media/media.component";
 
 export const PagesRoutes: Routes = [{
     path: '',
@@ -21,9 +22,7 @@ export const PagesRoutes: Routes = [{
     },
         {path: 'contact-page', component: ContactComponent},
         {path: 'event-page', component: EventListComponent},
-        {
-            path: 'comments-page',
-            component: CommentsComponent
-        }
+        {path: 'comments-page', component: CommentsComponent},
+        {path: 'media', component: MediaComponent}
     ]
 }];

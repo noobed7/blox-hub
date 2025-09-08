@@ -110,6 +110,7 @@ export const ROUTES: RouteInfo[] = [{
         type: 'sub',
         icontype: 'nc-icon nc-book-bookmark',
         children: [
+            {path: 'media', title: 'Media Page', ab: 'M'},
             {path: 'contact-page', title: 'Contact Page', ab: 'C'},
             {path: 'comments-page', title: 'Comments Page', ab: 'CM'},
             {path: 'event-page', title: 'Event Page', ab: 'E'},
