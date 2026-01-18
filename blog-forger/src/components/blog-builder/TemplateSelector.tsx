@@ -67,7 +67,29 @@ const templates: Template[] = [
     thumbnail: '',
     components: [
       { id: '1', type: 'header', props: { title: 'My Journal', showSearch: false }, order: 0 },
-      { id: '2', type: 'author-bio', props: { name: 'Your Name', bio: 'Welcome to my personal blog where I share my thoughts and experiences.' }, order: 1 },
+      { 
+        id: '2', 
+        type: 'author-bio', 
+        props: { 
+          name: 'Your Name', 
+          bio: 'Welcome to my personal blog where I share my thoughts and experiences.',
+          image: '',
+          layout: 'responsive',
+          imageSize: 'md',
+          imageShape: 'circle',
+          alignment: 'left',
+          backgroundColor: '#f5f5f5',
+          nameSize: 'lg',
+          nameColor: '#000000',
+          bioSize: 'sm',
+          bioColor: '#666666',
+          padding: 'md',
+          showBorder: false,
+          borderColor: '#e5e5e5',
+          socialLinks: []
+        }, 
+        order: 1 
+      },
       { id: '3', type: 'spacer', props: { height: 40 }, order: 2 },
       { id: '4', type: 'blog-list', props: { layout: 'list', showImage: true, showExcerpt: true, showCategory: false }, order: 3 },
       { id: '5', type: 'social-links', props: { style: 'icons' }, order: 4 },
@@ -273,7 +295,20 @@ const templates: Template[] = [
                 name: 'За мен',
                 bio: 'Ежедневието на една майка с Хашимото и Инсулинова резистентност. Безглутеново и нисковъглехидратно хранене',
                 image: '',
-                showSocialLinks: false
+                showSocialLinks: false,
+                layout: 'responsive',
+                imageSize: 'lg',
+                imageShape: 'circle',
+                alignment: 'left',
+                backgroundColor: '#f5f5f5',
+                nameSize: 'xl',
+                nameColor: '#000000',
+                bioSize: 'sm',
+                bioColor: '#666666',
+                padding: 'md',
+                showBorder: false,
+                borderColor: '#e5e5e5',
+                socialLinks: []
               }, 
               order: 2 
             }

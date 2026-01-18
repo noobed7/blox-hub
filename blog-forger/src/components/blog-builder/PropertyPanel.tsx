@@ -971,32 +971,126 @@ export const PropertyPanel = ({ component, onUpdate, onDelete }: PropertyPanelPr
         );
 
       case 'author-bio':
+        const authorSocialLinks = (component.props.socialLinks as { platform: string; url: string }[]) || [];
+        
         return (
           <>
+            <div className="space-y-2">
+              <Label>Layout</Label>
+              <Select
+                value={(component.props.layout as string) || 'responsive'}
+                onValueChange={(val) => updateProp('layout', val)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="horizontal">Horizontal (Side by Side)</SelectItem>
+                  <SelectItem value="vertical">Vertical (Stacked)</SelectItem>
+                  <SelectItem value="responsive">Responsive (Auto)</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Responsive layout adapts to screen size
+              </p>
+            </div>
+            
+            <Separator />
+            
             <div className="space-y-2">
               <Label>Author Name</Label>
               <Input
                 value={(component.props.name as string) || ''}
                 onChange={(e) => updateProp('name', e.target.value)}
-                placeholder="Author Name"
+                placeholder="John Doe"
               />
             </div>
+            
+            <div className="space-y-2">
+              <Label>Name Size</Label>
+              <Select
+                value={(component.props.nameSize as string) || 'lg'}
+                onValueChange={(val) => updateProp('nameSize', val)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="sm">Small</SelectItem>
+                  <SelectItem value="base">Base</SelectItem>
+                  <SelectItem value="lg">Large</SelectItem>
+                  <SelectItem value="xl">Extra Large</SelectItem>
+                  <SelectItem value="2xl">2X Large</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div className="space-y-2">
+              <Label>Name Color</Label>
+              <Input
+                type="color"
+                value={(component.props.nameColor as string) || '#000000'}
+                onChange={(e) => updateProp('nameColor', e.target.value)}
+              />
+            </div>
+            
+            <Separator />
+            
             <div className="space-y-2">
               <Label>Bio</Label>
               <Textarea
                 value={(component.props.bio as string) || ''}
                 onChange={(e) => updateProp('bio', e.target.value)}
-                placeholder="A short bio..."
-                rows={3}
+                placeholder="A passionate food blogger sharing delicious recipes..."
+                rows={4}
               />
             </div>
+            
             <div className="space-y-2">
-              <Label>Image URL</Label>
+              <Label>Bio Size</Label>
+              <Select
+                value={(component.props.bioSize as string) || 'sm'}
+                onValueChange={(val) => updateProp('bioSize', val)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="xs">Extra Small</SelectItem>
+                  <SelectItem value="sm">Small</SelectItem>
+                  <SelectItem value="base">Base</SelectItem>
+                  <SelectItem value="lg">Large</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div className="space-y-2">
+              <Label>Bio Color</Label>
+              <Input
+                type="color"
+                value={(component.props.bioColor as string) || '#666666'}
+                onChange={(e) => updateProp('bioColor', e.target.value)}
+              />
+            </div>
+            
+            <Separator />
+            
+            <div className="space-y-2">
+              <Label>Author Image</Label>
+              {component.props.image && (
+                <div className="relative w-24 h-24 rounded-lg border bg-muted/30 flex items-center justify-center overflow-hidden mb-2">
+                  <img 
+                    src={component.props.image as string} 
+                    alt="Author preview"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              )}
               <div className="flex gap-2">
                 <Input
                   value={(component.props.image as string) || ''}
                   onChange={(e) => updateProp('image', e.target.value)}
-                  placeholder="https://..."
+                  placeholder="https://... or upload"
                 />
                 <Button
                   type="button"
@@ -1007,6 +1101,226 @@ export const PropertyPanel = ({ component, onUpdate, onDelete }: PropertyPanelPr
                   <ImageIcon className="h-4 w-4" />
                 </Button>
               </div>
+              {component.props.image && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="w-full text-destructive hover:text-destructive"
+                  onClick={() => updateProp('image', '')}
+                >
+                  Remove Image
+                </Button>
+              )}
+            </div>
+            
+            <div className="space-y-2">
+              <Label>Image Size</Label>
+              <Select
+                value={(component.props.imageSize as string) || 'md'}
+                onValueChange={(val) => updateProp('imageSize', val)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="sm">Small (64px)</SelectItem>
+                  <SelectItem value="md">Medium (80px)</SelectItem>
+                  <SelectItem value="lg">Large (112px)</SelectItem>
+                  <SelectItem value="xl">Extra Large (144px)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div className="space-y-2">
+              <Label>Image Shape</Label>
+              <Select
+                value={(component.props.imageShape as string) || 'circle'}
+                onValueChange={(val) => updateProp('imageShape', val)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="circle">Circle</SelectItem>
+                  <SelectItem value="rounded">Rounded</SelectItem>
+                  <SelectItem value="square">Square</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <Separator />
+            
+            <div className="space-y-2">
+              <Label>Alignment</Label>
+              <Select
+                value={(component.props.alignment as string) || 'left'}
+                onValueChange={(val) => updateProp('alignment', val)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="left">Left</SelectItem>
+                  <SelectItem value="center">Center</SelectItem>
+                  <SelectItem value="right">Right</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <Separator />
+            
+            <div className="space-y-2">
+              <Label>Background Color</Label>
+              <Input
+                type="color"
+                value={(component.props.backgroundColor as string) || '#f5f5f5'}
+                onChange={(e) => updateProp('backgroundColor', e.target.value)}
+              />
+            </div>
+            
+            <div className="space-y-2">
+              <Label>Padding</Label>
+              <Select
+                value={(component.props.padding as string) || 'md'}
+                onValueChange={(val) => updateProp('padding', val)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">None</SelectItem>
+                  <SelectItem value="sm">Small</SelectItem>
+                  <SelectItem value="md">Medium</SelectItem>
+                  <SelectItem value="lg">Large</SelectItem>
+                  <SelectItem value="xl">Extra Large</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label>Show Border</Label>
+                <Switch
+                  checked={(component.props.showBorder as boolean) ?? false}
+                  onCheckedChange={(checked) => updateProp('showBorder', checked)}
+                />
+              </div>
+            </div>
+            
+            {(component.props.showBorder as boolean) && (
+              <div className="space-y-2">
+                <Label>Border Color</Label>
+                <Input
+                  type="color"
+                  value={(component.props.borderColor as string) || '#e5e5e5'}
+                  onChange={(e) => updateProp('borderColor', e.target.value)}
+                />
+              </div>
+            )}
+            
+            <Separator />
+            
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <Label className="text-base font-semibold">Social Links</Label>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Add social media profiles
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    const socialLinks = (component.props.socialLinks as { platform: string; url: string }[]) || [];
+                    updateProp('socialLinks', [...socialLinks, { platform: 'Twitter', url: 'https://twitter.com/' }]);
+                  }}
+                >
+                  <Plus className="h-3 w-3 mr-1" /> Add Link
+                </Button>
+              </div>
+              
+              {authorSocialLinks.length > 0 ? (
+                <ScrollArea className="h-[200px] pr-3">
+                  <div className="space-y-3">
+                    {authorSocialLinks.map((link, i) => (
+                      <div key={i} className="p-3 border rounded-lg space-y-2 bg-muted/30">
+                        <div className="flex items-center justify-between mb-2">
+                          <Label className="text-xs font-semibold">Link {i + 1}</Label>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7 text-destructive hover:text-destructive hover:bg-destructive/10"
+                            onClick={() => {
+                              const socialLinks = (component.props.socialLinks as { platform: string; url: string }[]) || [];
+                              updateProp('socialLinks', socialLinks.filter((_, idx) => idx !== i));
+                            }}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                        <div>
+                          <Label className="text-xs text-muted-foreground">Platform</Label>
+                          <Select
+                            value={link.platform}
+                            onValueChange={(val) => {
+                              const socialLinks = [...((component.props.socialLinks as { platform: string; url: string }[]) || [])];
+                              socialLinks[i].platform = val;
+                              updateProp('socialLinks', socialLinks);
+                            }}
+                          >
+                            <SelectTrigger className="mt-1">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="Twitter">Twitter</SelectItem>
+                              <SelectItem value="Facebook">Facebook</SelectItem>
+                              <SelectItem value="Instagram">Instagram</SelectItem>
+                              <SelectItem value="LinkedIn">LinkedIn</SelectItem>
+                              <SelectItem value="YouTube">YouTube</SelectItem>
+                              <SelectItem value="Pinterest">Pinterest</SelectItem>
+                              <SelectItem value="TikTok">TikTok</SelectItem>
+                              <SelectItem value="Website">Website</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div>
+                          <Label className="text-xs text-muted-foreground">URL</Label>
+                          <Input
+                            value={link.url}
+                            onChange={(e) => {
+                              const socialLinks = [...((component.props.socialLinks as { platform: string; url: string }[]) || [])];
+                              socialLinks[i].url = e.target.value;
+                              updateProp('socialLinks', socialLinks);
+                            }}
+                            placeholder="https://..."
+                            className="mt-1"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </ScrollArea>
+              ) : (
+                <div className="border-2 border-dashed rounded-lg p-6 text-center">
+                  <p className="text-sm text-muted-foreground mb-3">
+                    No social links added
+                  </p>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      updateProp('socialLinks', [
+                        { platform: 'Twitter', url: 'https://twitter.com/' },
+                        { platform: 'Instagram', url: 'https://instagram.com/' }
+                      ]);
+                    }}
+                  >
+                    <Plus className="h-3 w-3 mr-1" /> Add Default Links
+                  </Button>
+                </div>
+              )}
             </div>
           </>
         );

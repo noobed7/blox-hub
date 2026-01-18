@@ -138,6 +138,19 @@ export interface AuthorBioProps {
   bio: string;
   image: string;
   showSocialLinks: boolean;
+  layout: 'horizontal' | 'vertical' | 'responsive';
+  imageSize: 'sm' | 'md' | 'lg' | 'xl';
+  imageShape: 'circle' | 'rounded' | 'square';
+  alignment: 'left' | 'center' | 'right';
+  backgroundColor: string;
+  nameSize: 'sm' | 'base' | 'lg' | 'xl' | '2xl';
+  nameColor: string;
+  bioSize: 'xs' | 'sm' | 'base' | 'lg';
+  bioColor: string;
+  padding: 'none' | 'sm' | 'md' | 'lg' | 'xl';
+  showBorder: boolean;
+  borderColor: string;
+  socialLinks: { platform: string; url: string }[];
 }
 
 export interface SearchBarProps {

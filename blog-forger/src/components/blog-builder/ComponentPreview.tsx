@@ -787,22 +787,169 @@ export const ComponentPreview = ({ component, isSelected }: ComponentPreviewProp
         );
 
       case 'author-bio':
+        const authorLayout = (props.layout as string) || 'responsive';
+        const authorImageSize = (props.imageSize as string) || 'md';
+        const authorImageShape = (props.imageShape as string) || 'circle';
+        const authorAlignment = (props.alignment as string) || 'left';
+        const authorBgColor = (props.backgroundColor as string) || '#f5f5f5';
+        const authorNameSize = (props.nameSize as string) || 'lg';
+        const authorNameColor = (props.nameColor as string) || '#000000';
+        const authorBioSize = (props.bioSize as string) || 'sm';
+        const authorBioColor = (props.bioColor as string) || '#666666';
+        const authorPadding = (props.padding as string) || 'md';
+        const authorShowBorder = (props.showBorder as boolean) ?? false;
+        const authorBorderColor = (props.borderColor as string) || '#e5e5e5';
+        const authorSocialLinks = (props.socialLinks as { platform: string; url: string }[]) || [];
+        
+        const imageSizeClasses: Record<string, string> = {
+          'sm': 'w-16 h-16',
+          'md': 'w-20 h-20',
+          'lg': 'w-28 h-28',
+          'xl': 'w-36 h-36',
+        };
+        
+        const imageShapeClasses: Record<string, string> = {
+          'circle': 'rounded-full',
+          'rounded': 'rounded-lg',
+          'square': 'rounded-none',
+        };
+        
+        const nameSizeClasses: Record<string, string> = {
+          'sm': 'text-sm',
+          'base': 'text-base',
+          'lg': 'text-lg',
+          'xl': 'text-xl',
+          '2xl': 'text-2xl',
+        };
+        
+        const bioSizeClasses: Record<string, string> = {
+          'xs': 'text-xs',
+          'sm': 'text-sm',
+          'base': 'text-base',
+          'lg': 'text-lg',
+        };
+        
+        const paddingClasses: Record<string, string> = {
+          'none': 'p-0',
+          'sm': 'p-3',
+          'md': 'p-6',
+          'lg': 'p-8',
+          'xl': 'p-12',
+        };
+        
+        const alignmentClasses: Record<string, string> = {
+          'left': 'text-left items-start',
+          'center': 'text-center items-center',
+          'right': 'text-right items-end',
+        };
+        
+        const layoutClasses: Record<string, string> = {
+          'horizontal': 'flex-row',
+          'vertical': 'flex-col',
+          'responsive': 'flex-col sm:flex-row',
+        };
+        
+        const socialIcons: Record<string, string> = {
+          'Twitter': 'M23 3a10.9 10.9 0 01-3.14 1.53 4.48 4.48 0 00-7.86 3v1A10.66 10.66 0 013 4s-4 9 5 13a11.64 11.64 0 01-7 2c9 5 20 0 20-11.5a4.5 4.5 0 00-.08-.83A7.72 7.72 0 0023 3z',
+          'Facebook': 'M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z',
+          'Instagram': 'M16 11.37A4 4 0 1112.63 8 4 4 0 0116 11.37zm1.5-4.87h.01M7.5 2h9A5.5 5.5 0 0122 7.5v9a5.5 5.5 0 01-5.5 5.5h-9A5.5 5.5 0 012 16.5v-9A5.5 5.5 0 017.5 2z',
+          'LinkedIn': 'M16 8a6 6 0 016 6v7h-4v-7a2 2 0 00-2-2 2 2 0 00-2 2v7h-4v-7a6 6 0 016-6zM2 9h4v12H2z M4 6a2 2 0 100-4 2 2 0 000 4z',
+          'YouTube': 'M22.54 6.42a2.78 2.78 0 00-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 00-1.94 2A29 29 0 001 11.75a29 29 0 00.46 5.33A2.78 2.78 0 003.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 001.94-2 29 29 0 00.46-5.25 29 29 0 00-.46-5.33z M9.75 15.02l5.75-3.27-5.75-3.27v6.54z',
+          'Pinterest': 'M8 12a4 4 0 014-4c2.21 0 4 1.79 4 4s-1.79 4-4 4a3.99 3.99 0 01-2.17-.64l-.83 3.14-1.33-5A3.98 3.98 0 018 12z M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z',
+          'TikTok': 'M9 12a4 4 0 104 4V8a5 5 0 005 5',
+          'Website': 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z',
+        };
+        
         return (
-          <div className="p-6 flex items-center gap-4 bg-muted/30 rounded-lg">
-            <div className="w-20 h-20 rounded-full bg-muted overflow-hidden flex-shrink-0">
+          <div 
+            className={cn(
+              'flex gap-4 rounded-lg',
+              paddingClasses[authorPadding],
+              layoutClasses[authorLayout],
+              alignmentClasses[authorAlignment],
+              authorShowBorder && 'border-2'
+            )}
+            style={{ 
+              backgroundColor: authorBgColor,
+              borderColor: authorShowBorder ? authorBorderColor : 'transparent',
+            }}
+          >
+            {/* Author Image */}
+            <div className={cn(
+              imageSizeClasses[authorImageSize],
+              imageShapeClasses[authorImageShape],
+              'bg-muted overflow-hidden flex-shrink-0',
+              authorLayout === 'vertical' && authorAlignment === 'center' && 'mx-auto',
+              authorLayout === 'vertical' && authorAlignment === 'right' && 'ml-auto',
+            )}>
               {props.image ? (
-                <img src={props.image as string} alt="Author" className="w-full h-full object-cover" />
+                <img 
+                  src={props.image as string} 
+                  alt={(props.name as string) || 'Author'} 
+                  className="w-full h-full object-cover" 
+                />
               ) : (
                 <User className="w-full h-full p-4 text-muted-foreground" />
               )}
             </div>
-            <div>
-              <h4 className="font-semibold text-foreground">
+            
+            {/* Author Info */}
+            <div className={cn(
+              'flex-1',
+              authorLayout === 'responsive' && 'mt-3 sm:mt-0'
+            )}>
+              <h4 
+                className={cn(
+                  nameSizeClasses[authorNameSize],
+                  'font-bold mb-2'
+                )}
+                style={{ color: authorNameColor }}
+              >
                 {(props.name as string) || 'Author Name'}
               </h4>
-              <p className="text-sm text-muted-foreground mt-1">
-                {(props.bio as string) || 'A passionate food blogger sharing delicious recipes.'}
+              <p 
+                className={cn(
+                  bioSizeClasses[authorBioSize],
+                  'leading-relaxed'
+                )}
+                style={{ color: authorBioColor }}
+              >
+                {(props.bio as string) || 'A passionate food blogger sharing delicious recipes and culinary adventures.'}
               </p>
+              
+              {/* Social Links */}
+              {authorSocialLinks.length > 0 && (
+                <div className={cn(
+                  'flex gap-3 mt-4',
+                  authorAlignment === 'center' && 'justify-center',
+                  authorAlignment === 'right' && 'justify-end',
+                )}>
+                  {authorSocialLinks.map((link, index) => (
+                    <a
+                      key={index}
+                      href={link.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:opacity-70 transition-opacity"
+                      aria-label={link.platform}
+                      onClick={(e) => e.preventDefault()}
+                    >
+                      <svg
+                        className="w-5 h-5"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        viewBox="0 0 24 24"
+                        style={{ color: authorNameColor }}
+                      >
+                        <path d={socialIcons[link.platform] || socialIcons['Website']} />
+                      </svg>
+                    </a>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         );
