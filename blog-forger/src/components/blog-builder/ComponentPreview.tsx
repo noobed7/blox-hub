@@ -1,0 +1,1070 @@
+import { BlogComponent } from "./types";
+import { cn } from "@/lib/utils";
+import { 
+  Search, 
+  Menu, 
+  Facebook, 
+  Instagram, 
+  Twitter, 
+  Mail,
+  User,
+  MessageSquare,
+  Clock,
+  Users,
+  GripVertical,
+  Trash2
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { useDroppable } from "@dnd-kit/core";
+import { SortableContext, verticalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+
+interface ComponentPreviewProps {
+  component: BlogComponent;
+  isSelected: boolean;
+  onSelect?: (id: string) => void;
+  onDelete?: (id: string) => void;
+}
+
+// Nested sortable item for two-column layout
+interface NestedSortableItemProps {
+  component: BlogComponent;
+  isSelected: boolean;
+  onSelect: (id: string) => void;
+  onDelete: (id: string) => void;
+}
+
+const NestedSortableItem = ({ component, isSelected, onSelect, onDelete }: NestedSortableItemProps) => {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: component.id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={cn(
+        "relative group",
+        isDragging && "opacity-50 z-50"
+      )}
+      onClick={(e) => {
+        e.stopPropagation();
+        onSelect(component.id);
+      }}
+    >
+      <div className={cn(
+        "absolute left-0 top-0 -translate-x-full pr-2 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col gap-1 z-10",
+        isSelected && "opacity-100"
+      )}>
+        <button
+          {...attributes}
+          {...listeners}
+          className="p-1 rounded bg-muted hover:bg-muted/80 cursor-grab active:cursor-grabbing"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <GripVertical className="h-3 w-3 text-muted-foreground" />
+        </button>
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onDelete(component.id);
+          }}
+          className="p-1 rounded bg-destructive/10 hover:bg-destructive/20 text-destructive"
+        >
+          <Trash2 className="h-3 w-3" />
+        </button>
+      </div>
+      <ComponentPreview component={component} isSelected={isSelected} />
+    </div>
+  );
+};
+
+// Droppable zone for nested components
+interface NestedDropZoneProps {
+  id: string;
+  components: BlogComponent[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  onDelete: (id: string) => void;
+  label: string;
+  width: number;
+}
+
+const NestedDropZone = ({ id, components, selectedId, onSelect, onDelete, label, width }: NestedDropZoneProps) => {
+  const { setNodeRef, isOver } = useDroppable({ id });
+
+  return (
+    <div style={{ flex: `0 0 ${width}%` }} className="min-w-0">
+      <div
+        ref={setNodeRef}
+        className={cn(
+          "min-h-[200px] border-2 border-dashed rounded-lg transition-colors",
+          isOver && "border-primary bg-primary/5",
+          components.length === 0 && "flex items-center justify-center"
+        )}
+      >
+        {components.length === 0 ? (
+          <div className="text-center p-6 text-muted-foreground">
+            <p className="font-medium mb-1">{label}</p>
+            <p className="text-xs">Drag components here</p>
+          </div>
+        ) : (
+          <SortableContext
+            items={components.map(c => c.id)}
+            strategy={verticalListSortingStrategy}
+          >
+            <div className="p-2 space-y-2">
+              {components.map((component) => (
+                <NestedSortableItem
+                  key={component.id}
+                  component={component}
+                  isSelected={selectedId === component.id}
+                  onSelect={onSelect}
+                  onDelete={onDelete}
+                />
+              ))}
+            </div>
+          </SortableContext>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export const ComponentPreview = ({ component, isSelected }: ComponentPreviewProps) => {
+  const { type, props } = component;
+
+  const renderComponent = () => {
+    switch (type) {
+      case 'header':
+        return (
+          <header className="flex items-center justify-between p-4 border-b" style={{ 
+            backgroundColor: 'hsl(var(--background))',
+            borderColor: 'hsl(var(--border, var(--foreground) / 0.1))',
+          }}>
+            <div className="flex items-center gap-3">
+              <Menu className="h-5 w-5 lg:hidden" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
+              <span className="text-xl font-bold" style={{ 
+                fontFamily: 'var(--font-heading, serif)',
+                color: 'hsl(var(--foreground))',
+              }}>
+                {(props.title as string) || 'Blog Title'}
+              </span>
+            </div>
+            {(props.showSearch as boolean) !== false && (
+              <Search className="h-5 w-5" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
+            )}
+          </header>
+        );
+
+      case 'hero':
+        return (
+          <div 
+            className="relative py-16 px-4 text-center"
+            style={{
+              backgroundImage: props.backgroundImage 
+                ? `linear-gradient(to bottom, hsl(var(--primary) / 0.1), hsl(var(--background))), url(${props.backgroundImage})`
+                : `linear-gradient(to bottom, hsl(var(--primary) / 0.1), hsl(var(--background)))`,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+            }}
+          >
+            {props.backgroundImage && (
+              <div 
+                className="absolute inset-0" 
+                style={{ 
+                  backgroundColor: 'hsl(var(--background))',
+                  opacity: (props.overlayOpacity as number) || 0.6 
+                }}
+              />
+            )}
+            <div className="relative z-10">
+              <h1 className="text-3xl md:text-4xl font-bold mb-4" style={{
+                fontFamily: 'var(--font-heading, serif)',
+                color: 'hsl(var(--foreground))',
+              }}>
+                {(props.title as string) || 'Welcome to Our Blog'}
+              </h1>
+              <p className="text-lg max-w-2xl mx-auto" style={{ color: 'hsl(var(--foreground) / 0.7)' }}>
+                {(props.subtitle as string) || 'Discover amazing content and stories'}
+              </p>
+              {(props.showSearch as boolean) !== false && (
+                <div className="mt-6 max-w-md mx-auto">
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
+                    <Input 
+                      placeholder="Search..." 
+                      className="pl-10 backdrop-blur"
+                      style={{
+                        backgroundColor: 'hsl(var(--background) / 0.8)',
+                        borderColor: 'hsl(var(--border, var(--foreground) / 0.2))',
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+
+      case 'navigation':
+        const navItems = (props.items as { label: string; link: string }[]) || [
+          { label: 'Home', link: '/' },
+          { label: 'Recipes', link: '/recipes' },
+          { label: 'About', link: '/about' },
+          { label: 'Contact', link: '/contact' },
+        ];
+        return (
+          <nav className={cn(
+            "flex flex-wrap gap-4 p-4 border-b",
+            props.alignment === 'center' && "justify-center",
+            props.alignment === 'right' && "justify-end"
+          )} style={{ borderColor: 'hsl(var(--border, var(--foreground) / 0.1))' }}>
+            {navItems.map((item, i) => (
+              <a 
+                key={i} 
+                href={item.link}
+                className="text-sm font-medium uppercase tracking-wide transition-colors"
+                style={{ 
+                  color: 'hsl(var(--foreground) / 0.7)',
+                  fontFamily: 'var(--font-body, sans-serif)',
+                }}
+              >
+                {item.label}
+              </a>
+            ))}
+          </nav>
+        );
+
+      case 'text-block':
+        return (
+          <div className={cn(
+            "prose prose-sm dark:prose-invert max-w-none p-4",
+            props.maxWidth === 'narrow' && "max-w-2xl mx-auto",
+            props.maxWidth === 'medium' && "max-w-4xl mx-auto"
+          )}>
+            <div 
+              dangerouslySetInnerHTML={{ 
+                __html: (props.content as string) || '<p>Start writing your content here...</p>' 
+              }} 
+            />
+          </div>
+        );
+
+      case 'image-block':
+        return (
+          <figure className={cn(
+            "p-4",
+            props.alignment === 'center' && "text-center",
+            props.alignment === 'right' && "text-right"
+          )}>
+            <img
+              src={(props.src as string) || 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800'}
+              alt={(props.alt as string) || 'Image'}
+              className={cn(
+                "rounded-lg object-cover inline-block",
+                props.size === 'small' && "max-w-xs",
+                props.size === 'medium' && "max-w-md",
+                props.size === 'large' && "max-w-2xl",
+                props.size === 'full' && "w-full"
+              )}
+            />
+            {props.caption && (
+              <figcaption className="mt-2 text-sm text-muted-foreground">
+                {props.caption as string}
+              </figcaption>
+            )}
+          </figure>
+        );
+
+      case 'image-gallery':
+        const galleryImages = (props.images as { src: string; alt: string; category: string }[]) || [
+          { src: 'https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?w=400', alt: 'Food 1', category: 'Healthy' },
+          { src: 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=400', alt: 'Food 2', category: 'Quick' },
+          { src: 'https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?w=400', alt: 'Food 3', category: 'Dessert' },
+          { src: 'https://images.unsplash.com/photo-1476224203421-9ac39bcb3327?w=400', alt: 'Food 4', category: 'Main' },
+        ];
+        const columns = (props.columns as number) || 4;
+        return (
+          <div className={cn(
+            "grid gap-4 p-4",
+            columns === 2 && "grid-cols-2",
+            columns === 3 && "grid-cols-3",
+            columns === 4 && "grid-cols-2 md:grid-cols-4"
+          )}>
+            {galleryImages.map((img, i) => (
+              <div key={i} className="relative group overflow-hidden rounded-lg aspect-square">
+                <img
+                  src={img.src}
+                  alt={img.alt}
+                  className="w-full h-full object-cover transition-transform group-hover:scale-105"
+                />
+                {(props.showOverlay as boolean) !== false && (
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex items-end p-4">
+                    <span className="text-white font-medium uppercase tracking-wide text-sm">
+                      {img.category}
+                    </span>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        );
+
+      case 'category-cards':
+        const categories = (props.categories as { name: string; image: string; link: string }[]) || [
+          { name: 'Breakfast', image: 'https://images.unsplash.com/photo-1533089860892-a7c6f0a88666?w=400', link: '#' },
+          { name: 'Lunch', image: 'https://images.unsplash.com/photo-1547592180-85f173990554?w=400', link: '#' },
+          { name: 'Dinner', image: 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=400', link: '#' },
+        ];
+        return (
+          <div className={cn(
+            "grid gap-4 p-4",
+            "grid-cols-2 md:grid-cols-3"
+          )}>
+            {categories.map((cat, i) => (
+              <a 
+                key={i} 
+                href={cat.link}
+                className="relative group overflow-hidden rounded-lg aspect-[4/3]"
+              >
+                <img
+                  src={cat.image}
+                  alt={cat.name}
+                  className="w-full h-full object-cover transition-transform group-hover:scale-105"
+                />
+                <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+                  <span className="text-white text-lg font-medium uppercase tracking-wider">
+                    {cat.name}
+                  </span>
+                </div>
+              </a>
+            ))}
+          </div>
+        );
+
+      case 'blog-list':
+        const layout = (props.layout as string) || 'list';
+        const posts = [
+          {
+            title: 'Delicious Recipe Title',
+            excerpt: 'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore...',
+            image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400',
+            category: 'Main Course',
+            date: 'Jan 15, 2026',
+          },
+          {
+            title: 'Another Amazing Dish',
+            excerpt: 'Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo...',
+            image: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=400',
+            category: 'Appetizer',
+            date: 'Jan 12, 2026',
+          },
+        ];
+        return (
+          <div className={cn(
+            "p-4",
+            layout === 'grid' && "grid grid-cols-2 gap-6",
+            layout === 'list' && "space-y-8"
+          )}>
+            {posts.map((post, i) => (
+              <article key={i} className={cn(
+                layout === 'list' && "flex gap-6",
+                layout === 'grid' && "space-y-3"
+              )}>
+                {(props.showImage as boolean) !== false && (
+                  <img
+                    src={post.image}
+                    alt={post.title}
+                    className={cn(
+                      "object-cover rounded-lg",
+                      layout === 'list' && "w-48 h-32 flex-shrink-0",
+                      layout === 'grid' && "w-full aspect-video"
+                    )}
+                  />
+                )}
+                <div className="flex-1">
+                  {(props.showCategory as boolean) !== false && (
+                    <span className="text-xs uppercase tracking-wider text-muted-foreground">
+                      {post.category}
+                    </span>
+                  )}
+                  <h3 className="text-xl font-serif font-bold text-foreground mt-1">
+                    {post.title}
+                  </h3>
+                  {(props.showExcerpt as boolean) !== false && (
+                    <p className="text-sm text-muted-foreground mt-2 line-clamp-2">
+                      {post.excerpt}
+                    </p>
+                  )}
+                  <span className="text-xs text-muted-foreground mt-2 block">
+                    {post.date}
+                  </span>
+                </div>
+              </article>
+            ))}
+          </div>
+        );
+
+      case 'sidebar':
+        return (
+          <aside className="p-4 space-y-6 bg-muted/30 rounded-lg">
+            <div>
+              <h4 className="font-semibold text-foreground uppercase tracking-wide text-sm mb-3">
+                Popular Posts
+              </h4>
+              <ul className="space-y-2">
+                <li className="text-sm text-muted-foreground hover:text-foreground cursor-pointer">Recipe One</li>
+                <li className="text-sm text-muted-foreground hover:text-foreground cursor-pointer">Recipe Two</li>
+                <li className="text-sm text-muted-foreground hover:text-foreground cursor-pointer">Recipe Three</li>
+              </ul>
+            </div>
+            <div className="text-center">
+              <div className="w-24 h-24 rounded-full bg-muted mx-auto mb-3 overflow-hidden">
+                <User className="w-full h-full p-6 text-muted-foreground" />
+              </div>
+              <h4 className="font-semibold text-foreground">About Me</h4>
+              <p className="text-sm text-muted-foreground mt-1">
+                A short bio about the author goes here.
+              </p>
+            </div>
+          </aside>
+        );
+
+      case 'newsletter':
+        return (
+          <div 
+            className="p-8 md:p-12 text-center"
+            style={{ 
+              backgroundColor: (props.backgroundColor as string) || 'hsl(var(--primary))' 
+            }}
+          >
+            <div className="max-w-xl mx-auto">
+              <h3 className="text-2xl font-bold mb-2" style={{
+                fontFamily: 'var(--font-heading, serif)',
+                color: 'hsl(var(--primary-foreground, var(--background)))',
+              }}>
+                {(props.title as string) || 'Sign up for email updates'}
+              </h3>
+              <p className="mb-6" style={{ color: 'hsl(var(--primary-foreground, var(--background)) / 0.8)' }}>
+                {(props.subtitle as string) || 'Get the latest recipes delivered to your inbox'}
+              </p>
+              <div className="flex gap-2 max-w-md mx-auto">
+                <Input 
+                  type="email" 
+                  placeholder="Enter your email" 
+                  className="flex-1"
+                  style={{ backgroundColor: 'hsl(var(--background))' }}
+                />
+                <Button style={{ 
+                  backgroundColor: 'hsl(var(--secondary))',
+                  color: 'hsl(var(--secondary-foreground, var(--foreground)))',
+                }}>
+                  {(props.buttonText as string) || 'Sign Up'}
+                </Button>
+              </div>
+            </div>
+          </div>
+        );
+
+      case 'author-bio':
+        return (
+          <div className="p-6 flex items-center gap-4 bg-muted/30 rounded-lg">
+            <div className="w-20 h-20 rounded-full bg-muted overflow-hidden flex-shrink-0">
+              {props.image ? (
+                <img src={props.image as string} alt="Author" className="w-full h-full object-cover" />
+              ) : (
+                <User className="w-full h-full p-4 text-muted-foreground" />
+              )}
+            </div>
+            <div>
+              <h4 className="font-semibold text-foreground">
+                {(props.name as string) || 'Author Name'}
+              </h4>
+              <p className="text-sm text-muted-foreground mt-1">
+                {(props.bio as string) || 'A passionate food blogger sharing delicious recipes.'}
+              </p>
+            </div>
+          </div>
+        );
+
+      case 'search-bar':
+        return (
+          <div className="p-4 max-w-md mx-auto">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input 
+                placeholder={(props.placeholder as string) || 'Search...'}
+                className={cn(
+                  "pl-10",
+                  props.style === 'rounded' && "rounded-full",
+                  props.style === 'boxed' && "rounded-none"
+                )}
+              />
+            </div>
+          </div>
+        );
+
+      case 'social-links':
+        return (
+          <div className="p-4 flex items-center justify-center gap-4">
+            <a href="#" className="text-muted-foreground hover:text-foreground transition-colors">
+              <Facebook className="h-5 w-5" />
+            </a>
+            <a href="#" className="text-muted-foreground hover:text-foreground transition-colors">
+              <Instagram className="h-5 w-5" />
+            </a>
+            <a href="#" className="text-muted-foreground hover:text-foreground transition-colors">
+              <Twitter className="h-5 w-5" />
+            </a>
+            <a href="#" className="text-muted-foreground hover:text-foreground transition-colors">
+              <Mail className="h-5 w-5" />
+            </a>
+          </div>
+        );
+
+      case 'comments-section':
+        return (
+          <div className="p-4 space-y-4">
+            <h4 className="font-semibold text-foreground">Comments (3)</h4>
+            <div className="space-y-3">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="flex gap-3 p-3 bg-muted/30 rounded-lg">
+                  <div className="w-8 h-8 rounded-full bg-muted flex-shrink-0 flex items-center justify-center">
+                    <User className="h-4 w-4 text-muted-foreground" />
+                  </div>
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium">User {i}</span>
+                      <span className="text-xs text-muted-foreground">2 hours ago</span>
+                    </div>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      Great article! Thanks for sharing.
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+
+      case 'divider':
+        return (
+          <div className="py-4 px-8">
+            <hr 
+              className={cn(
+                "border-border",
+                props.style === 'dashed' && "border-dashed",
+                props.style === 'dotted' && "border-dotted",
+                props.width === 'narrow' && "max-w-xs mx-auto",
+                props.width === 'medium' && "max-w-md mx-auto"
+              )}
+            />
+          </div>
+        );
+
+      case 'spacer':
+        return (
+          <div style={{ height: `${(props.height as number) || 40}px` }} />
+        );
+
+      case 'recipe-card':
+        const recipe = (props.recipe as any) || {
+          title: 'Delicious Recipe',
+          excerpt: 'A wonderful recipe that everyone will love.',
+          image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400',
+          category: 'Main Course',
+          prepTime: '15 min',
+          cookTime: '30 min',
+          servings: '4',
+        };
+        return (
+          <article className="p-4 max-w-sm">
+            <div className="rounded-lg overflow-hidden border" style={{
+              backgroundColor: 'hsl(var(--background))',
+              borderColor: 'hsl(var(--border, var(--foreground) / 0.1))',
+            }}>
+              <img
+                src={recipe.image}
+                alt={recipe.title}
+                className="w-full aspect-[4/3] object-cover"
+              />
+              <div className="p-4 space-y-3">
+                {(props.showCategory as boolean) !== false && recipe.category && (
+                  <Badge className="text-xs uppercase" style={{
+                    backgroundColor: 'hsl(var(--secondary))',
+                    color: 'hsl(var(--secondary-foreground, var(--foreground)))',
+                  }}>
+                    {recipe.category}
+                  </Badge>
+                )}
+                <h3 className="text-xl font-bold" style={{
+                  fontFamily: 'var(--font-heading, serif)',
+                  color: 'hsl(var(--foreground))',
+                }}>
+                  {recipe.title}
+                </h3>
+                {(props.showExcerpt as boolean) !== false && (
+                  <p className="text-sm line-clamp-2" style={{ 
+                    color: 'hsl(var(--foreground) / 0.7)',
+                    fontFamily: 'var(--font-body, sans-serif)',
+                  }}>
+                    {recipe.excerpt}
+                  </p>
+                )}
+                {(props.showMeta as boolean) !== false && (recipe.prepTime || recipe.cookTime || recipe.servings) && (
+                  <div className="flex items-center gap-4 text-xs" style={{ color: 'hsl(var(--foreground) / 0.6)' }}>
+                    {recipe.prepTime && (
+                      <div className="flex items-center gap-1">
+                        <Clock className="h-3 w-3" />
+                        {recipe.prepTime}
+                      </div>
+                    )}
+                    {recipe.servings && (
+                      <div className="flex items-center gap-1">
+                        <Users className="h-3 w-3" />
+                        {recipe.servings}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          </article>
+        );
+
+      case 'recipe-grid':
+        const recipes = (props.recipes as any[]) || [
+          {
+            title: 'Recipe One',
+            excerpt: 'Delicious and easy to make.',
+            image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400',
+            category: 'Desserts',
+          },
+          {
+            title: 'Recipe Two',
+            excerpt: 'Perfect for any occasion.',
+            image: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=400',
+            category: 'Main Course',
+          },
+          {
+            title: 'Recipe Three',
+            excerpt: 'A family favorite.',
+            image: 'https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?w=400',
+            category: 'Appetizers',
+          },
+        ];
+        const recipeColumns = (props.columns as number) || 3;
+        return (
+          <div className={cn(
+            "grid gap-6 p-4",
+            recipeColumns === 2 && "grid-cols-2",
+            recipeColumns === 3 && "grid-cols-3",
+            recipeColumns === 4 && "grid-cols-2 md:grid-cols-4"
+          )}>
+            {recipes.slice(0, recipeColumns).map((rec, i) => (
+              <article key={i} className="rounded-lg overflow-hidden bg-card border border-border">
+                <img
+                  src={rec.image}
+                  alt={rec.title}
+                  className="w-full aspect-[4/3] object-cover"
+                />
+                <div className="p-4 space-y-2">
+                  {(props.showCategory as boolean) !== false && rec.category && (
+                    <Badge variant="secondary" className="text-xs uppercase">
+                      {rec.category}
+                    </Badge>
+                  )}
+                  <h3 className="text-lg font-serif font-bold text-foreground">
+                    {rec.title}
+                  </h3>
+                  {(props.showExcerpt as boolean) !== false && (
+                    <p className="text-sm text-muted-foreground line-clamp-2">
+                      {rec.excerpt}
+                    </p>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        );
+
+      case 'popular-recipes':
+        const popularRecipes = (props.recipes as any[]) || [
+          { title: 'Chocolate Cake', image: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=100' },
+          { title: 'Pasta Carbonara', image: 'https://images.unsplash.com/photo-1612874742237-6526221588e3?w=100' },
+          { title: 'Greek Salad', image: 'https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?w=100' },
+          { title: 'Chicken Soup', image: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=100' },
+          { title: 'Apple Pie', image: 'https://images.unsplash.com/photo-1535920527002-b35e96722eb9?w=100' },
+        ];
+        const maxItems = (props.maxItems as number) || 5;
+        const showThumbnails = (props.showThumbnails as boolean) !== false;
+        return (
+          <aside className="p-4 bg-muted/30 rounded-lg">
+            <h4 className="font-semibold text-foreground uppercase tracking-wide text-sm mb-4">
+              {(props.title as string) || 'Popular Recipes'}
+            </h4>
+            <ul className="space-y-3">
+              {popularRecipes.slice(0, maxItems).map((rec, i) => (
+                <li key={i} className="flex items-center gap-3 group cursor-pointer">
+                  {showThumbnails && (
+                    <img
+                      src={rec.image}
+                      alt={rec.title}
+                      className="w-12 h-12 rounded object-cover flex-shrink-0"
+                    />
+                  )}
+                  <span className="text-sm text-muted-foreground group-hover:text-foreground transition-colors">
+                    {rec.title}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </aside>
+        );
+
+      case 'footer':
+        return (
+          <footer className="p-6 bg-card border-t border-border">
+            {(props.showSocialLinks as boolean) !== false && (
+              <div className="flex items-center justify-center gap-4 mb-4">
+                <Facebook className="h-4 w-4 text-muted-foreground" />
+                <Instagram className="h-4 w-4 text-muted-foreground" />
+                <Twitter className="h-4 w-4 text-muted-foreground" />
+              </div>
+            )}
+            <p className="text-center text-sm text-muted-foreground">
+              {(props.copyrightText as string) || '© 2026 Blog Name. All rights reserved.'}
+            </p>
+          </footer>
+        );
+
+      case 'announcement-bar':
+        return (
+          <div 
+            className="py-2 px-4 text-center text-sm"
+            style={{
+              backgroundColor: (props.backgroundColor as string) || 'hsl(var(--primary))',
+              color: (props.textColor as string) || 'hsl(var(--primary-foreground))',
+            }}
+          >
+            <span className="mr-2">{(props.text as string) || 'Announcement text here'}</span>
+            <a 
+              href={(props.linkUrl as string) || '#'} 
+              className="underline font-medium hover:opacity-80 transition-opacity"
+            >
+              {(props.linkText as string) || 'Learn more'}
+            </a>
+          </div>
+        );
+
+      case 'category-tags':
+        const tags = (props.tags as any[]) || [
+          { label: 'Breakfast', link: '#' },
+          { label: 'Lunch', link: '#' },
+          { label: 'Dinner', link: '#' },
+          { label: 'Desserts', link: '#' },
+          { label: 'Snacks', link: '#' },
+        ];
+        const tagAlignment = (props.alignment as string) || 'center';
+        const tagStyle = (props.style as string) || 'pills';
+        
+        return (
+          <div 
+            className={cn(
+              "py-6 px-4 flex flex-wrap gap-3",
+              tagAlignment === 'center' && 'justify-center',
+              tagAlignment === 'left' && 'justify-start',
+              tagAlignment === 'right' && 'justify-end'
+            )}
+          >
+            {tags.map((tag, i) => (
+              <a
+                key={i}
+                href={tag.link}
+                className={cn(
+                  "text-sm transition-colors",
+                  tagStyle === 'pills' && "px-4 py-2 rounded-full bg-muted hover:bg-muted/80",
+                  tagStyle === 'underline' && "hover:underline",
+                  tagStyle === 'minimal' && "uppercase tracking-wide hover:text-primary"
+                )}
+                style={{
+                  color: 'hsl(var(--foreground))',
+                  fontFamily: 'var(--font-heading, serif)',
+                }}
+              >
+                {tag.label}
+              </a>
+            ))}
+          </div>
+        );
+
+      case 'recipe-list':
+        const recipeListRecipes = (props.recipes as any[]) || [
+          {
+            title: 'Delicious Recipe',
+            excerpt: 'This is a wonderful recipe that everyone will love. Perfect for any occasion!',
+            image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400',
+            category: 'Main Dishes',
+            date: '2026-01-18',
+          },
+          {
+            title: 'Quick & Easy Meal',
+            excerpt: 'A fast and simple recipe for busy weeknights. Ready in 30 minutes!',
+            image: 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=400',
+            category: 'Quick Meals',
+            date: '2026-01-17',
+          },
+        ];
+        const recipeLayout = (props.layout as string) || 'list';
+        const showRecipeImage = (props.showImage as boolean) !== false;
+        const showRecipeExcerpt = (props.showExcerpt as boolean) !== false;
+        const showRecipeCategory = (props.showCategory as boolean) !== false;
+        const imagePos = (props.imagePosition as string) || 'left';
+
+        return (
+          <div className="space-y-8">
+            {recipeListRecipes.map((recipe, i) => (
+              <article 
+                key={i}
+                className={cn(
+                  "flex gap-6",
+                  recipeLayout === 'grid' && "flex-col",
+                  imagePos === 'top' && "flex-col"
+                )}
+              >
+                {showRecipeImage && (
+                  <div className={cn(
+                    "flex-shrink-0 overflow-hidden rounded-lg",
+                    recipeLayout === 'list' && imagePos === 'left' && "w-48 h-48"
+                  )}>
+                    <img
+                      src={recipe.image}
+                      alt={recipe.title}
+                      className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
+                    />
+                  </div>
+                )}
+                <div className="flex-1 space-y-2">
+                  {showRecipeCategory && (
+                    <Badge 
+                      variant="outline" 
+                      className="uppercase text-xs tracking-wide"
+                      style={{
+                        borderColor: 'hsl(var(--primary))',
+                        color: 'hsl(var(--primary))',
+                      }}
+                    >
+                      {recipe.category}
+                    </Badge>
+                  )}
+                  <h3 
+                    className="text-2xl font-bold hover:text-primary transition-colors cursor-pointer"
+                    style={{
+                      fontFamily: 'var(--font-heading, serif)',
+                      color: 'hsl(var(--foreground))',
+                    }}
+                  >
+                    {recipe.title}
+                  </h3>
+                  {showRecipeExcerpt && (
+                    <p className="text-muted-foreground leading-relaxed">
+                      {recipe.excerpt}
+                    </p>
+                  )}
+                  <a 
+                    href="#" 
+                    className="inline-block text-sm font-medium hover:underline"
+                    style={{ color: 'hsl(var(--primary))' }}
+                  >
+                    View recipe →
+                  </a>
+                </div>
+              </article>
+            ))}
+          </div>
+        );
+
+      case 'pagination':
+        const currentPage = (props.currentPage as number) || 1;
+        const totalPages = (props.totalPages as number) || 10;
+        const paginationStyle = (props.style as string) || 'numbers';
+        const showPageNums = (props.showPageNumbers as boolean) !== false;
+        const maxVisible = (props.maxVisiblePages as number) || 5;
+
+        const renderPageNumbers = () => {
+          const pages = [];
+          const startPage = Math.max(1, currentPage - Math.floor(maxVisible / 2));
+          const endPage = Math.min(totalPages, startPage + maxVisible - 1);
+
+          if (startPage > 1) {
+            pages.push(
+              <button key="1" className="px-3 py-1 rounded hover:bg-muted">1</button>
+            );
+            if (startPage > 2) {
+              pages.push(<span key="dots1" className="px-2">…</span>);
+            }
+          }
+
+          for (let i = startPage; i <= endPage; i++) {
+            pages.push(
+              <button
+                key={i}
+                className={cn(
+                  "px-3 py-1 rounded",
+                  i === currentPage 
+                    ? "bg-primary text-primary-foreground font-medium" 
+                    : "hover:bg-muted"
+                )}
+              >
+                {i}
+              </button>
+            );
+          }
+
+          if (endPage < totalPages) {
+            if (endPage < totalPages - 1) {
+              pages.push(<span key="dots2" className="px-2">…</span>);
+            }
+            pages.push(
+              <button key={totalPages} className="px-3 py-1 rounded hover:bg-muted">
+                {totalPages}
+              </button>
+            );
+          }
+
+          return pages;
+        };
+
+        return (
+          <div className="flex items-center justify-center gap-2 py-8">
+            {paginationStyle !== 'load-more' && (
+              <button className="px-4 py-2 rounded hover:bg-muted disabled:opacity-50" disabled={currentPage === 1}>
+                Previous
+              </button>
+            )}
+            {paginationStyle === 'numbers' && showPageNums && renderPageNumbers()}
+            {paginationStyle === 'load-more' ? (
+              <Button variant="outline">Load More</Button>
+            ) : (
+              <button className="px-4 py-2 rounded hover:bg-muted disabled:opacity-50" disabled={currentPage === totalPages}>
+                Next Page
+              </button>
+            )}
+          </div>
+        );
+
+      case 'two-column-layout':
+        const leftWidth = (props.leftWidth as number) || 70;
+        const rightWidth = (props.rightWidth as number) || 30;
+        const gap = (props.gap as number) || 40;
+        const leftContent = (props.leftContent as BlogComponent[]) || [];
+        const rightContent = (props.rightContent as BlogComponent[]) || [];
+        
+        // If no callbacks provided (preview mode), render nested components directly
+        if (!component.onSelect || !component.onDelete) {
+          return (
+            <div 
+              className="flex gap-8 flex-col lg:flex-row"
+              style={{ gap: `${gap}px` }}
+            >
+              {/* Left Column */}
+              <div style={{ flex: `0 0 ${leftWidth}%` }} className="min-w-0">
+                {leftContent.length === 0 ? (
+                  <div className="p-6 border-2 border-dashed rounded-lg text-center text-muted-foreground">
+                    <p className="font-medium mb-2">Main Content Area ({leftWidth}%)</p>
+                    <p className="text-sm">Drag components here</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {leftContent.map((nestedComponent) => (
+                      <ComponentPreview 
+                        key={nestedComponent.id} 
+                        component={nestedComponent} 
+                        isSelected={false} 
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+              
+              {/* Right Column */}
+              <div style={{ flex: `0 0 ${rightWidth}%` }} className="min-w-0">
+                {rightContent.length === 0 ? (
+                  <div className="p-6 border-2 border-dashed rounded-lg text-center text-muted-foreground">
+                    <p className="font-medium mb-2">Sidebar ({rightWidth}%)</p>
+                    <p className="text-sm">Drag widgets here</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {rightContent.map((nestedComponent) => (
+                      <ComponentPreview 
+                        key={nestedComponent.id} 
+                        component={nestedComponent} 
+                        isSelected={false} 
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        }
+        
+        // Builder mode with drag-and-drop
+        return (
+          <div 
+            className="flex gap-8 flex-col lg:flex-row"
+            style={{ gap: `${gap}px` }}
+          >
+            <NestedDropZone
+              id={`${component.id}-left`}
+              components={leftContent}
+              selectedId={component.selectedId || null}
+              onSelect={component.onSelect}
+              onDelete={component.onDelete}
+              label={`Main Content (${leftWidth}%)`}
+              width={leftWidth}
+            />
+            <NestedDropZone
+              id={`${component.id}-right`}
+              components={rightContent}
+              selectedId={component.selectedId || null}
+              onSelect={component.onSelect}
+              onDelete={component.onDelete}
+              label={`Sidebar (${rightWidth}%)`}
+              width={rightWidth}
+            />
+          </div>
+        );
+
+      default:
+        return (
+          <div className="p-4 text-center text-muted-foreground">
+            Unknown component type: {type}
+          </div>
+        );
+    }
+  };
+
+  return (
+    <div className={cn(
+      "relative group",
+      isSelected && "ring-2 ring-primary ring-offset-2 ring-offset-background rounded-lg"
+    )}>
+      {renderComponent()}
+    </div>
+  );
+};
