@@ -102,9 +102,14 @@ const templates: Template[] = [
           logo: '',
           title: 'Healthy with Deni', 
           showSearch: true,
+          showMenu: true,
           sticky: true,
           backgroundColor: '#ffffff',
-          textColor: '#000000'
+          navItems: [
+            { label: 'Рецепти', link: '/recipes' },
+            { label: 'За мен', link: '/about' },
+            { label: 'Контакти', link: '/contact' }
+          ]
         }, 
         order: 1 
       },

@@ -13,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Trash2, Plus, X, ImageIcon } from "lucide-react";
+import { Trash2, Plus, X, ImageIcon, Menu } from "lucide-react";
 import { RichTextEditor } from "./RichTextEditor";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
@@ -67,12 +67,90 @@ export const PropertyPanel = ({ component, onUpdate, onDelete }: PropertyPanelPr
               />
             </div>
             <div className="space-y-2">
-              <Label>Logo URL</Label>
+              <Label>Title Font Size</Label>
+              <Select
+                value={(component.props.titleSize as string) || 'xl'}
+                onValueChange={(val) => updateProp('titleSize', val)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="sm">Small</SelectItem>
+                  <SelectItem value="base">Medium</SelectItem>
+                  <SelectItem value="lg">Large</SelectItem>
+                  <SelectItem value="xl">Extra Large</SelectItem>
+                  <SelectItem value="2xl">2X Large</SelectItem>
+                  <SelectItem value="3xl">3X Large</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Title Font Family</Label>
+              <Select
+                value={(component.props.titleFont as string) || 'heading'}
+                onValueChange={(val) => updateProp('titleFont', val)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="heading">Heading Font</SelectItem>
+                  <SelectItem value="body">Body Font</SelectItem>
+                  <SelectItem value="mono">Monospace</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Title Color</Label>
+              <div className="flex gap-2">
+                <Input
+                  type="color"
+                  value={(component.props.titleColor as string) || '#000000'}
+                  onChange={(e) => updateProp('titleColor', e.target.value)}
+                  className="w-20 h-10 cursor-pointer"
+                />
+                <Input
+                  value={(component.props.titleColor as string) || '#000000'}
+                  onChange={(e) => updateProp('titleColor', e.target.value)}
+                  placeholder="#000000"
+                  className="flex-1"
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Title Alignment</Label>
+              <Select
+                value={(component.props.titleAlign as string) || 'left'}
+                onValueChange={(val) => updateProp('titleAlign', val)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="left">Left</SelectItem>
+                  <SelectItem value="center">Center</SelectItem>
+                  <SelectItem value="right">Right</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <Separator />
+            <div className="space-y-2">
+              <Label>Logo Image</Label>
+              {component.props.logo && (
+                <div className="relative w-full h-20 rounded-lg border bg-muted/30 flex items-center justify-center overflow-hidden mb-2">
+                  <img 
+                    src={component.props.logo as string} 
+                    alt="Logo preview"
+                    className="max-h-full max-w-full object-contain"
+                  />
+                </div>
+              )}
               <div className="flex gap-2">
                 <Input
                   value={(component.props.logo as string) || ''}
                   onChange={(e) => updateProp('logo', e.target.value)}
-                  placeholder="https://..."
+                  placeholder="https://... or upload"
                 />
                 <Button
                   type="button"
@@ -83,6 +161,255 @@ export const PropertyPanel = ({ component, onUpdate, onDelete }: PropertyPanelPr
                   <ImageIcon className="h-4 w-4" />
                 </Button>
               </div>
+              {component.props.logo && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="w-full text-destructive hover:text-destructive"
+                  onClick={() => updateProp('logo', '')}
+                >
+                  Remove Logo
+                </Button>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label>Logo Size</Label>
+              <Select
+                value={(component.props.logoSize as string) || 'md'}
+                onValueChange={(val) => updateProp('logoSize', val)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="sm">Small (24px)</SelectItem>
+                  <SelectItem value="md">Medium (32px)</SelectItem>
+                  <SelectItem value="lg">Large (40px)</SelectItem>
+                  <SelectItem value="xl">Extra Large (48px)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <Separator />
+            <div className="space-y-4">
+              <Label className="text-base font-semibold">Layout Width Distribution</Label>
+              <div className="space-y-3">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-sm">Left Section: {(component.props.leftWidth as number) || 20}%</Label>
+                  </div>
+                  <Slider
+                    value={[(component.props.leftWidth as number) || 20]}
+                    onValueChange={([val]) => updateProp('leftWidth', val)}
+                    min={0}
+                    max={50}
+                    step={5}
+                    className="w-full"
+                  />
+                  <p className="text-xs text-muted-foreground">Menu icon / Left content</p>
+                </div>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-sm">Center Section: {(component.props.centerWidth as number) || 60}%</Label>
+                  </div>
+                  <Slider
+                    value={[(component.props.centerWidth as number) || 60]}
+                    onValueChange={([val]) => updateProp('centerWidth', val)}
+                    min={20}
+                    max={100}
+                    step={5}
+                    className="w-full"
+                  />
+                  <p className="text-xs text-muted-foreground">Logo + Title area</p>
+                </div>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-sm">Right Section: {(component.props.rightWidth as number) || 20}%</Label>
+                  </div>
+                  <Slider
+                    value={[(component.props.rightWidth as number) || 20]}
+                    onValueChange={([val]) => updateProp('rightWidth', val)}
+                    min={0}
+                    max={50}
+                    step={5}
+                    className="w-full"
+                  />
+                  <p className="text-xs text-muted-foreground">Search / Right content</p>
+                </div>
+              </div>
+              <div className="p-3 bg-muted/50 rounded-lg text-xs text-muted-foreground">
+                <p className="font-medium mb-1">💡 Tip:</p>
+                <p>Adjust the widths to control spacing. For centered layout, set left and right to equal values (e.g., 20% each).</p>
+              </div>
+            </div>
+            <Separator />
+            <div className="space-y-2">
+              <Label>Logo Spacing</Label>
+              <Select
+                value={(component.props.logoSpacing as string) || 'normal'}
+                onValueChange={(val) => updateProp('logoSpacing', val)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="tight">Tight (0.5rem)</SelectItem>
+                  <SelectItem value="normal">Normal (0.75rem)</SelectItem>
+                  <SelectItem value="relaxed">Relaxed (1rem)</SelectItem>
+                  <SelectItem value="loose">Loose (1.5rem)</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">Space between logo and title</p>
+            </div>
+            <Separator />
+            <div className="space-y-2">
+              <Label>Background Color</Label>
+              <div className="flex gap-2">
+                <Input
+                  type="color"
+                  value={(component.props.backgroundColor as string) || '#ffffff'}
+                  onChange={(e) => updateProp('backgroundColor', e.target.value)}
+                  className="w-20 h-10 cursor-pointer"
+                />
+                <Input
+                  value={(component.props.backgroundColor as string) || '#ffffff'}
+                  onChange={(e) => updateProp('backgroundColor', e.target.value)}
+                  placeholder="#ffffff"
+                  className="flex-1"
+                />
+              </div>
+            </div>
+            <Separator />
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <Label className="text-base font-semibold">Navigation Menu</Label>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Items shown when menu icon is clicked
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    const navItems = (component.props.navItems as { label: string; link: string }[]) || [];
+                    updateProp('navItems', [...navItems, { label: 'New Item', link: '#' }]);
+                  }}
+                >
+                  <Plus className="h-3 w-3 mr-1" /> Add Item
+                </Button>
+              </div>
+              
+              {((component.props.navItems as { label: string; link: string }[]) || []).length > 0 ? (
+                <ScrollArea className="h-[300px] pr-3">
+                  <div className="space-y-3">
+                    {((component.props.navItems as { label: string; link: string }[]) || []).map((item, i) => (
+                      <div key={i} className="p-3 border rounded-lg space-y-2 bg-muted/30">
+                        <div className="flex items-center justify-between mb-2">
+                          <div className="flex items-center gap-2">
+                            <div className="w-6 h-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold">
+                              {i + 1}
+                            </div>
+                            <Label className="text-xs font-semibold">Menu Item</Label>
+                          </div>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7 text-destructive hover:text-destructive hover:bg-destructive/10"
+                            onClick={() => {
+                              const navItems = (component.props.navItems as { label: string; link: string }[]) || [];
+                              updateProp('navItems', navItems.filter((_, idx) => idx !== i));
+                            }}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                        <div className="space-y-2">
+                          <div>
+                            <Label className="text-xs text-muted-foreground">Display Text</Label>
+                            <Input
+                              value={item.label}
+                              onChange={(e) => {
+                                const navItems = [...((component.props.navItems as { label: string; link: string }[]) || [])];
+                                navItems[i].label = e.target.value;
+                                updateProp('navItems', navItems);
+                              }}
+                              placeholder="e.g., Рецепти, About, Contact"
+                              className="mt-1"
+                            />
+                          </div>
+                          <div>
+                            <Label className="text-xs text-muted-foreground">Link URL</Label>
+                            <Input
+                              value={item.link}
+                              onChange={(e) => {
+                                const navItems = [...((component.props.navItems as { label: string; link: string }[]) || [])];
+                                navItems[i].link = e.target.value;
+                                updateProp('navItems', navItems);
+                              }}
+                              placeholder="e.g., /recipes, /about, #contact"
+                              className="mt-1"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </ScrollArea>
+              ) : (
+                <div className="border-2 border-dashed rounded-lg p-6 text-center">
+                  <Menu className="h-10 w-10 mx-auto mb-3 text-muted-foreground opacity-50" />
+                  <p className="text-sm font-medium text-muted-foreground mb-1">
+                    No navigation items yet
+                  </p>
+                  <p className="text-xs text-muted-foreground mb-3">
+                    Add menu items to display in the mobile menu
+                  </p>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      updateProp('navItems', [
+                        { label: 'Home', link: '/' },
+                        { label: 'About', link: '/about' },
+                        { label: 'Contact', link: '/contact' }
+                      ]);
+                    }}
+                  >
+                    <Plus className="h-3 w-3 mr-1" /> Add Default Items
+                  </Button>
+                </div>
+              )}
+              
+              {((component.props.navItems as { label: string; link: string }[]) || []).length > 0 && (
+                <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg text-xs">
+                  <span className="text-muted-foreground">
+                    Total items: <span className="font-semibold text-foreground">
+                      {((component.props.navItems as { label: string; link: string }[]) || []).length}
+                    </span>
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 text-destructive hover:text-destructive"
+                    onClick={() => {
+                      if (confirm('Remove all navigation items?')) {
+                        updateProp('navItems', []);
+                      }
+                    }}
+                  >
+                    Clear All
+                  </Button>
+                </div>
+              )}
+            </div>
+            <Separator />
+            <div className="flex items-center justify-between">
+              <Label>Show Menu Icon</Label>
+              <Switch
+                checked={(component.props.showMenu as boolean) ?? true}
+                onCheckedChange={(val) => updateProp('showMenu', val)}
+              />
             </div>
             <div className="flex items-center justify-between">
               <Label>Show Search</Label>

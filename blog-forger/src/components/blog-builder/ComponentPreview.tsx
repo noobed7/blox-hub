@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { BlogComponent } from "./types";
 import { cn } from "@/lib/utils";
 import { 
@@ -12,7 +13,8 @@ import {
   Clock,
   Users,
   GripVertical,
-  Trash2
+  Trash2,
+  X
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -149,25 +151,330 @@ export const ComponentPreview = ({ component, isSelected }: ComponentPreviewProp
   const renderComponent = () => {
     switch (type) {
       case 'header':
+        const HeaderComponent = () => {
+          const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+          const [searchOpen, setSearchOpen] = useState(false);
+          const [searchQuery, setSearchQuery] = useState('');
+          
+          // Handle ESC key to close search and clear query on close
+          useEffect(() => {
+            const handleEscape = (e: KeyboardEvent) => {
+              if (e.key === 'Escape' && searchOpen) {
+                setSearchOpen(false);
+                setSearchQuery('');
+              }
+            };
+            
+            if (searchOpen) {
+              document.addEventListener('keydown', handleEscape);
+            } else {
+              // Clear search query when dialog closes
+              setSearchQuery('');
+            }
+            
+            return () => document.removeEventListener('keydown', handleEscape);
+          }, [searchOpen]);
+          
+          const titleSize = (props.titleSize as string) || 'xl';
+          const titleFont = (props.titleFont as string) || 'heading';
+          const titleColor = (props.titleColor as string) || 'hsl(var(--foreground))';
+          const titleAlign = (props.titleAlign as string) || 'left';
+          const logoSize = (props.logoSize as string) || 'md';
+          const bgColor = (props.backgroundColor as string) || 'hsl(var(--background))';
+          const headerLeftWidth = (props.leftWidth as number) || 20;
+          const headerCenterWidth = (props.centerWidth as number) || 60;
+          const headerRightWidth = (props.rightWidth as number) || 20;
+          const logoSpacing = (props.logoSpacing as string) || 'normal';
+          const showMenu = (props.showMenu as boolean) ?? true;
+          const showSearch = (props.showSearch as boolean) ?? true;
+          const navItems = (props.navItems as { label: string; link: string }[]) || [];
+          
+          const sizeClasses: Record<string, string> = {
+            'sm': 'text-sm',
+            'base': 'text-base',
+            'lg': 'text-lg',
+            'xl': 'text-xl',
+            '2xl': 'text-2xl',
+            '3xl': 'text-3xl',
+          };
+          
+          const fontFamilies: Record<string, string> = {
+            'heading': 'var(--font-heading, serif)',
+            'body': 'var(--font-body, sans-serif)',
+            'mono': 'var(--font-mono, monospace)',
+          };
+          
+          const logoSizes: Record<string, string> = {
+            'sm': 'h-6',
+            'md': 'h-8',
+            'lg': 'h-10',
+            'xl': 'h-12',
+          };
+          
+          const spacingClasses: Record<string, string> = {
+            'tight': 'gap-2',
+            'normal': 'gap-3',
+            'relaxed': 'gap-4',
+            'loose': 'gap-6',
+          };
+          
+          const alignClasses: Record<string, string> = {
+            'left': 'justify-start',
+            'center': 'justify-center',
+            'right': 'justify-end',
+          };
+          
         return (
-          <header className="flex items-center justify-between p-4 border-b" style={{ 
-            backgroundColor: 'hsl(var(--background))',
+            <>
+              <header 
+                className="flex items-center p-4 border-b relative"
+                style={{ 
+                  backgroundColor: bgColor,
             borderColor: 'hsl(var(--border, var(--foreground) / 0.1))',
-          }}>
-            <div className="flex items-center gap-3">
-              <Menu className="h-5 w-5 lg:hidden" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
-              <span className="text-xl font-bold" style={{ 
-                fontFamily: 'var(--font-heading, serif)',
-                color: 'hsl(var(--foreground))',
-              }}>
-                {(props.title as string) || 'Blog Title'}
-              </span>
-            </div>
-            {(props.showSearch as boolean) !== false && (
-              <Search className="h-5 w-5" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
-            )}
-          </header>
+                }}
+              >
+                {/* Left Section */}
+                <div 
+                  className="flex items-center justify-start"
+                  style={{ width: `${headerLeftWidth}%` }}
+                >
+                  {showMenu && navItems.length > 0 && (
+                    <button 
+                      onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                      className="cursor-pointer hover:opacity-70 transition-opacity"
+                      aria-label="Toggle menu"
+                    >
+                      <Menu className="h-5 w-5" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
+                    </button>
+                  )}
+                </div>
+                
+                {/* Center Section - Logo + Title */}
+                <div 
+                  className={`flex items-center ${spacingClasses[logoSpacing]} ${alignClasses[titleAlign]}`}
+                  style={{ width: `${headerCenterWidth}%` }}
+                >
+                  {props.logo && (
+                    <img 
+                      src={props.logo as string} 
+                      alt={(props.title as string) || 'Logo'}
+                      className={`${logoSizes[logoSize]} w-auto object-contain flex-shrink-0`}
+                    />
+                  )}
+                  {props.title && (
+                    <span 
+                      className={`${sizeClasses[titleSize]} font-bold`}
+                      style={{ 
+                        fontFamily: fontFamilies[titleFont],
+                        color: titleColor,
+                      }}
+                    >
+                      {props.title as string}
+                    </span>
+                  )}
+                  {!props.logo && !props.title && (
+                    <span 
+                      className={`${sizeClasses[titleSize]} font-bold text-muted-foreground`}
+                      style={{ 
+                        fontFamily: fontFamilies[titleFont],
+                      }}
+                    >
+                      Blog Title
+                    </span>
+                  )}
+                </div>
+                
+                {/* Right Section */}
+                <div 
+                  className="flex items-center justify-end"
+                  style={{ width: `${headerRightWidth}%` }}
+                >
+                  {showSearch && (
+                    <button
+                      onClick={() => setSearchOpen(true)}
+                      className="cursor-pointer hover:opacity-70 transition-opacity"
+                      aria-label="Open search"
+                    >
+                      <Search className="h-5 w-5" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
+                    </button>
+                  )}
+                </div>
+              </header>
+              
+              {/* Mobile Menu Drawer */}
+              {mobileMenuOpen && navItems.length > 0 && (
+                <div 
+                  className="fixed inset-0 z-50"
+                  onClick={() => setMobileMenuOpen(false)}
+                >
+                  {/* Backdrop */}
+                  <div 
+                    className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+                  />
+                  
+                  {/* Menu Panel */}
+                  <div 
+                    className="absolute left-0 top-0 bottom-0 w-80 shadow-2xl animate-in slide-in-from-left duration-300"
+                    style={{ 
+                      backgroundColor: bgColor,
+                    }}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {/* Menu Header */}
+                    <div 
+                      className="flex items-center justify-between p-5 border-b"
+                      style={{ 
+                        borderColor: 'hsl(var(--border, var(--foreground) / 0.1))',
+                      }}
+                    >
+                      <span 
+                        className="font-bold text-xl"
+                        style={{ 
+                          fontFamily: fontFamilies[titleFont],
+                          color: titleColor,
+                        }}
+                      >
+                        Menu
+                      </span>
+                      <button 
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="cursor-pointer hover:bg-accent rounded-full p-2 transition-all"
+                        aria-label="Close menu"
+                      >
+                        <X className="h-5 w-5" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
+                      </button>
+                    </div>
+                    
+                    {/* Menu Items */}
+                    <nav className="p-4">
+                      <ul className="space-y-1 list-none">
+                        {navItems.map((item, index) => (
+                          <li key={index} className="animate-in fade-in slide-in-from-left duration-300" style={{ animationDelay: `${index * 50}ms` }}>
+                            <a
+                              href={item.link}
+                              className="block px-4 py-3.5 rounded-lg transition-all hover:bg-accent hover:pl-5 font-medium"
+                              style={{ 
+                                fontFamily: fontFamilies['body'],
+                                color: 'hsl(var(--foreground))',
+                              }}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                setMobileMenuOpen(false);
+                              }}
+                            >
+                              {item.label}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    </nav>
+                    
+                    {/* Menu Footer */}
+                    <div 
+                      className="absolute bottom-0 left-0 right-0 p-4 border-t"
+                      style={{ 
+                        borderColor: 'hsl(var(--border, var(--foreground) / 0.1))',
+                      }}
+                    >
+                      <p className="text-xs text-center" style={{ color: 'hsl(var(--foreground) / 0.4)' }}>
+                        {navItems.length} menu {navItems.length === 1 ? 'item' : 'items'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+              
+              {/* Search Dialog */}
+              {searchOpen && (
+                <div 
+                  className="fixed inset-0 z-50 flex items-start justify-center pt-20"
+                  onClick={() => setSearchOpen(false)}
+                >
+                  {/* Backdrop */}
+                  <div 
+                    className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+                  />
+                  
+                  {/* Search Panel */}
+                  <div 
+                    className="relative w-full max-w-2xl mx-4 shadow-2xl rounded-lg overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+                    style={{ 
+                      backgroundColor: bgColor,
+                    }}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {/* Search Header */}
+                    <div 
+                      className="flex items-center gap-3 p-4 border-b"
+                      style={{ 
+                        borderColor: 'hsl(var(--border, var(--foreground) / 0.1))',
+                      }}
+                    >
+                      <Search className="h-5 w-5 flex-shrink-0" style={{ color: 'hsl(var(--foreground) / 0.4)' }} />
+                      <input
+                        type="text"
+                        placeholder="Search blog posts, recipes, articles..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        autoFocus
+                        className="flex-1 bg-transparent border-none outline-none text-base"
+                        style={{ 
+                          fontFamily: fontFamilies['body'],
+                          color: 'hsl(var(--foreground))',
+                        }}
+                      />
+                      <button 
+                        onClick={() => setSearchOpen(false)}
+                        className="cursor-pointer hover:bg-accent rounded-full p-2 transition-all flex-shrink-0"
+                        aria-label="Close search"
+                      >
+                        <X className="h-5 w-5" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
+                      </button>
+                    </div>
+                    
+                    {/* Search Results */}
+                    <div className="p-4 max-h-96 overflow-y-auto">
+                      {searchQuery.trim() === '' ? (
+                        <div className="text-center py-12">
+                          <Search className="h-12 w-12 mx-auto mb-4 opacity-20" style={{ color: 'hsl(var(--foreground))' }} />
+                          <p className="text-sm" style={{ color: 'hsl(var(--foreground) / 0.5)' }}>
+                            Start typing to search...
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          {/* Mock search results */}
+                          <div className="text-center py-12">
+                            <p className="text-sm" style={{ color: 'hsl(var(--foreground) / 0.5)' }}>
+                              No results found for "<span className="font-semibold">{searchQuery}</span>"
+                            </p>
+                            <p className="text-xs mt-2" style={{ color: 'hsl(var(--foreground) / 0.4)' }}>
+                              Try different keywords
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                    
+                    {/* Search Footer */}
+                    <div 
+                      className="flex items-center justify-between px-4 py-3 border-t text-xs"
+                      style={{ 
+                        borderColor: 'hsl(var(--border, var(--foreground) / 0.1))',
+                        color: 'hsl(var(--foreground) / 0.4)',
+                      }}
+                    >
+                      <span>Press ESC to close</span>
+                      <span>⌘K for quick search</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </>
         );
+        };
+        
+        return <HeaderComponent />;
 
       case 'hero':
         return (

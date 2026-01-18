@@ -38,11 +38,21 @@ export interface BlogComponent {
 
 export interface HeaderProps {
   logo: string;
+  logoSize: 'sm' | 'md' | 'lg' | 'xl';
+  logoSpacing: 'tight' | 'normal' | 'relaxed' | 'loose';
   title: string;
+  titleSize: 'sm' | 'base' | 'lg' | 'xl' | '2xl' | '3xl';
+  titleFont: 'heading' | 'body' | 'mono';
+  titleColor: string;
+  titleAlign: 'left' | 'center' | 'right';
+  leftWidth: number;
+  centerWidth: number;
+  rightWidth: number;
+  navItems: { label: string; link: string }[];
+  showMenu: boolean;
   showSearch: boolean;
   sticky: boolean;
   backgroundColor: string;
-  textColor: string;
 }
 
 export interface HeroProps {
