@@ -1,5 +1,6 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
+import * as schema from '@/db/schema'
 
 const pool = new pg.Pool({
     connectionString: process.env.DATABASE_URL!,
@@ -7,5 +8,6 @@ const pool = new pg.Pool({
         rejectUnauthorized: false,
     },
 });
-const db = drizzle(pool);
+
+const db = drizzle(pool, { schema });
 export default db

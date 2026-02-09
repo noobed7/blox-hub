@@ -3,9 +3,21 @@ import { z } from 'zod';
 
 const envSchema = z.object({
     AUTH_SECRET: z.string().min(32),
-    AUTH_GOOGLE_ID: z.string(),
-    AUTH_GOOGLE_SECRET: z.string(),
-    DATABASE_URL: z.string(),
+    AUTH_GOOGLE_ID: z.string().min(1),
+    AUTH_GOOGLE_SECRET: z.string().min(1),
+    DATABASE_URL: z.string().min(1),
+    PUBLIC_URL: z.string().optional(),
 });
+const parsedEnv = envSchema.safeParse(process.env);
 
-export const env = envSchema.parse(process.env);
+if (!parsedEnv.success) {
+    const message = parsedEnv.error.issues
+        .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+        .join("\n");
+    throw new Error(`Invalid environment variables:\n${message}`);
+}
+
+export const env = parsedEnv.data;
+if (process.env.NODE_ENV === 'production' && !env.PUBLIC_URL) {
+    throw new Error("PUBLIC_URL is required in production");
+}
