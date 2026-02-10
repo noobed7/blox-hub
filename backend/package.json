@@ -6,7 +6,9 @@
         "dev": "cross-env NODE_ENV=development next dev",
         "build": "cross-env NODE_ENV=production next build",
         "start": "cross-env NODE_ENV=production next start",
-        "lint": "eslint"
+        "lint": "eslint",
+        "db:generate": "drizzle-kit generate",
+        "db:migrate": "drizzle-kit migrate"
     },
     "dependencies": {
         "dotenv": "^17.2.4",
