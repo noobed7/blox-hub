@@ -1,0 +1,132 @@
+import { useDraggable } from "@dnd-kit/core";
+import { 
+  Layout, 
+  Image, 
+  Type, 
+  Grid3X3, 
+  List, 
+  MessageSquare, 
+  Mail, 
+  Menu, 
+  Search, 
+  Share2, 
+  User, 
+  Minus, 
+  Space, 
+  Sparkles,
+  PanelTop,
+  PanelBottom,
+  Images,
+  ChefHat,
+  LayoutGrid,
+  Star,
+  Megaphone,
+  Tags,
+  Columns,
+  Hash
+} from "lucide-react";
+import { ComponentType } from "./types";
+import { cn } from "@/lib/utils";
+
+interface ComponentItemProps {
+  type: ComponentType;
+  label: string;
+  icon: React.ReactNode;
+  description: string;
+}
+
+const DraggableComponent = ({ type, label, icon, description }: ComponentItemProps) => {
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+    id: `palette-${type}`,
+    data: { type, isNew: true },
+  });
+
+  const style = transform ? {
+    transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`,
+  } : undefined;
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      {...listeners}
+      {...attributes}
+      className={cn(
+        "flex items-center gap-3 p-3 rounded-lg border border-border/50 bg-card",
+        "hover:border-primary/50 hover:bg-accent/50 cursor-grab transition-all",
+        isDragging && "opacity-50 cursor-grabbing shadow-lg"
+      )}
+    >
+      <div className="p-2 rounded-md bg-primary/10 text-primary">
+        {icon}
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-medium text-foreground truncate">{label}</p>
+        <p className="text-xs text-muted-foreground truncate">{description}</p>
+      </div>
+    </div>
+  );
+};
+
+const components: ComponentItemProps[] = [
+  // Layout Components
+  { type: 'header', label: 'Header', icon: <PanelTop className="h-4 w-4" />, description: 'Site header with logo' },
+  { type: 'hero', label: 'Hero Section', icon: <Sparkles className="h-4 w-4" />, description: 'Large banner with title' },
+  { type: 'announcement-bar', label: 'Announcement Bar', icon: <Megaphone className="h-4 w-4" />, description: 'Top banner message' },
+  { type: 'navigation', label: 'Navigation', icon: <Menu className="h-4 w-4" />, description: 'Menu navigation bar' },
+  { type: 'two-column-layout', label: 'Two Columns', icon: <Columns className="h-4 w-4" />, description: 'Main + Sidebar layout' },
+  { type: 'footer', label: 'Footer', icon: <PanelBottom className="h-4 w-4" />, description: 'Site footer' },
+  
+  // Content Components
+  { type: 'text-block', label: 'Text Block', icon: <Type className="h-4 w-4" />, description: 'Rich text content' },
+  { type: 'image-block', label: 'Image', icon: <Image className="h-4 w-4" />, description: 'Single image with caption' },
+  { type: 'image-gallery', label: 'Image Gallery', icon: <Images className="h-4 w-4" />, description: 'Grid of images' },
+  
+  // Category & Navigation
+  { type: 'category-cards', label: 'Category Cards', icon: <Grid3X3 className="h-4 w-4" />, description: 'Category showcase grid' },
+  { type: 'category-tags', label: 'Category Tags', icon: <Tags className="h-4 w-4" />, description: 'Horizontal tag list' },
+  
+  // Recipe/Blog Components
+  { type: 'blog-list', label: 'Blog Posts', icon: <List className="h-4 w-4" />, description: 'List of blog posts' },
+  { type: 'recipe-list', label: 'Recipe List', icon: <ChefHat className="h-4 w-4" />, description: 'Recipe posts with images' },
+  { type: 'recipe-card', label: 'Recipe Card', icon: <ChefHat className="h-4 w-4" />, description: 'Single recipe card' },
+  { type: 'recipe-grid', label: 'Recipe Grid', icon: <LayoutGrid className="h-4 w-4" />, description: 'Grid of recipes' },
+  { type: 'popular-recipes', label: 'Popular Recipes', icon: <Star className="h-4 w-4" />, description: 'Popular recipes sidebar' },
+  { type: 'pagination', label: 'Pagination', icon: <Hash className="h-4 w-4" />, description: 'Page numbers' },
+  
+  // Sidebar & Widgets
+  { type: 'sidebar', label: 'Sidebar', icon: <Layout className="h-4 w-4" />, description: 'Sidebar with widgets' },
+  { type: 'newsletter', label: 'Newsletter', icon: <Mail className="h-4 w-4" />, description: 'Email signup form' },
+  { type: 'author-bio', label: 'Author Bio', icon: <User className="h-4 w-4" />, description: 'Author information' },
+  { type: 'search-bar', label: 'Search Bar', icon: <Search className="h-4 w-4" />, description: 'Search functionality' },
+  { type: 'social-links', label: 'Social Links', icon: <Share2 className="h-4 w-4" />, description: 'Social media links' },
+  { type: 'comments-section', label: 'Comments', icon: <MessageSquare className="h-4 w-4" />, description: 'Comments section' },
+  
+  // Utilities
+  { type: 'divider', label: 'Divider', icon: <Minus className="h-4 w-4" />, description: 'Horizontal line' },
+  { type: 'spacer', label: 'Spacer', icon: <Space className="h-4 w-4" />, description: 'Empty space' },
+];
+
+interface ComponentPaletteProps {
+  searchQuery: string;
+}
+
+export const ComponentPalette = ({ searchQuery }: ComponentPaletteProps) => {
+  const filteredComponents = components.filter(
+    c => c.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
+         c.description.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  return (
+    <div className="space-y-2">
+      {filteredComponents.map((component) => (
+        <DraggableComponent key={component.type} {...component} />
+      ))}
+      {filteredComponents.length === 0 && (
+        <p className="text-sm text-muted-foreground text-center py-4">
+          No components found
+        </p>
+      )}
+    </div>
+  );
+};
