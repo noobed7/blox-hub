@@ -5,7 +5,9 @@ import * as schema from '@/db/schema'
 const pool = new pg.Pool({
     connectionString: process.env.DATABASE_URL!,
     ssl: {
-        rejectUnauthorized: false,
+        rejectUnauthorized: process.env.NODE_ENV === "production"
+            ? true
+            : false,
     },
 });
 

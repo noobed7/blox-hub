@@ -81,12 +81,12 @@ export const {
             const spaUrl = env.PUBLIC_URL || 'http://localhost:8080';
             const resolvedUrl = url.startsWith('/') ? `${baseUrl}${url}` : url;
 
-            if (resolvedUrl.startsWith(spaUrl))
+            if (resolvedUrl.startsWith(spaUrl)) {
                 return resolvedUrl;
-
-            if (resolvedUrl.startsWith(baseUrl))
+            }
+            if (resolvedUrl.startsWith(baseUrl)) {
                 return resolvedUrl;
-
+            }
             return spaUrl;
         }
 
