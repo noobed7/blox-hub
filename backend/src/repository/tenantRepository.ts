@@ -1,6 +1,5 @@
 import db from "@/db";
-import { tenantsTable } from "@/db/schema";
-import { tenantsTable } from "@/src/db/index";
+import { tenantsTable } from "@/db/index";
 import { eq } from "drizzle-orm";
 
 export const tenantRepository = {

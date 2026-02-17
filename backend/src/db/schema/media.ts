@@ -1,5 +1,6 @@
 import { jsonb, pgTable, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 import { tenantsTable } from "./tenants";
+import type { MediaMetadata } from "@/types/media";
 
 export const mediaTable = pgTable(
     "media",
@@ -10,11 +11,10 @@ export const mediaTable = pgTable(
             .references(() => tenantsTable.clientGuid),
         objectKey: varchar("object_key", { length: 512 }).notNull(),
         url: varchar("url", { length: 1024 }).notNull(),
-        metadata: jsonb("metadata"),
+        metadata: jsonb("metadata").$type<MediaMetadata>().notNull(),
     },
-    (table) => {
-        return {
-            objectKeyIdx: uniqueIndex("media_object_key_idx").on(table.objectKey),
-        };
-    }
+    (table) => [
+        uniqueIndex("media_object_key_idx").on(table.objectKey),
+    ]
+
 )
