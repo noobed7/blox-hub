@@ -17,10 +17,6 @@ export const DELETE = apiHandler(async (
     //await needed for Nextjs 15+
     const { id } = await params;
 
-    if (!id) {
-        throw new BadRequestError("Missing media id");
-    }
-
     const requestLogger = getRequestLogger(req, {
         endpoint: `/api/media/${id}`,
         clientGuid: clientGuid,
