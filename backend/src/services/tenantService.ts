@@ -1,5 +1,6 @@
 import { tenantRepository } from "@/repository/tenantRepository";
 import { logger } from "@/lib/logger";
+import { Session } from "next-auth";
 
 export const tenantService = {
     validateTenantAccess: async (email: string): Promise<{
@@ -7,7 +8,7 @@ export const tenantService = {
         clientGuid?: string
     }> => {
         try {
-            const tenant = await tenantRepository.getTenantByEmail(email);
+            const tenant = await tenantRepository.getByEmail(email);
             const isInactive = tenant?.status !== "active";
             const isTrialExpired = Boolean(tenant?.trialEnd && new Date(tenant.trialEnd) < new Date());
 
@@ -34,5 +35,10 @@ export const tenantService = {
             logger.error({ err }, "Database error in validateTenantAccess");
             throw err;
         }
+    },
+    hasValidTenantAccess: async (session: Session): Promise<boolean> => {
+        const email = session.user?.email ?? "";
+        const { isValid } = await tenantService.validateTenantAccess(email);
+        return isValid;
     }
 };

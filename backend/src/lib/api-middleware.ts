@@ -2,39 +2,46 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "./auth";
 import { tenantService } from "../services/tenantService";
 import { getRequestLogger } from "./logger";
-import type { AuthedRouteContext, BaseRouteContext } from "@/types/auth";
-import type { Session } from "next-auth";
+import { handleError } from "./error-handler";
+import type { BaseRouteContext, PublicHandler, AuthedHandler } from "@/types/auth";
+import { ForbiddenError, UnauthorizedError } from "./errors";
 
-type AuthedHandler = (
-    req: NextRequest,
-    context: AuthedRouteContext
-) => Promise<NextResponse>;
-
-const unauthorizedResponse = () =>
-    NextResponse.json(
-        { error: "Unauthorized: Invalid or missing tenant access." },
-        { status: 403 }
-    );
-
-const hasValidTenantAccess = async (session: Session) => {
-    const email = session.user?.email ?? "";
-    const { isValid } = await tenantService.validateTenantAccess(email);
-    return Boolean(isValid);
+type ApiHandlerOptions = {
+    isPublic?: boolean;
 };
 
-export const withAuth = (handler: AuthedHandler) => {
-    return async (req: NextRequest, context: BaseRouteContext) => {
+// Overload signatures
+export function apiHandler<TParams = Record<string, string>>(
+    handler: PublicHandler<TParams>,
+    options?: { isPublic: true }
+): (req: NextRequest, context: BaseRouteContext<TParams>) => Promise<NextResponse>;
+
+export function apiHandler<TParams = Record<string, string>>(
+    handler: AuthedHandler<TParams>,
+    options?: { isPublic?: false }
+): (req: NextRequest, context: BaseRouteContext<TParams>) => Promise<NextResponse>;
+
+
+export function apiHandler<TParams = Record<string, string>>(
+    handler: PublicHandler<TParams> | AuthedHandler<TParams>,
+    options?: ApiHandlerOptions
+) {
+    return async (req: NextRequest, context: BaseRouteContext<TParams>) => {
         const requestLogger = getRequestLogger(req);
 
         try {
+            if (options?.isPublic) {
+                return (handler as PublicHandler<TParams>)(req, context);
+            }
+
             const session = await auth();
 
             if (!session?.user?.clientGuid) {
                 requestLogger.warn("Unauthorized request");
-                return unauthorizedResponse();
+                throw new UnauthorizedError();
             }
 
-            if (!(await hasValidTenantAccess(session))) {
+            if (!(await tenantService.hasValidTenantAccess(session))) {
                 requestLogger.warn(
                     {
                         userId: session.user.id,
@@ -42,25 +49,16 @@ export const withAuth = (handler: AuthedHandler) => {
                     },
                     "Tenant access denied"
                 );
-                return unauthorizedResponse();
+                throw new ForbiddenError("Invalid or missing tenant access");
             }
 
-            requestLogger.info(
-                {
-                    userId: session.user.id,
-                    clientGuid: session.user.clientGuid,
-                },
-                "Authenticated request"
-            );
-
-            return handler(req, {
+            return (handler as AuthedHandler<TParams>)(req, {
                 ...context,
                 session,
                 clientGuid: session.user.clientGuid,
             });
         } catch (err) {
-            requestLogger.error({ err }, "Auth middleware error");
-            throw err;
+            return handleError(err, requestLogger);
         }
     };
-};
+}
