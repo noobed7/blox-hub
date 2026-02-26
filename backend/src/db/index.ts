@@ -1,3 +1,3 @@
 export * from "./schema/tenants";
-export * from "./schema/posts";
+export * from "./schema/pages";
 export * from "./schema/media"
