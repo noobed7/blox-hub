@@ -1,4 +1,5 @@
 import z from "zod";
+import { PAGE_STATUS } from "@/constants/pageStatus";
 
 const componentTypeValues = [
     'header', 'hero', 'navigation', 'text-block', 'image-block', 'image-gallery', 'category-cards',
@@ -50,11 +51,14 @@ export const createPageSchema = z.object({
     title: z.string().min(1).max(255),
     description: z.string().max(1024).optional(),
     content: z.array(componentSchema),
-    status: z.enum(["draft", "published"]),
+    status: z.enum([PAGE_STATUS.DRAFT, PAGE_STATUS.PUBLISHED]).default(PAGE_STATUS.DRAFT),
 });
 
-export const updatePageSchema = createPageSchema.extend({
-    id: z.uuid(),
+export const updatePageSchema = z.object({
+    title: z.string().min(1).max(255),
+    description: z.string().max(1024).optional(),
+    content: z.array(componentSchema),
+    status: z.enum([PAGE_STATUS.DRAFT, PAGE_STATUS.PUBLISHED]),
 });
 
 export type CreatePageInput = z.infer<typeof createPageSchema>;

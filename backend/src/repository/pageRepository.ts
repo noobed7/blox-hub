@@ -1,22 +1,48 @@
-import { and, eq } from "drizzle-orm";
-import db from "@/db";
+import { and, count, desc, eq } from "drizzle-orm";
+import db, { DbOrTx } from "@/db";
 import { pagesTable } from "@/db/index";
+import { PageStatus, PAGE_STATUS } from "../constants/pageStatus";
 
 type PageRow = typeof pagesTable.$inferSelect;
 type NewPage = typeof pagesTable.$inferInsert;
 
 export const pageRepository = {
-    getBySlug: async (slug: string, clientGuid: string): Promise<PageRow | undefined> => {
-        return await db.query.pagesTable.findFirst({
+    getDraftBySlug: async (
+        slug: string,
+        clientGuid: string,
+        tx?: DbOrTx
+    ): Promise<PageRow | undefined> => {
+        const client = tx ?? db;
+        return await client.query.pagesTable.findFirst({
+            where: and(
+                eq(pagesTable.clientGuid, clientGuid),
+                eq(pagesTable.slug, slug),
+                eq(pagesTable.status, PAGE_STATUS.DRAFT)
+            ),
+        });
+    },
+
+    getBySlugAll: async (
+        slug: string,
+        clientGuid: string,
+        tx?: DbOrTx
+    ): Promise<{ draft: PageRow | null; published: PageRow | null }> => {
+        const client = tx ?? db;
+        const rows = await client.query.pagesTable.findMany({
             where: and(
                 eq(pagesTable.clientGuid, clientGuid),
                 eq(pagesTable.slug, slug)
             ),
         });
+        return {
+            draft: rows.find((r) => r.status === PAGE_STATUS.DRAFT) ?? null,
+            published: rows.find((r) => r.status === PAGE_STATUS.PUBLISHED) ?? null,
+        };
     },
 
-    getById: async (id: string, clientGuid: string): Promise<PageRow | undefined> => {
-        return await db.query.pagesTable.findFirst({
+    getById: async (id: string, clientGuid: string, tx?: DbOrTx): Promise<PageRow | undefined> => {
+        const client = tx ?? db;
+        return await client.query.pagesTable.findFirst({
             where: and(
                 eq(pagesTable.clientGuid, clientGuid),
                 eq(pagesTable.id, id)
@@ -24,41 +50,87 @@ export const pageRepository = {
         });
     },
 
-    list: async (clientGuid: string): Promise<PageRow[]> => {
-        return await db.select()
-            .from(pagesTable)
-            .where(
-                eq(pagesTable.clientGuid, clientGuid)
-            );
+    list: async (
+        clientGuid: string,
+        limit: number,
+        offset: number,
+        status?: PageStatus
+    ): Promise<{ rows: PageRow[]; total: number }> => {
+        const where = status
+            ? and(eq(pagesTable.clientGuid, clientGuid), eq(pagesTable.status, status))
+            : eq(pagesTable.clientGuid, clientGuid);
+
+        const [rows, [{ total }]] = await Promise.all([
+            db.select()
+                .from(pagesTable)
+                .where(where)
+                .orderBy(desc(pagesTable.createdOn))
+                .limit(limit)
+                .offset(offset),
+            db.select({ total: count() }).from(pagesTable).where(where),
+        ]);
+
+        return { rows, total };
     },
 
-    create: async (page: NewPage): Promise<PageRow> => {
-        const [created] = await db.insert(pagesTable)
-            .values(page)
+    insertBatch: async (pages: NewPage[], tx?: DbOrTx): Promise<PageRow[]> => {
+        const client = tx ?? db;
+        return await client
+            .insert(pagesTable)
+            .values(pages)
+            .onConflictDoNothing({
+                target: [pagesTable.clientGuid, pagesTable.slug, pagesTable.status],
+            })
             .returning();
-        return created;
     },
 
-    update: async (id: string, clientGuid: string, data: Partial<NewPage>): Promise<PageRow | null> => {
-        const [updated] = await db
+    savePublished: async (record: Omit<NewPage, "status">, tx?: DbOrTx): Promise<PageRow> => {
+        const client = tx ?? db;
+        const fullRecord = { ...record, status: PAGE_STATUS.PUBLISHED };
+        const [result] = await client
+            .insert(pagesTable)
+            .values(fullRecord)
+            .onConflictDoUpdate({
+                target: [pagesTable.clientGuid, pagesTable.slug, pagesTable.status],
+                set: {
+                    title: fullRecord.title!,
+                    description: fullRecord.description,
+                    content: fullRecord.content,
+                    editedOn: fullRecord.editedOn,
+                    publishedOn: fullRecord.publishedOn,
+                },
+            })
+            .returning();
+        return result;
+    },
+
+    updateDraft: async (
+        slug: string,
+        clientGuid: string,
+        data: Partial<NewPage>,
+        tx?: DbOrTx
+    ): Promise<PageRow | null> => {
+        const client = tx ?? db;
+        const [updated] = await client
             .update(pagesTable)
             .set(data)
             .where(and(
                 eq(pagesTable.clientGuid, clientGuid),
-                eq(pagesTable.id, id)
+                eq(pagesTable.slug, slug),
+                eq(pagesTable.status, PAGE_STATUS.DRAFT)
             ))
             .returning();
         return updated ?? null;
     },
 
-    delete: async (id: string, clientGuid: string): Promise<PageRow | null> => {
-        const [deleted] = await db
+    deleteBySlug: async (slug: string, clientGuid: string, tx?: DbOrTx): Promise<PageRow[]> => {
+        const client = tx ?? db;
+        return await client
             .delete(pagesTable)
             .where(and(
                 eq(pagesTable.clientGuid, clientGuid),
-                eq(pagesTable.id, id)
+                eq(pagesTable.slug, slug)
             ))
             .returning();
-        return deleted ?? null;
     },
 }

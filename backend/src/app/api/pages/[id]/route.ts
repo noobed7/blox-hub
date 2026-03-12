@@ -11,40 +11,39 @@ export const GET = apiHandler(async (
     req: NextRequest,
     { clientGuid, params }: AuthedRouteContext
 ): Promise<NextResponse> => {
-    const { identifier } = await params;
+    const { id } = await params;
 
     const requestLogger = getRequestLogger(req, {
-        endpoint: `/api/pages/${identifier}`,
+        endpoint: `/api/pages/${id}`,
         clientGuid
     });
 
-    const lookupType = isUuid(identifier) ? 'id' : 'slug';
-    requestLogger.info({ identifier, lookupType }, 'Fetching page');
+    if (!isUuid(id)) {
+        requestLogger.warn({ id }, 'Invalid page Id');
+        throw new BadRequestError('Page ID must be a valid UUID');
+    }
 
-    const page = isUuid(identifier)
-        ? await pageService.getPageById(identifier, clientGuid)
-        : await pageService.getPageBySlug(identifier, clientGuid);
-
+    requestLogger.info({ id }, 'Fetching page by id');
+    const page = await pageService.getPageById(id, clientGuid);
     return NextResponse.json(page);
+
 });
 
 export const PUT = apiHandler(async (
     req: NextRequest,
     { clientGuid, params }: AuthedRouteContext
 ): Promise<NextResponse> => {
-    const { identifier } = await params;
+    const { id } = await params;
 
     const requestLogger = getRequestLogger(req, {
-        endpoint: `/api/pages/${identifier}`,
+        endpoint: `/api/pages/${id}`,
         clientGuid
     });
 
-    if (!isUuid(identifier)) {
-        requestLogger.warn({ identifier }, 'Non-UUID identifier used for PUT');
+    if (!isUuid(id)) {
+        requestLogger.warn({ id }, 'Invalid page Id');
         throw new BadRequestError('Page ID must be a valid UUID');
     }
-
-    requestLogger.info({ identifier }, 'Updating page');
 
     const body = await req.json();
     const parseResult = updatePageSchema.safeParse(body);
@@ -52,30 +51,32 @@ export const PUT = apiHandler(async (
     if (!parseResult.success) {
         requestLogger.warn({ errors: parseResult.error.issues }, 'Validation failed');
         throw new BadRequestError('Invalid request body');
-    } else if (parseResult.data.id !== identifier) {
-        requestLogger.warn({ identifier, bodyId: parseResult.data.id }, 'Identifier mismatch');
-        throw new BadRequestError('Identifier in URL does not match ID in body');
     }
 
-    const updatedPage = await pageService.updatePage(parseResult.data, clientGuid);
+    requestLogger.info({ id, status: parseResult.data.status }, 'Updating page');
+    const pair = await pageService.updatePage(id, parseResult.data, clientGuid);
 
-    return NextResponse.json(updatedPage);
+    return NextResponse.json(pair);
 });
 
 export const DELETE = apiHandler(async (
     req: NextRequest,
     { clientGuid, params }: AuthedRouteContext
 ): Promise<NextResponse> => {
-    const { identifier } = await params;
+    const { id } = await params;
 
     const requestLogger = getRequestLogger(req, {
-        endpoint: `/api/pages/${identifier}`,
+        endpoint: `/api/pages/${id}`,
         clientGuid
     });
 
-    requestLogger.info({ identifier }, 'Deleting page');
-
-    await pageService.deletePage(identifier, clientGuid);
+    if (!isUuid(id)) {
+        requestLogger.warn({ id }, 'Invalid page Id');
+        throw new BadRequestError('Page ID must be a valid UUID');
+    }
+    
+    requestLogger.info({ id }, 'Deleting page pair');
+    await pageService.deletePage(id, clientGuid);
 
     return new NextResponse(null, { status: 204 });
 });

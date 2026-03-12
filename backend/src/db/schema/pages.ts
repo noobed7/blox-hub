@@ -4,17 +4,17 @@ import {
     varchar,
     jsonb,
     timestamp,
-    index,
-    uniqueIndex,
     pgEnum,
+    uniqueIndex,
+    index,
 } from "drizzle-orm/pg-core";
 import { tenantsTable } from "./tenants";
 import { Component } from "@/src/types/page";
-
+import { PAGE_STATUS } from "@/constants/pageStatus";
 
 export const pageStatusEnum = pgEnum("pages_status", [
-    "draft",
-    "published",
+    PAGE_STATUS.DRAFT,
+    PAGE_STATUS.PUBLISHED,
 ]);
 
 export const pagesTable = pgTable(
@@ -28,16 +28,13 @@ export const pagesTable = pgTable(
         title: varchar("title", { length: 255 }).notNull(),
         description: varchar("description", { length: 1024 }),
         content: jsonb("content").$type<Component[]>(),
-        status: pageStatusEnum("status").notNull().default("draft"),
+        status: pageStatusEnum("status").notNull().default(PAGE_STATUS.DRAFT),
         createdOn: timestamp("created_on").defaultNow().notNull(),
         editedOn: timestamp("edited_on"),
         publishedOn: timestamp("published_on"),
     },
     (table) => [
         index("pages_client_guid_idx").on(table.clientGuid),
-        uniqueIndex("pages_slug_tenant_unique_idx").on(
-            table.clientGuid,
-            table.slug,
-        ),
-    ],
+        uniqueIndex("pages_slug_status_tenant_unique_idx").on(table.clientGuid, table.slug, table.status),
+    ]
 );

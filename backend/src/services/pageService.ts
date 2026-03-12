@@ -1,28 +1,53 @@
-import { ConflictError, NotFoundError } from "../lib/errors"
+import { BadRequestError, InternalServerError, NotFoundError } from "../lib/errors"
 import { logger } from "../lib/logger"
 import { pageRepository } from "../repository/pageRepository";
 import { CreatePageInput, UpdatePageInput } from "../types/page";
+import { PAGE_STATUS } from "@/constants/pageStatus";
 import { isUuid, slugify } from "../utils/helpers";
+import { withTransaction } from "../db";
 
 export const pageService = {
     createPage: async (page: CreatePageInput, clientGuid: string) => {
         const now = new Date();
         const slug = slugify(page.title);
 
-        const existing = await pageRepository.getBySlug(slug, clientGuid);
-        if (existing) {
-            throw new ConflictError('A page with the same slug already exists');
+        if (!slug) {
+            throw new BadRequestError('Page title does not produce a valid slug');
         }
 
-        const newPage = await pageRepository.create({
-            ...page,
+        const baseFields = {
+            title: page.title,
+            description: page.description ?? null,
+            content: page.content,
             slug,
             clientGuid,
             editedOn: now,
-            publishedOn: page.status === 'published' ? now : null,
+        };
+
+        const pair = await withTransaction(async (tx) => {
+            await pageRepository.insertBatch([
+                { ...baseFields, status: PAGE_STATUS.DRAFT, publishedOn: null },
+            ], tx);
+
+            const draft = await pageRepository.getDraftBySlug(slug, clientGuid, tx);
+            if (!draft) {
+                throw new InternalServerError('Draft creation failed unexpectedly');
+            }
+
+            if (page.status !== PAGE_STATUS.PUBLISHED) {
+                return { draft, published: null };
+            }
+
+            const published = await pageRepository.savePublished({
+                ...baseFields,
+                publishedOn: now,
+            }, tx);
+
+            return { draft, published };
         });
-        logger.info({ clientGuid, pageId: newPage.id }, 'Page created');
-        return newPage;
+
+        logger.info({ clientGuid, slug, status: page.status }, 'Page created');
+        return pair;
     },
 
     getPageById: async (id: string, clientGuid: string) => {
@@ -37,66 +62,92 @@ export const pageService = {
         return page;
     },
 
-    getPageBySlug: async (slug: string, clientGuid: string) => {
-        const page = await pageRepository.getBySlug(slug, clientGuid);
-
-        if (!page) {
-            logger.warn({ clientGuid, slug }, 'Page not found by slug');
-            throw new NotFoundError('Page not found');
-        }
-
-        logger.info({ clientGuid, pageId: page.id, slug }, 'Page retrieved by slug');
-        return page;
-    },
-
-    updatePage: async (page: UpdatePageInput, clientGuid: string) => {
-        const currentPage = await pageRepository.getById(page.id, clientGuid);
-
-        if (!currentPage) {
-            logger.warn({ clientGuid, pageId: page.id }, 'Page not found for update');
-            throw new NotFoundError();
-        }
-
+    updatePage: async (id: string, data: UpdatePageInput, clientGuid: string) => {
         const now = new Date();
-        const isNewlyPublished = page.status === 'published' && currentPage.status !== 'published';
 
-        const updatedPage = await pageRepository.update(page.id, clientGuid, {
-            title: page.title,
-            description: page.description ?? null,
-            content: page.content,
-            status: page.status,
-            editedOn: now,
-            ...(isNewlyPublished ? { publishedOn: now } : {}),
-            ...(page.status === 'draft' ? { publishedOn: null } : {}),
+        const pair = await withTransaction(async (tx) => {
+            const currentPage = await pageRepository.getById(id, clientGuid, tx);
+            if (!currentPage) {
+                throw new NotFoundError('Page not found');
+            }
+
+            const { slug } = currentPage;
+            const existing = await pageRepository.getBySlugAll(slug, clientGuid, tx);
+
+            if (!existing.draft) {
+                throw new InternalServerError('Page is in an inconsistent state: draft record missing');
+            }
+
+            const sharedFields = {
+                title: data.title,
+                description: data.description ?? null,
+                content: data.content,
+                editedOn: now,
+            };
+
+            if (data.status === PAGE_STATUS.PUBLISHED) {
+                const [draft, published] = await Promise.all([
+                    pageRepository.updateDraft(slug, clientGuid, sharedFields, tx),
+                    pageRepository.savePublished({
+                        ...sharedFields,
+                        slug,
+                        clientGuid,
+                        publishedOn: existing.published?.publishedOn ?? now,
+                    }, tx),
+                ]);
+
+                if (!draft) {
+                    throw new InternalServerError('Page update failed unexpectedly');
+                }
+
+                return { draft, published };
+            } else {
+                const draft = await pageRepository.updateDraft(slug, clientGuid, sharedFields, tx);
+
+                if (!draft) {
+                    throw new InternalServerError('Draft update failed unexpectedly');
+                }
+
+                return { draft, published: existing.published };
+            }
         });
 
-        if (!updatedPage) {
-            logger.warn({ clientGuid, pageId: page.id }, 'Page update returned no result');
-            throw new NotFoundError('Page not found');
-        }
-
-        logger.info({ clientGuid, pageId: page.id }, 'Page updated');
-        return updatedPage;
+        logger.info({ clientGuid, status: data.status }, 'Page updated');
+        return pair;
     },
 
-    listPages: async (clientGuid: string) => {
-        const pages = await pageRepository.list(clientGuid);
-        logger.info({ clientGuid, count: pages.length }, 'Pages listed');
-        return pages;
+    listPages: async (clientGuid: string, page: number, limit: number) => {
+        const offset = (page - 1) * limit;
+        const { rows, total } = await pageRepository.list(clientGuid, limit, offset);
+
+        logger.info({ clientGuid, count: rows.length, page, limit }, 'Pages listed');
+        return {
+            pages: rows,
+            total,
+            page,
+            limit,
+            totalPages: Math.ceil(total / limit),
+        };
     },
 
     deletePage: async (slugOrId: string, clientGuid: string) => {
-        if (isUuid(slugOrId)) {
-            const deleted = await pageRepository.delete(slugOrId, clientGuid);
-            if (!deleted) throw new NotFoundError('Page not found');
-            logger.info({ clientGuid, pageId: deleted.id }, 'Page deleted');
-            return deleted;
-        }
+        const deleted = await withTransaction(async (tx) => {
+            let slug: string;
 
-        const page = await pageRepository.getBySlug(slugOrId, clientGuid);
-        if (!page) throw new NotFoundError('Page not found');
+            if (isUuid(slugOrId)) {
+                const page = await pageRepository.getById(slugOrId, clientGuid, tx);
+                if (!page) throw new NotFoundError('Page not found');
+                slug = page.slug;
+            } else {
+                slug = slugOrId;
+            }
 
-        const deleted = await pageRepository.delete(page.id, clientGuid);
+            const pages = await pageRepository.deleteBySlug(slug, clientGuid, tx);
+            if (!pages.length) throw new NotFoundError('Page not found');
+            return pages;
+        });
+
+        logger.info({ clientGuid, slugOrId }, 'Page pair deleted');
         return deleted;
-    }
+    },
 }
