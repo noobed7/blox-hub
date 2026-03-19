@@ -16,7 +16,12 @@ export const GET = apiHandler(async (
     req: NextRequest,
     context: AuthedRouteContext
 ): Promise<NextResponse<ListMediaResponse>> => {
+    const requestLogger = getRequestLogger(req, {
+        endpoint: '/api/media',
+        clientGuid: context.clientGuid,
+    });
 
+    requestLogger.info('Listing media');
     const mediaList = await mediaService.listMedia(context.clientGuid);
 
     return NextResponse.json(mediaList);
