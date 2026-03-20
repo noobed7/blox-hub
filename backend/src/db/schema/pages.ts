@@ -32,6 +32,7 @@ export const pagesTable = pgTable(
         createdOn: timestamp("created_on").defaultNow().notNull(),
         editedOn: timestamp("edited_on"),
         publishedOn: timestamp("published_on"),
+        category: varchar("category", { length: 255 }),
     },
     (table) => [
         index("pages_client_guid_idx").on(table.clientGuid),

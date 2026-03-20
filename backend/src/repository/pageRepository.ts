@@ -95,6 +95,7 @@ export const pageRepository = {
                 set: {
                     title: fullRecord.title!,
                     description: fullRecord.description,
+                    category: fullRecord.category,
                     content: fullRecord.content,
                     editedOn: fullRecord.editedOn,
                     publishedOn: fullRecord.publishedOn,

@@ -18,6 +18,7 @@ export const pageService = {
         const baseFields = {
             title: page.title,
             description: page.description ?? null,
+            category: page.category ?? null,
             content: page.content,
             slug,
             clientGuid,
@@ -83,6 +84,7 @@ export const pageService = {
                 description: data.description ?? null,
                 content: data.content,
                 editedOn: now,
+                ...(data.category !== undefined ? { category: data.category } : {}),
             };
 
             if (data.status === PAGE_STATUS.PUBLISHED) {
