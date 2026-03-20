@@ -1,29 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 
 export function middleware(request: NextRequest) {
+    const requestId = crypto.randomUUID();
 
-    if (request.method === 'OPTIONS') {
-        return new NextResponse(null, {
-            status: 200,
-            headers: {
-                'Access-Control-Allow-Credentials': 'true',
-                'Access-Control-Allow-Origin': process.env.PUBLIC_URL || 'http://localhost:8080',
-                'Access-Control-Allow-Methods': 'GET,DELETE,PATCH,POST,PUT',
-                'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-            },
-        });
-    }
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set("x-request-id", requestId);
 
-    const response = NextResponse.next();
+    const response = NextResponse.next({
+        request: { headers: requestHeaders },
+    });
 
-    response.headers.set('Access-Control-Allow-Credentials', 'true');
-    response.headers.set('Access-Control-Allow-Origin', process.env.PUBLIC_URL || 'http://localhost:8080');
-    response.headers.set('Access-Control-Allow-Methods', 'GET,DELETE,PATCH,POST,PUT');
-    response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-
+    response.headers.set("x-request-id", requestId);
     return response;
 }
 
 export const config = {
-    matcher: ['/api/:path*'],
-}
+    matcher: ["/api/:path*"],
+};

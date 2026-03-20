@@ -3,6 +3,7 @@ import { domainRepository } from "@/repository/domainRepository";
 import { CreateDomainInput } from "@/types/domain";
 import { ConflictError, NotFoundError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
+import { invalidateDomainCache } from "@/lib/domain-resolution-cache";
 
 export const domainService = {
 	listDomains: async (clientGuid: string) => {
@@ -50,6 +51,7 @@ export const domainService = {
 			throw new NotFoundError("Domain not found");
 		}
 
+		invalidateDomainCache(deleted.domain);
 		logger.info({ clientGuid, domainId: id }, "Domain deleted");
 	},
 };
