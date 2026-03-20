@@ -5,6 +5,7 @@ import { CreatePageInput, UpdatePageInput } from "../types/page";
 import { PAGE_STATUS } from "@/constants/pageStatus";
 import { isUuid, slugify } from "../utils/helpers";
 import { withTransaction } from "../db";
+import { toPublicPageDetail, toPublicPageSummaryList } from "../mappers/pageMappers";
 
 export const pageService = {
     createPage: async (page: CreatePageInput, clientGuid: string) => {
@@ -130,6 +131,23 @@ export const pageService = {
             limit,
             totalPages: Math.ceil(total / limit),
         };
+    },
+    listPublicPages: async (clientGuid: string, category?: string) => {
+        const rows = await pageRepository.listPublic(clientGuid, category);
+        logger.info({ clientGuid, category, count: rows.length }, 'Public pages listed');
+        return toPublicPageSummaryList(rows);
+    },
+
+    getPublicPage: async (slug: string, clientGuid: string) => {
+        const page = await pageRepository.getPublicBySlug(slug, clientGuid);
+
+        if (!page) {
+            logger.warn({ clientGuid, slug }, 'Public page not found');
+            throw new NotFoundError('Page not found');
+        }
+
+        logger.info({ clientGuid, slug }, 'Public page retrieved');
+        return toPublicPageDetail(page);
     },
 
     deletePage: async (slugOrId: string, clientGuid: string) => {
