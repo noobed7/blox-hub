@@ -50,6 +50,7 @@ export const componentSchema: z.ZodType<Component> = z.union([
 export const createPageSchema = z.object({
     title: z.string().min(1).max(255),
     description: z.string().max(1024).optional(),
+    category: z.string().max(255).optional(),
     content: z.array(componentSchema),
     status: z.enum([PAGE_STATUS.DRAFT, PAGE_STATUS.PUBLISHED]).default(PAGE_STATUS.DRAFT),
 });
@@ -57,9 +58,27 @@ export const createPageSchema = z.object({
 export const updatePageSchema = z.object({
     title: z.string().min(1).max(255),
     description: z.string().max(1024).optional(),
+    category: z.string().max(255).optional(),
     content: z.array(componentSchema),
     status: z.enum([PAGE_STATUS.DRAFT, PAGE_STATUS.PUBLISHED]),
 });
 
 export type CreatePageInput = z.infer<typeof createPageSchema>;
 export type UpdatePageInput = z.infer<typeof updatePageSchema>;
+
+export type PublicPageDetail = {
+    id: string;
+    slug: string;
+    title: string;
+    description: string | null;
+    content: Component[] | null;
+    publishedOn: Date | null;
+};
+
+export type PublicPageSummary = {
+    id: string;
+    slug: string;
+    title: string;
+    description: string | null;
+    publishedOn: Date | null;
+};

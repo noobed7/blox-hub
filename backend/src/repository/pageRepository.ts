@@ -39,6 +39,15 @@ export const pageRepository = {
             published: rows.find((r) => r.status === PAGE_STATUS.PUBLISHED) ?? null,
         };
     },
+    getPublicBySlug: async (slug: string, clientGuid: string): Promise<PageRow | undefined> => {
+        return await db.query.pagesTable.findFirst({
+            where: and(
+                eq(pagesTable.clientGuid, clientGuid),
+                eq(pagesTable.slug, slug),
+                eq(pagesTable.status, PAGE_STATUS.PUBLISHED)
+            ),
+        });
+    },
 
     getById: async (id: string, clientGuid: string, tx?: DbOrTx): Promise<PageRow | undefined> => {
         const client = tx ?? db;
@@ -73,6 +82,17 @@ export const pageRepository = {
         return { rows, total };
     },
 
+    listPublic: async (clientGuid: string, category?: string): Promise<PageRow[]> => {
+        return await db.select()
+            .from(pagesTable)
+            .where(and(
+                eq(pagesTable.clientGuid, clientGuid),
+                eq(pagesTable.status, PAGE_STATUS.PUBLISHED),
+                category ? eq(pagesTable.category, category) : undefined
+            ))
+            .orderBy(desc(pagesTable.publishedOn));
+    },
+
     insertBatch: async (pages: NewPage[], tx?: DbOrTx): Promise<PageRow[]> => {
         const client = tx ?? db;
         return await client
@@ -95,6 +115,7 @@ export const pageRepository = {
                 set: {
                     title: fullRecord.title!,
                     description: fullRecord.description,
+                    category: fullRecord.category,
                     content: fullRecord.content,
                     editedOn: fullRecord.editedOn,
                     publishedOn: fullRecord.publishedOn,

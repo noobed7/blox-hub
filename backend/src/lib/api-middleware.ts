@@ -3,37 +3,27 @@ import { auth } from "./auth";
 import { tenantService } from "../services/tenantService";
 import { getRequestLogger } from "./logger";
 import { handleError } from "./error-handler";
-import type { BaseRouteContext, PublicHandler, AuthedHandler } from "@/types/auth";
+import { withAdminCorsHeaders } from "./cors";
+import type { BaseRouteContext, AuthedHandler } from "@/types/auth";
 import { ForbiddenError, UnauthorizedError } from "./errors";
-
-type ApiHandlerOptions = {
-    isPublic?: boolean;
-};
-
-// Overload signatures
-export function apiHandler<TParams = Record<string, string>>(
-    handler: PublicHandler<TParams>,
-    options?: { isPublic: true }
-): (req: NextRequest, context: BaseRouteContext<TParams>) => Promise<NextResponse>;
 
 export function apiHandler<TParams = Record<string, string>>(
     handler: AuthedHandler<TParams>,
-    options?: { isPublic?: false }
 ): (req: NextRequest, context: BaseRouteContext<TParams>) => Promise<NextResponse>;
 
 
 export function apiHandler<TParams = Record<string, string>>(
-    handler: PublicHandler<TParams> | AuthedHandler<TParams>,
-    options?: ApiHandlerOptions
+    handler: AuthedHandler<TParams>,
 ) {
     return async (req: NextRequest, context: BaseRouteContext<TParams>) => {
         const requestLogger = getRequestLogger(req);
+        const requestId = req.headers.get("x-request-id") as string;
+
+        if (req.method === 'OPTIONS') {
+            return withAdminCorsHeaders(new NextResponse(null, { status: 204 }), requestId);
+        }
 
         try {
-            if (options?.isPublic) {
-                return (handler as PublicHandler<TParams>)(req, context);
-            }
-
             const session = await auth();
 
             if (!session?.user?.clientGuid) {
@@ -52,13 +42,16 @@ export function apiHandler<TParams = Record<string, string>>(
                 throw new ForbiddenError("Invalid or missing tenant access");
             }
 
-            return (handler as AuthedHandler<TParams>)(req, {
+            const response = await handler(req, {
                 ...context,
                 session,
                 clientGuid: session.user.clientGuid,
             });
+
+            return withAdminCorsHeaders(response, requestId);
         } catch (err) {
-            return handleError(err, requestLogger);
+            const response = handleError(err, requestLogger);
+            return withAdminCorsHeaders(response, requestId);
         }
     };
 }
