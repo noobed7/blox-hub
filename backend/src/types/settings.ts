@@ -1,0 +1,64 @@
+import { z } from "zod";
+
+export const updateSettingsSchema = z.object({
+    siteTitle: z.string().min(1).max(255),
+    tagline: z.string().max(255),
+    siteIcon: z.string().max(512).nullable().optional(),
+    language: z.string().min(1).max(10),
+    timezone: z.string().min(1).max(64),
+    postsPerPage: z.number().int().min(1).max(100),
+    emailOnComment: z.boolean(),
+    emailOnSpam: z.boolean(),
+    emailOnLike: z.boolean(),
+    requireApproval: z.boolean(),
+    requirePreviousApproval: z.boolean(),
+    dateFormat: z.string().min(1).max(64),
+    timeFormat: z.string().min(1).max(64),
+    facebookUrl: z.string().max(512).nullable().optional(),
+    instagramUrl: z.string().max(512).nullable().optional(),
+    twitterUrl: z.string().max(512).nullable().optional(),
+    youtubeUrl: z.string().max(512).nullable().optional(),
+    metaDescription: z.string().max(1024).nullable().optional(),
+    keywords: z.string().max(512).nullable().optional(),
+}).partial();
+
+export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;
+
+export type SettingsResponse = {
+    siteTitle: string;
+    tagline: string;
+    siteIcon: string | null;
+    language: string;
+    timezone: string;
+    postsPerPage: number;
+    emailOnComment: boolean;
+    emailOnSpam: boolean;
+    emailOnLike: boolean;
+    requireApproval: boolean;
+    requirePreviousApproval: boolean;
+    dateFormat: string;
+    timeFormat: string;
+    facebookUrl: string | null;
+    instagramUrl: string | null;
+    twitterUrl: string | null;
+    youtubeUrl: string | null;
+    metaDescription: string | null;
+    keywords: string | null;
+};
+
+export type PublicSettingsResponse = {
+    siteTitle: string;
+    tagline: string;
+    siteIcon: string | null;
+    language: string;
+    timezone: string;
+    postsPerPage: number;
+    dateFormat: string;
+    timeFormat: string;
+    facebookUrl: string | null;
+    instagramUrl: string | null;
+    twitterUrl: string | null;
+    youtubeUrl: string | null;
+    metaDescription: string | null;
+    keywords: string | null;
+};

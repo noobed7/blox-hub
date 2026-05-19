@@ -36,6 +36,13 @@
       "when": 1773957534556,
       "tag": "0004_pink_brother_voodoo",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1779221322597,
+      "tag": "0005_jazzy_tarantula",
+      "breakpoints": true
     }
   ]
 }

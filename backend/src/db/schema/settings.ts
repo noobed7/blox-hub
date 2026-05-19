@@ -1,0 +1,43 @@
+import {
+    boolean,
+    integer,
+    pgTable,
+    timestamp,
+    uniqueIndex,
+    uuid,
+    varchar,
+} from "drizzle-orm/pg-core";
+import { tenantsTable } from "./tenants";
+
+export const settingsTable = pgTable(
+    "settings",
+    {
+        id: uuid("id").defaultRandom().primaryKey(),
+        clientGuid: uuid("client_guid")
+            .notNull()
+            .references(() => tenantsTable.clientGuid),
+        siteTitle: varchar("site_title", { length: 255 }).notNull().default("My Blog"),
+        tagline: varchar("tagline", { length: 255 }).notNull().default("Just another blog"),
+        siteIcon: varchar("site_icon", { length: 512 }),
+        language: varchar("language", { length: 10 }).notNull().default("en"),
+        dateFormat: varchar("date_format", { length: 64 }).notNull().default("MMMM d, yyyy"),
+        timeFormat: varchar("time_format", { length: 64 }).notNull().default("HH:mm"),
+        timezone: varchar("timezone", { length: 64 }).notNull().default("UTC"),
+        updatedAt: timestamp("updated_at").defaultNow().notNull(),
+        postsPerPage: integer("posts_per_page").notNull().default(10),
+        emailOnComment: boolean("email_on_comment").notNull().default(true),
+        emailOnSpam: boolean("email_on_spam").notNull().default(true),
+        emailOnLike: boolean("email_on_like").notNull().default(false),
+        requireApproval: boolean("require_approval").notNull().default(false),
+        requirePreviousApproval: boolean("require_previous_approval").notNull().default(true),
+        facebookUrl: varchar("facebook_url", { length: 512 }),
+        instagramUrl: varchar("instagram_url", { length: 512 }),
+        twitterUrl: varchar("twitter_url", { length: 512 }),
+        youtubeUrl: varchar("youtube_url", { length: 512 }),
+        metaDescription: varchar("meta_description", { length: 1024 }),
+        keywords: varchar("keywords", { length: 512 }),
+    },
+    (table) => [
+        uniqueIndex("settings_client_guid_unique_idx").on(table.clientGuid),
+    ]
+);
