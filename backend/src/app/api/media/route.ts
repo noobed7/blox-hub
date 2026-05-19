@@ -10,6 +10,8 @@ import { z } from "zod";
 const saveMediaSchema = z.object({
     objectKey: z.string().min(1),
     filename: z.string().min(1),
+    alt: z.string().optional(),
+    caption: z.string().optional(),
 });
 
 export const GET = apiHandler(async (
@@ -45,14 +47,16 @@ export const POST = apiHandler(async (
         throw new BadRequestError('Invalid request body');
     }
 
-    const { objectKey, filename } = parseResult.data;
+    const { objectKey, filename, alt, caption } = parseResult.data;
 
-    requestLogger.info({ objectKey, filename }, 'Saving media');
+    requestLogger.info({ objectKey, filename, alt, caption }, 'Saving media');
 
     const media = await mediaService.saveMedia({
         objectKey,
         clientGuid: context.clientGuid,
         filename,
+        alt,
+        caption,
     });
 
     return NextResponse.json(media, { status: 201 });

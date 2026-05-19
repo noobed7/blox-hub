@@ -2,6 +2,8 @@ export type MediaMetadata = {
     filename: string;
     mimeType: string;
     size: number;
+    alt?: string;
+    caption?: string;
 };
 
 export type DeleteMediaResponse = {
