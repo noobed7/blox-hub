@@ -1,0 +1,51 @@
+import { publicTenantApiHandler } from "@/lib/public-tenant-api-handler";
+import { BadRequestError } from "@/lib/errors";
+import { getRequestLogger } from "@/lib/logger";
+import { commentService } from "@/services/commentService";
+import { PublicTenantRouteContext } from "@/types/auth";
+import { createCommentSchema } from "@/types/comment";
+import { NextRequest, NextResponse } from "next/server";
+
+export const GET = publicTenantApiHandler(async (
+    req: NextRequest,
+    { clientGuid }: PublicTenantRouteContext
+): Promise<NextResponse> => {
+    const requestLogger = getRequestLogger(req, {
+        endpoint: '/api/public/comments',
+        clientGuid
+    });
+
+    const { searchParams } = new URL(req.url);
+    const pageId = searchParams.get('pageId');
+
+    if (!pageId) {
+        throw new BadRequestError('pageId query parameter is required');
+    }
+
+    requestLogger.info({ pageId }, 'Listing public comments');
+    const comments = await commentService.listPublicComments(pageId, clientGuid);
+
+    return NextResponse.json({ comments });
+});
+
+export const POST = publicTenantApiHandler(async (
+    req: NextRequest,
+    { clientGuid }: PublicTenantRouteContext
+): Promise<NextResponse> => {
+    const requestLogger = getRequestLogger(req, {
+        endpoint: '/api/public/comments',
+        clientGuid
+    });
+
+    const body = await req.json();
+    const parseResult = createCommentSchema.safeParse(body);
+    if (!parseResult.success) {
+        requestLogger.warn({ errors: parseResult.error.issues }, 'Validation failed');
+        throw new BadRequestError('Invalid request body');
+    }
+
+    requestLogger.info({ pageId: parseResult.data.pageId }, 'Creating public comment');
+    const comment = await commentService.submitPublicComment(parseResult.data, clientGuid);
+
+    return NextResponse.json(comment, { status: 201 });
+});

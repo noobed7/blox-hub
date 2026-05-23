@@ -14,7 +14,7 @@ const ADMIN_CORS_CONFIG: CorsConfig = {
 
 const PUBLIC_CORS_CONFIG: CorsConfig = {
     origin: null,
-    methods: "GET,OPTIONS",
+    methods: "GET,POST,OPTIONS",
     headers: "Content-Type, Authorization",
 };
 
