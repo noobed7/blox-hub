@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Textarea } from "@/components/ui/textarea";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
   DialogContent,
@@ -23,8 +24,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Check, X, Reply, CornerDownRight, Trash2 } from "lucide-react";
-import { useCommentsStore, Comment } from "@/lib/commentsStore";
+import { Check, X, Reply, CornerDownRight, Trash2, Loader2 } from "lucide-react";
+import {
+  useCommentsList,
+  useDeleteComment,
+  useReplyToComment,
+  useUpdateCommentStatus,
+} from "@/hooks/useComments";
+import { ApiError, type CommentRecord, type CommentStatus } from "@/lib/api";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 
@@ -42,59 +49,86 @@ const getStatusBadge = (status: string) => {
 };
 
 const Comments = () => {
-  const { comments, approveComment, markAsSpam, deleteComment, addReply } = useCommentsStore();
-  const [statusFilter, setStatusFilter] = useState<'all' | Comment['status']>('all');
+  const [statusFilter, setStatusFilter] = useState<"all" | CommentStatus>("all");
   const [replyDialogOpen, setReplyDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [selectedComment, setSelectedComment] = useState<Comment | null>(null);
-  const [commentToDelete, setCommentToDelete] = useState<Comment | null>(null);
+  const [selectedComment, setSelectedComment] = useState<CommentRecord | null>(null);
+  const [commentToDelete, setCommentToDelete] = useState<CommentRecord | null>(null);
   const [replyText, setReplyText] = useState("");
 
-  const filteredComments = statusFilter === 'all' 
-    ? comments 
-    : comments.filter(c => c.status === statusFilter);
+  const commentsQuery = useCommentsList({
+    status: statusFilter === "all" ? undefined : statusFilter,
+  });
+  const updateStatus = useUpdateCommentStatus();
+  const replyToComment = useReplyToComment();
+  const deleteComment = useDeleteComment();
 
-  const pendingCount = comments.filter(c => c.status === 'pending').length;
-  const approvedCount = comments.filter(c => c.status === 'approved').length;
-  const spamCount = comments.filter(c => c.status === 'spam').length;
+  const comments = commentsQuery.data?.comments ?? [];
+  const counts = commentsQuery.data?.counts ?? { approved: 0, pending: 0, spam: 0 };
+  const totalCount = counts.approved + counts.pending + counts.spam;
 
-  const handleReply = (comment: Comment) => {
+  const errorMessage =
+    commentsQuery.error instanceof ApiError
+      ? commentsQuery.error.status === 401
+        ? "Sign in to manage your comments."
+        : commentsQuery.error.message
+      : commentsQuery.error instanceof Error
+        ? commentsQuery.error.message
+        : null;
+
+  const handleReply = (comment: CommentRecord) => {
     setSelectedComment(comment);
-    setReplyText(""); // Clear previous reply text
+    setReplyText("");
     setReplyDialogOpen(true);
   };
 
-  const handleSubmitReply = () => {
-    if (selectedComment && replyText.trim()) {
-      addReply(selectedComment.id, replyText);
+  const handleSubmitReply = async () => {
+    if (!selectedComment || !replyText.trim()) {
+      toast.error("Please write a reply before submitting");
+      return;
+    }
+    try {
+      await replyToComment.mutateAsync({ id: selectedComment.id, content: replyText.trim() });
       toast.success("Reply added successfully!");
       setReplyDialogOpen(false);
       setReplyText("");
       setSelectedComment(null);
-    } else {
-      toast.error("Please write a reply before submitting");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to add reply");
     }
   };
 
-  const handleApprove = (id: string) => {
-    approveComment(id);
-    toast.success("Comment approved!");
+  const handleApprove = async (id: string) => {
+    try {
+      await updateStatus.mutateAsync({ id, status: "approved" });
+      toast.success("Comment approved!");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to approve comment");
+    }
   };
 
-  const handleMarkSpam = (id: string) => {
-    markAsSpam(id);
-    toast.success("Comment marked as spam");
+  const handleMarkSpam = async (id: string) => {
+    try {
+      await updateStatus.mutateAsync({ id, status: "spam" });
+      toast.success("Comment marked as spam");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to mark as spam");
+    }
   };
 
-  const handleDeleteClick = (comment: Comment) => {
+  const handleDeleteClick = (comment: CommentRecord) => {
     setCommentToDelete(comment);
     setDeleteDialogOpen(true);
   };
 
-  const handleDeleteConfirm = () => {
-    if (commentToDelete) {
-      deleteComment(commentToDelete.id);
+  const handleDeleteConfirm = async () => {
+    if (!commentToDelete) return;
+    try {
+      await deleteComment.mutateAsync(commentToDelete.id);
       toast.success("Comment deleted");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete comment");
+    } finally {
       setDeleteDialogOpen(false);
       setCommentToDelete(null);
     }
@@ -104,47 +138,55 @@ const Comments = () => {
     <AdminLayout title="Comments" subtitle="Manage and moderate user comments">
       <div className="space-y-6">
         <div className="flex gap-2">
-          <Badge 
-            variant={statusFilter === 'all' ? 'default' : 'outline'} 
+          <Badge
+            variant={statusFilter === "all" ? "default" : "outline"}
             className="cursor-pointer"
-            onClick={() => setStatusFilter('all')}
+            onClick={() => setStatusFilter("all")}
           >
-            All ({comments.length})
+            All ({totalCount})
           </Badge>
-          <Badge 
-            variant={statusFilter === 'pending' ? 'default' : 'outline'} 
+          <Badge
+            variant={statusFilter === "pending" ? "default" : "outline"}
             className="cursor-pointer"
-            onClick={() => setStatusFilter('pending')}
+            onClick={() => setStatusFilter("pending")}
           >
-            Pending ({pendingCount})
+            Pending ({counts.pending})
           </Badge>
-          <Badge 
-            variant={statusFilter === 'approved' ? 'default' : 'outline'} 
+          <Badge
+            variant={statusFilter === "approved" ? "default" : "outline"}
             className="cursor-pointer"
-            onClick={() => setStatusFilter('approved')}
+            onClick={() => setStatusFilter("approved")}
           >
-            Approved ({approvedCount})
+            Approved ({counts.approved})
           </Badge>
-          <Badge 
-            variant={statusFilter === 'spam' ? 'default' : 'outline'} 
+          <Badge
+            variant={statusFilter === "spam" ? "default" : "outline"}
             className="cursor-pointer"
-            onClick={() => setStatusFilter('spam')}
+            onClick={() => setStatusFilter("spam")}
           >
-            Spam ({spamCount})
+            Spam ({counts.spam})
           </Badge>
         </div>
 
         <Card>
           <CardHeader>
             <CardTitle>
-              {statusFilter === 'all' ? 'All Comments' : `${statusFilter.charAt(0).toUpperCase() + statusFilter.slice(1)} Comments`}
+              {statusFilter === "all" ? "All Comments" : `${statusFilter.charAt(0).toUpperCase() + statusFilter.slice(1)} Comments`}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
-            {filteredComments.length === 0 ? (
+            {commentsQuery.isLoading ? (
+              Array.from({ length: 3 }).map((_, i) => (
+                <Skeleton key={i} className="h-28 w-full rounded-lg" />
+              ))
+            ) : errorMessage ? (
+              <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+                {errorMessage}
+              </div>
+            ) : comments.length === 0 ? (
               <p className="text-center text-muted-foreground py-8">No comments found.</p>
             ) : (
-              filteredComments.map((comment) => (
+              comments.map((comment) => (
               <div key={comment.id} className="space-y-3">
                 <div className="flex gap-4 rounded-lg border p-4">
                   <Avatar className="h-10 w-10">
@@ -173,29 +215,31 @@ const Comments = () => {
                       </Button>
                       {comment.status === "pending" && (
                         <>
-                          <Button 
-                            variant="outline" 
-                            size="sm" 
+                          <Button
+                            variant="outline"
+                            size="sm"
                             className="text-green-600 hover:text-green-700"
                             onClick={() => handleApprove(comment.id)}
+                            disabled={updateStatus.isPending}
                           >
                             <Check className="mr-2 h-4 w-4" />
                             Approve
                           </Button>
-                          <Button 
-                            variant="outline" 
-                            size="sm" 
+                          <Button
+                            variant="outline"
+                            size="sm"
                             className="text-destructive hover:text-destructive"
                             onClick={() => handleMarkSpam(comment.id)}
+                            disabled={updateStatus.isPending}
                           >
                             <X className="mr-2 h-4 w-4" />
                             Mark as Spam
                           </Button>
                         </>
                       )}
-                      <Button 
-                        variant="outline" 
-                        size="sm" 
+                      <Button
+                        variant="outline"
+                        size="sm"
                         className="text-destructive hover:text-destructive"
                         onClick={() => handleDeleteClick(comment)}
                       >
@@ -205,7 +249,7 @@ const Comments = () => {
                     </div>
                   </div>
                 </div>
-                
+
                 {/* Replies */}
                 {comment.replies && comment.replies.map((reply) => (
                   <div key={reply.id} className="ml-14 flex gap-4 rounded-lg border border-dashed bg-accent/30 p-4">
@@ -252,8 +296,15 @@ const Comments = () => {
             <Button variant="outline" onClick={() => setReplyDialogOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={handleSubmitReply}>
-              Submit Reply
+            <Button onClick={handleSubmitReply} disabled={replyToComment.isPending}>
+              {replyToComment.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Submitting...
+                </>
+              ) : (
+                "Submit Reply"
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -264,7 +315,7 @@ const Comments = () => {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete Comment?</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete this comment from <strong>{commentToDelete?.author}</strong>? 
+              Are you sure you want to delete this comment from <strong>{commentToDelete?.author}</strong>?
               This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -274,12 +325,16 @@ const Comments = () => {
             </div>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction 
-              onClick={handleDeleteConfirm}
+            <AlertDialogCancel disabled={deleteComment.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                handleDeleteConfirm();
+              }}
+              disabled={deleteComment.isPending}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              Delete Comment
+              {deleteComment.isPending ? "Deleting..." : "Delete Comment"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

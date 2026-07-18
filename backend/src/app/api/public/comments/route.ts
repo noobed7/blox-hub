@@ -1,9 +1,10 @@
-import { publicTenantApiHandler } from "@/lib/public-tenant-api-handler";
+import { publicTenantApiHandler, publicTenantCorsPreflight } from "@/lib/public-tenant-api-handler";
 import { BadRequestError } from "@/lib/errors";
 import { getRequestLogger } from "@/lib/logger";
 import { commentService } from "@/services/commentService";
 import { PublicTenantRouteContext } from "@/types/auth";
 import { createCommentSchema } from "@/types/comment";
+import { isUuid } from "@/utils/helpers";
 import { NextRequest, NextResponse } from "next/server";
 
 export const GET = publicTenantApiHandler(async (
@@ -20,6 +21,10 @@ export const GET = publicTenantApiHandler(async (
 
     if (!pageId) {
         throw new BadRequestError('pageId query parameter is required');
+    }
+
+    if (!isUuid(pageId)) {
+        throw new BadRequestError('pageId must be a valid UUID');
     }
 
     requestLogger.info({ pageId }, 'Listing public comments');
@@ -49,3 +54,5 @@ export const POST = publicTenantApiHandler(async (
 
     return NextResponse.json(comment, { status: 201 });
 });
+
+export const OPTIONS = publicTenantCorsPreflight;

@@ -1,4 +1,4 @@
-import { publicTenantApiHandler } from "@/lib/public-tenant-api-handler";
+import { publicTenantApiHandler, publicTenantCorsPreflight } from "@/lib/public-tenant-api-handler";
 import { getRequestLogger } from "@/lib/logger";
 import { settingsService } from "@/services/settingsService";
 import { PublicTenantRouteContext } from "@/types/auth";
@@ -18,3 +18,5 @@ export const GET = publicTenantApiHandler(async (
 
     return NextResponse.json(settings);
 });
+
+export const OPTIONS = publicTenantCorsPreflight;

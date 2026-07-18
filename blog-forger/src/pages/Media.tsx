@@ -1,37 +1,74 @@
-import { useState, useEffect } from "react";
+import { useMemo, useRef, useState } from "react";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Upload, Search, Grid3X3, List, Image, Video, FileAudio, File, Trash2, Download, Edit } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { mediaStore, MediaItem } from "@/lib/mediaStore";
-import { toast } from "sonner";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
+import {
+  Upload,
+  Search,
+  Grid3X3,
+  List,
+  Image as ImageIcon,
+  Video,
+  FileAudio,
+  File as FileIcon,
+  Pencil,
+  Trash2,
+  Loader2,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import {
+  useDeleteMedia,
+  useMediaList,
+  useUpdateMedia,
+  useUploadMedia,
+} from "@/hooks/useMedia";
+import {
+  formatFileSize,
+  toMediaListItem,
+  type MediaKind,
+  type MediaListItem,
+} from "@/lib/api/mediaUtils";
+import { ApiError } from "@/lib/api";
+import { toast } from "sonner";
 
-const getMediaIcon = (type: string) => {
+const getMediaIcon = (type: MediaKind) => {
   switch (type) {
     case "image":
-      return Image;
+      return ImageIcon;
     case "video":
       return Video;
     case "audio":
       return FileAudio;
     default:
-      return File;
+      return FileIcon;
   }
 };
 
-const getMediaColor = (type: string) => {
+const getMediaColor = (type: MediaKind) => {
   switch (type) {
     case "image":
       return "bg-chart-1/20 text-chart-1";
@@ -46,105 +83,92 @@ const getMediaColor = (type: string) => {
 
 const Media = () => {
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
-  const [selectedItems, setSelectedItems] = useState<string[]>([]);
-  const [mediaItems, setMediaItems] = useState<MediaItem[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeTab, setActiveTab] = useState("all");
-  const [editingItem, setEditingItem] = useState<MediaItem | null>(null);
+  const [activeTab, setActiveTab] = useState<MediaKind | "all">("all");
+  const [pendingDelete, setPendingDelete] = useState<MediaListItem | null>(null);
+  const [editing, setEditing] = useState<MediaListItem | null>(null);
   const [editForm, setEditForm] = useState({ alt: "", caption: "" });
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    const loadMedia = () => {
-      const items = mediaStore.getAll();
-      setMediaItems(items);
-    };
+  const mediaQuery = useMediaList();
+  const uploadMedia = useUploadMedia();
+  const updateMedia = useUpdateMedia();
+  const deleteMedia = useDeleteMedia();
 
-    loadMedia();
-    const unsubscribe = mediaStore.subscribe(loadMedia);
-    return unsubscribe;
-  }, []);
+  const openEdit = (item: MediaListItem) => {
+    setEditForm({ alt: item.alt, caption: item.caption });
+    setEditing(item);
+  };
 
-  const filteredItems = mediaItems.filter(item => {
-    const matchesSearch = searchQuery === "" || 
-      item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.alt?.toLowerCase().includes(searchQuery.toLowerCase());
-    
-    const matchesType = activeTab === 'all' || item.type === activeTab;
-    
+  const handleEditSave = async () => {
+    if (!editing) return;
+    try {
+      await updateMedia.mutateAsync({
+        id: editing.id,
+        input: { alt: editForm.alt, caption: editForm.caption },
+      });
+      toast.success(`Updated ${editing.name}`);
+      setEditing(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Update failed");
+    }
+  };
+
+  const items = useMemo<MediaListItem[]>(
+    () => (mediaQuery.data ?? []).map(toMediaListItem),
+    [mediaQuery.data]
+  );
+
+  const filteredItems = items.filter((item) => {
+    const q = searchQuery.toLowerCase();
+    const matchesSearch =
+      q === "" ||
+      item.name.toLowerCase().includes(q) ||
+      item.mimeType.toLowerCase().includes(q);
+    const matchesType = activeTab === "all" || item.type === activeTab;
     return matchesSearch && matchesType;
   });
 
-  const toggleSelect = (id: string) => {
-    setSelectedItems((prev) =>
-      prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
-    );
-  };
-
-  const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
-    if (!files) return;
+    if (!files || files.length === 0) return;
+    const fileList = Array.from(files);
+    e.target.value = "";
 
-    Array.from(files).forEach(file => {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const url = event.target?.result as string;
-        
-        let mediaType: MediaItem['type'] = 'document';
-        if (file.type.startsWith('image/')) mediaType = 'image';
-        else if (file.type.startsWith('video/')) mediaType = 'video';
-        else if (file.type.startsWith('audio/')) mediaType = 'audio';
-
-        if (mediaType === 'image') {
-          const img = new window.Image();
-          img.onload = () => {
-            mediaStore.add({
-              name: file.name,
-              url: url,
-              type: mediaType,
-              size: file.size,
-              dimensions: { width: img.width, height: img.height },
-            });
-            toast.success(`${file.name} uploaded successfully`);
-          };
-          img.src = url;
-        } else {
-          mediaStore.add({
-            name: file.name,
-            url: url,
-            type: mediaType,
-            size: file.size,
-          });
-          toast.success(`${file.name} uploaded successfully`);
-        }
-      };
-      reader.readAsDataURL(file);
-    });
-
-    e.target.value = '';
-  };
-
-  const handleDelete = (id: string) => {
-    if (confirm('Are you sure you want to delete this media item?')) {
-      mediaStore.delete(id);
-      toast.success('Media deleted successfully');
+    for (const file of fileList) {
+      try {
+        await uploadMedia.mutateAsync(file);
+        toast.success(`Uploaded ${file.name}`);
+      } catch (err) {
+        const message =
+          err instanceof ApiError || err instanceof Error
+            ? err.message
+            : "Upload failed";
+        toast.error(`${file.name}: ${message}`);
+      }
     }
   };
 
-  const handleEdit = (item: MediaItem) => {
-    setEditingItem(item);
-    setEditForm({ alt: item.alt || "", caption: item.caption || "" });
-  };
-
-  const handleSaveEdit = () => {
-    if (editingItem) {
-      mediaStore.update(editingItem.id, {
-        alt: editForm.alt,
-        caption: editForm.caption,
-      });
-      toast.success('Media updated successfully');
-      setEditingItem(null);
+  const handleDeleteConfirmed = async () => {
+    if (!pendingDelete) return;
+    try {
+      await deleteMedia.mutateAsync(pendingDelete.id);
+      toast.success(`Deleted ${pendingDelete.name}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Delete failed");
+    } finally {
+      setPendingDelete(null);
     }
   };
+
+  const errorMessage =
+    mediaQuery.error instanceof ApiError
+      ? mediaQuery.error.status === 401
+        ? "Sign in to load your media."
+        : mediaQuery.error.message
+      : mediaQuery.error instanceof Error
+        ? mediaQuery.error.message
+        : null;
 
   return (
     <AdminLayout title="Media Library" subtitle="Upload and manage your media files">
@@ -155,8 +179,8 @@ const Media = () => {
             <div className="flex items-center gap-3">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input 
-                  placeholder="Search media..." 
+                <Input
+                  placeholder="Search media..."
                   className="w-64 pl-9"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -167,6 +191,7 @@ const Media = () => {
                   variant={viewMode === "grid" ? "secondary" : "ghost"}
                   size="icon"
                   onClick={() => setViewMode("grid")}
+                  aria-label="Grid view"
                 >
                   <Grid3X3 className="h-4 w-4" />
                 </Button>
@@ -174,30 +199,34 @@ const Media = () => {
                   variant={viewMode === "list" ? "secondary" : "ghost"}
                   size="icon"
                   onClick={() => setViewMode("list")}
+                  aria-label="List view"
                 >
                   <List className="h-4 w-4" />
                 </Button>
               </div>
-              <label htmlFor="media-upload-main">
-                <Button asChild>
-                  <span className="cursor-pointer">
-                    <Upload className="mr-2 h-4 w-4" />
-                    Upload
-                  </span>
-                </Button>
-              </label>
+              <Button
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploadMedia.isPending}
+              >
+                {uploadMedia.isPending ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Upload className="mr-2 h-4 w-4" />
+                )}
+                Upload
+              </Button>
               <input
-                id="media-upload-main"
+                ref={fileInputRef}
                 type="file"
                 multiple
-                accept="image/*,video/*,audio/*"
+                accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/ogg,video/quicktime"
                 onChange={handleUpload}
                 className="hidden"
               />
             </div>
           </CardHeader>
           <CardContent>
-            <Tabs value={activeTab} onValueChange={setActiveTab}>
+            <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as MediaKind | "all")}>
               <TabsList className="mb-6">
                 <TabsTrigger value="all">All</TabsTrigger>
                 <TabsTrigger value="image">Images</TabsTrigger>
@@ -207,62 +236,80 @@ const Media = () => {
               </TabsList>
 
               <TabsContent value={activeTab}>
-                {viewMode === "grid" ? (
+                {mediaQuery.isLoading ? (
+                  <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+                    {Array.from({ length: 8 }).map((_, i) => (
+                      <Skeleton key={i} className="h-40 w-full rounded-lg" />
+                    ))}
+                  </div>
+                ) : errorMessage ? (
+                  <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+                    {errorMessage}
+                  </div>
+                ) : filteredItems.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-16 text-center">
+                    <ImageIcon className="mb-3 h-10 w-10 text-muted-foreground" />
+                    <p className="font-medium">No media yet</p>
+                    <p className="text-sm text-muted-foreground">
+                      Upload images or videos to use them in your pages.
+                    </p>
+                  </div>
+                ) : viewMode === "grid" ? (
                   <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
                     {filteredItems.map((item) => {
                       const Icon = getMediaIcon(item.type);
-                      const isSelected = selectedItems.includes(item.id);
                       return (
                         <div
                           key={item.id}
-                          onClick={() => toggleSelect(item.id)}
-                          className={cn(
-                            "group relative cursor-pointer rounded-lg border p-4 transition-all hover:shadow-md",
-                            isSelected && "border-primary ring-2 ring-primary/20"
-                          )}
+                          className="group relative rounded-lg border p-4 transition-all hover:shadow-md"
                         >
-                          {item.type === 'image' ? (
+                          {item.type === "image" ? (
                             <div className="mb-3 h-24 rounded-lg overflow-hidden bg-muted">
-                              <img 
-                                src={item.url} 
-                                alt={item.alt || item.name}
+                              <img
+                                src={item.url}
+                                alt={item.name}
                                 className="w-full h-full object-cover"
+                                loading="lazy"
                               />
                             </div>
                           ) : (
-                            <div className={cn(
-                              "mb-3 flex h-24 items-center justify-center rounded-lg",
-                              getMediaColor(item.type)
-                            )}>
+                            <div
+                              className={cn(
+                                "mb-3 flex h-24 items-center justify-center rounded-lg",
+                                getMediaColor(item.type)
+                              )}
+                            >
                               <Icon className="h-10 w-10" />
                             </div>
                           )}
                           <div>
                             <p className="font-medium truncate text-sm">{item.name}</p>
                             <p className="text-xs text-muted-foreground">
-                              {(item.size / 1024 / 1024).toFixed(2)} MB
+                              {formatFileSize(item.size)}
                             </p>
                           </div>
                           <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-                            <Button 
-                              variant="secondary" 
-                              size="icon" 
+                            <Button
+                              variant="secondary"
+                              size="icon"
                               className="h-7 w-7"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                handleEdit(item);
+                                openEdit(item);
                               }}
+                              aria-label={`Edit ${item.name}`}
                             >
-                              <Edit className="h-3 w-3" />
+                              <Pencil className="h-3 w-3" />
                             </Button>
-                            <Button 
-                              variant="secondary" 
-                              size="icon" 
+                            <Button
+                              variant="secondary"
+                              size="icon"
                               className="h-7 w-7 text-destructive"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                handleDelete(item.id);
+                                setPendingDelete(item);
                               }}
+                              aria-label={`Delete ${item.name}`}
                             >
                               <Trash2 className="h-3 w-3" />
                             </Button>
@@ -275,63 +322,55 @@ const Media = () => {
                   <div className="space-y-2">
                     {filteredItems.map((item) => {
                       const Icon = getMediaIcon(item.type);
-                      const isSelected = selectedItems.includes(item.id);
                       return (
                         <div
                           key={item.id}
-                          onClick={() => toggleSelect(item.id)}
-                          className={cn(
-                            "flex cursor-pointer items-center gap-4 rounded-lg border p-3 transition-all hover:bg-accent/50",
-                            isSelected && "border-primary bg-primary/5"
-                          )}
+                          className="flex items-center gap-4 rounded-lg border p-3 transition-all hover:bg-accent/50"
                         >
-                          {item.type === 'image' ? (
+                          {item.type === "image" ? (
                             <div className="h-12 w-12 rounded-lg overflow-hidden bg-muted flex-shrink-0">
-                              <img 
-                                src={item.url} 
-                                alt={item.alt || item.name}
+                              <img
+                                src={item.url}
+                                alt={item.name}
                                 className="w-full h-full object-cover"
+                                loading="lazy"
                               />
                             </div>
                           ) : (
-                            <div className={cn(
-                              "flex h-12 w-12 items-center justify-center rounded-lg flex-shrink-0",
-                              getMediaColor(item.type)
-                            )}>
+                            <div
+                              className={cn(
+                                "flex h-12 w-12 items-center justify-center rounded-lg flex-shrink-0",
+                                getMediaColor(item.type)
+                              )}
+                            >
                               <Icon className="h-6 w-6" />
                             </div>
                           )}
-                          <div className="flex-1">
-                            <p className="font-medium">{item.name}</p>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium truncate">{item.name}</p>
                             <p className="text-sm text-muted-foreground">
-                              {(item.size / 1024 / 1024).toFixed(2)} MB • {item.uploadedAt.toLocaleDateString()}
+                              {formatFileSize(item.size)} • {item.mimeType}
                             </p>
                           </div>
                           <Badge variant="outline">{item.type}</Badge>
-                          <div className="flex gap-1">
-                            <Button 
-                              variant="ghost" 
-                              size="icon" 
-                              className="h-8 w-8"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleEdit(item);
-                              }}
-                            >
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                            <Button 
-                              variant="ghost" 
-                              size="icon" 
-                              className="h-8 w-8 text-destructive"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleDelete(item.id);
-                              }}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            onClick={() => openEdit(item)}
+                            aria-label={`Edit ${item.name}`}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-destructive"
+                            onClick={() => setPendingDelete(item)}
+                            aria-label={`Delete ${item.name}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
                         </div>
                       );
                     })}
@@ -343,40 +382,99 @@ const Media = () => {
         </Card>
       </div>
 
-      {/* Edit Dialog */}
-      <Dialog open={!!editingItem} onOpenChange={() => setEditingItem(null)}>
+      <Dialog
+        open={!!editing}
+        onOpenChange={(open) => !open && setEditing(null)}
+      >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit Media</DialogTitle>
+            <DialogTitle>Edit media details</DialogTitle>
+            <DialogDescription>
+              Add alt text and a caption for “{editing?.name}”. Alt text improves
+              accessibility and SEO.
+            </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
+          <div className="space-y-4 py-2">
             <div className="space-y-2">
-              <Label>Alt Text</Label>
+              <Label htmlFor="media-alt">Alt text</Label>
               <Input
+                id="media-alt"
                 value={editForm.alt}
-                onChange={(e) => setEditForm({ ...editForm, alt: e.target.value })}
-                placeholder="Describe the image"
+                onChange={(e) =>
+                  setEditForm((f) => ({ ...f, alt: e.target.value }))
+                }
+                placeholder="Describe the image for screen readers"
               />
             </div>
             <div className="space-y-2">
-              <Label>Caption</Label>
-              <Input
+              <Label htmlFor="media-caption">Caption</Label>
+              <Textarea
+                id="media-caption"
                 value={editForm.caption}
-                onChange={(e) => setEditForm({ ...editForm, caption: e.target.value })}
-                placeholder="Optional caption"
+                onChange={(e) =>
+                  setEditForm((f) => ({ ...f, caption: e.target.value }))
+                }
+                placeholder="Optional caption shown alongside the media"
+                rows={3}
               />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEditingItem(null)}>
+            <Button
+              variant="outline"
+              onClick={() => setEditing(null)}
+              disabled={updateMedia.isPending}
+            >
               Cancel
             </Button>
-            <Button onClick={handleSaveEdit}>
-              Save Changes
+            <Button onClick={handleEditSave} disabled={updateMedia.isPending}>
+              {updateMedia.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                "Save"
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog
+        open={!!pendingDelete}
+        onOpenChange={(open) => !open && setPendingDelete(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this file?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes “{pendingDelete?.name}” from storage and
+              the media library. Pages that reference it will show a broken
+              link until updated.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteMedia.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                handleDeleteConfirmed();
+              }}
+              disabled={deleteMedia.isPending}
+            >
+              {deleteMedia.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                "Delete"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AdminLayout>
   );
 };

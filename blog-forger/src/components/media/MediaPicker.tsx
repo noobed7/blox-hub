@@ -1,107 +1,124 @@
-import { useState, useEffect } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { useMemo, useRef, useState } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Search, Upload, Image as ImageIcon, Check } from "lucide-react";
-import { mediaStore, MediaItem } from "@/lib/mediaStore";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Search, Upload, Image as ImageIcon, Check, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { useMediaList, useUploadMedia } from "@/hooks/useMedia";
+import {
+  formatFileSize,
+  toMediaListItem,
+  type MediaKind,
+  type MediaListItem,
+} from "@/lib/api/mediaUtils";
+import { ApiError } from "@/lib/api";
+
+/**
+ * Shape passed to `onSelect`. Kept structurally compatible with how existing
+ * call sites (e.g. PropertyPanel) read `.url`, `.name`, and `.alt`.
+ */
+export type SelectedMedia = MediaListItem & { alt?: string };
 
 interface MediaPickerProps {
   open: boolean;
   onClose: () => void;
-  onSelect: (media: MediaItem) => void;
-  type?: 'image' | 'video' | 'audio' | 'all';
+  onSelect: (media: SelectedMedia) => void;
+  type?: MediaKind | "all";
+  /** Reserved for future multi-select support. Currently single-select only. */
   multiple?: boolean;
 }
 
-export const MediaPicker = ({ open, onClose, onSelect, type = 'all', multiple = false }: MediaPickerProps) => {
+const ACCEPT_BY_KIND: Record<MediaKind | "all", string> = {
+  all: "image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/ogg,video/quicktime",
+  image: "image/png,image/jpeg,image/webp,image/gif",
+  video: "video/mp4,video/webm,video/ogg,video/quicktime",
+  audio: "audio/*",
+  document: "*",
+};
+
+export const MediaPicker = ({
+  open,
+  onClose,
+  onSelect,
+  type = "all",
+}: MediaPickerProps) => {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [mediaItems, setMediaItems] = useState<MediaItem[]>([]);
-  const [activeTab, setActiveTab] = useState<string>(type === 'all' ? 'all' : type);
+  const [activeTab, setActiveTab] = useState<MediaKind | "all">(
+    type === "all" ? "all" : type
+  );
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    const loadMedia = () => {
-      const items = mediaStore.getAll();
-      setMediaItems(items);
-    };
+  const mediaQuery = useMediaList();
+  const uploadMedia = useUploadMedia();
 
-    loadMedia();
-    const unsubscribe = mediaStore.subscribe(loadMedia);
-    return () => {
-      unsubscribe();
-    };
-  }, []);
+  const items = useMemo<SelectedMedia[]>(
+    () => (mediaQuery.data ?? []).map(toMediaListItem),
+    [mediaQuery.data]
+  );
 
-  const filteredItems = mediaItems.filter(item => {
-    const matchesSearch = searchQuery === "" || 
-      item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.alt?.toLowerCase().includes(searchQuery.toLowerCase());
-    
-    const matchesType = activeTab === 'all' || item.type === activeTab;
-    
+  const filteredItems = items.filter((item) => {
+    const q = searchQuery.toLowerCase();
+    const matchesSearch =
+      q === "" ||
+      item.name.toLowerCase().includes(q) ||
+      item.mimeType.toLowerCase().includes(q);
+    const matchesType = activeTab === "all" || item.type === activeTab;
     return matchesSearch && matchesType;
   });
 
-  const handleSelect = () => {
-    const selected = mediaItems.find(item => item.id === selectedId);
-    if (selected) {
-      onSelect(selected);
-      onClose();
-      setSelectedId(null);
-    }
+  const handleConfirm = () => {
+    const picked = items.find((item) => item.id === selectedId);
+    if (!picked) return;
+    onSelect(picked);
+    onClose();
+    setSelectedId(null);
   };
 
-  const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
-    if (!files) return;
+    if (!files || files.length === 0) return;
+    const fileList = Array.from(files);
+    e.target.value = "";
 
-    Array.from(files).forEach(file => {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const url = event.target?.result as string;
-        
-        // Determine type
-        let mediaType: MediaItem['type'] = 'document';
-        if (file.type.startsWith('image/')) mediaType = 'image';
-        else if (file.type.startsWith('video/')) mediaType = 'video';
-        else if (file.type.startsWith('audio/')) mediaType = 'audio';
-
-        // For images, get dimensions
-        if (mediaType === 'image') {
-          const img = new Image();
-          img.onload = () => {
-            mediaStore.add({
-              name: file.name,
-              url: url,
-              type: mediaType,
-              size: file.size,
-              dimensions: { width: img.width, height: img.height },
-            });
-            toast.success(`${file.name} uploaded successfully`);
-          };
-          img.src = url;
-        } else {
-          mediaStore.add({
-            name: file.name,
-            url: url,
-            type: mediaType,
-            size: file.size,
-          });
-          toast.success(`${file.name} uploaded successfully`);
-        }
-      };
-      reader.readAsDataURL(file);
-    });
-
-    e.target.value = '';
+    let lastUploadedId: string | null = null;
+    for (const file of fileList) {
+      try {
+        const record = await uploadMedia.mutateAsync(file);
+        lastUploadedId = record.id;
+        toast.success(`Uploaded ${file.name}`);
+      } catch (err) {
+        const message =
+          err instanceof ApiError || err instanceof Error
+            ? err.message
+            : "Upload failed";
+        toast.error(`${file.name}: ${message}`);
+      }
+    }
+    if (lastUploadedId) setSelectedId(lastUploadedId);
   };
+
+  const errorMessage =
+    mediaQuery.error instanceof ApiError
+      ? mediaQuery.error.status === 401
+        ? "Sign in to load your media."
+        : mediaQuery.error.message
+      : mediaQuery.error instanceof Error
+        ? mediaQuery.error.message
+        : null;
 
   return (
-    <Dialog open={open} onOpenChange={onClose}>
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="max-w-4xl h-[80vh] flex flex-col">
         <DialogHeader>
           <DialogTitle>Select Media</DialogTitle>
@@ -117,25 +134,33 @@ export const MediaPicker = ({ open, onClose, onSelect, type = 'all', multiple = 
               className="pl-9"
             />
           </div>
-          <label htmlFor="media-upload">
-            <Button variant="outline" asChild>
-              <span className="cursor-pointer">
-                <Upload className="mr-2 h-4 w-4" />
-                Upload
-              </span>
-            </Button>
-          </label>
+          <Button
+            variant="outline"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploadMedia.isPending}
+          >
+            {uploadMedia.isPending ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Upload className="mr-2 h-4 w-4" />
+            )}
+            Upload
+          </Button>
           <input
-            id="media-upload"
+            ref={fileInputRef}
             type="file"
             multiple
-            accept={type === 'image' ? 'image/*' : type === 'video' ? 'video/*' : type === 'audio' ? 'audio/*' : '*'}
+            accept={ACCEPT_BY_KIND[type]}
             onChange={handleUpload}
             className="hidden"
           />
         </div>
 
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
+        <Tabs
+          value={activeTab}
+          onValueChange={(v) => setActiveTab(v as MediaKind | "all")}
+          className="flex-1 flex flex-col"
+        >
           <TabsList>
             <TabsTrigger value="all">All</TabsTrigger>
             <TabsTrigger value="image">Images</TabsTrigger>
@@ -145,7 +170,17 @@ export const MediaPicker = ({ open, onClose, onSelect, type = 'all', multiple = 
 
           <TabsContent value={activeTab} className="flex-1 mt-4">
             <ScrollArea className="h-[calc(80vh-240px)]">
-              {filteredItems.length === 0 ? (
+              {mediaQuery.isLoading ? (
+                <div className="grid grid-cols-4 gap-4">
+                  {Array.from({ length: 8 }).map((_, i) => (
+                    <Skeleton key={i} className="aspect-square w-full rounded-lg" />
+                  ))}
+                </div>
+              ) : errorMessage ? (
+                <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+                  {errorMessage}
+                </div>
+              ) : filteredItems.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-64 text-muted-foreground">
                   <ImageIcon className="h-16 w-16 mb-4 opacity-20" />
                   <p>No media found</p>
@@ -154,12 +189,15 @@ export const MediaPicker = ({ open, onClose, onSelect, type = 'all', multiple = 
               ) : (
                 <div className="grid grid-cols-4 gap-4">
                   {filteredItems.map((item) => (
-                    <div
+                    <button
                       key={item.id}
+                      type="button"
                       onClick={() => setSelectedId(item.id)}
                       className={cn(
-                        "relative cursor-pointer rounded-lg border-2 p-2 transition-all hover:shadow-md",
-                        selectedId === item.id ? "border-primary ring-2 ring-primary/20" : "border-border"
+                        "relative cursor-pointer rounded-lg border-2 p-2 text-left transition-all hover:shadow-md",
+                        selectedId === item.id
+                          ? "border-primary ring-2 ring-primary/20"
+                          : "border-border"
                       )}
                     >
                       {selectedId === item.id && (
@@ -167,13 +205,14 @@ export const MediaPicker = ({ open, onClose, onSelect, type = 'all', multiple = 
                           <Check className="h-4 w-4" />
                         </div>
                       )}
-                      
-                      {item.type === 'image' ? (
+
+                      {item.type === "image" ? (
                         <div className="aspect-square bg-muted rounded overflow-hidden mb-2">
-                          <img 
-                            src={item.url} 
-                            alt={item.alt || item.name}
+                          <img
+                            src={item.url}
+                            alt={item.name}
                             className="w-full h-full object-cover"
+                            loading="lazy"
                           />
                         </div>
                       ) : (
@@ -181,12 +220,12 @@ export const MediaPicker = ({ open, onClose, onSelect, type = 'all', multiple = 
                           <ImageIcon className="h-12 w-12 text-muted-foreground" />
                         </div>
                       )}
-                      
+
                       <p className="text-xs font-medium truncate">{item.name}</p>
                       <p className="text-xs text-muted-foreground">
-                        {(item.size / 1024 / 1024).toFixed(2)} MB
+                        {formatFileSize(item.size)}
                       </p>
-                    </div>
+                    </button>
                   ))}
                 </div>
               )}
@@ -198,7 +237,7 @@ export const MediaPicker = ({ open, onClose, onSelect, type = 'all', multiple = 
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={handleSelect} disabled={!selectedId}>
+          <Button onClick={handleConfirm} disabled={!selectedId}>
             Select Media
           </Button>
         </DialogFooter>

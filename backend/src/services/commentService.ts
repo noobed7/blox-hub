@@ -1,11 +1,41 @@
-import { NotFoundError } from "../lib/errors";
+import { BadRequestError, NotFoundError } from "../lib/errors";
 import { logger } from "../lib/logger";
 import { commentRepository } from "../repository/commentRepository";
 import { pageRepository } from "../repository/pageRepository";
+import { settingsRepository } from "../repository/settingsRepository";
 import { CreateCommentInput, CreateReplyInput } from "../types/comment";
 import { CommentStatus, COMMENT_STATUS } from "../constants/commentStatus";
+import { DEFAULT_SETTINGS } from "../constants/settings";
 import { withTransaction } from "../db";
 import { buildPublicCommentTree, toCommentDetail } from "../mappers/commentMappers";
+
+/**
+ * Decides the initial moderation status of a visitor-submitted comment based on
+ * the tenant's settings:
+ * - requireApproval: every comment waits for manual approval (pending)
+ * - requirePreviousApproval: auto-approve only if this email had a prior approved comment
+ * - otherwise: auto-approve
+ */
+const resolveInitialCommentStatus = async (
+    email: string,
+    clientGuid: string
+): Promise<CommentStatus> => {
+    const settings = await settingsRepository.getByClientGuid(clientGuid);
+    const requireApproval = settings?.requireApproval ?? DEFAULT_SETTINGS.requireApproval;
+    const requirePreviousApproval =
+        settings?.requirePreviousApproval ?? DEFAULT_SETTINGS.requirePreviousApproval;
+
+    if (requireApproval) {
+        return COMMENT_STATUS.PENDING;
+    }
+
+    if (requirePreviousApproval) {
+        const hasApproved = await commentRepository.hasApprovedCommentByEmail(email, clientGuid);
+        return hasApproved ? COMMENT_STATUS.APPROVED : COMMENT_STATUS.PENDING;
+    }
+
+    return COMMENT_STATUS.APPROVED;
+};
 
 export const commentService = {
     submitPublicComment: async (input: CreateCommentInput, clientGuid: string) => {
@@ -19,7 +49,15 @@ export const commentService = {
             if (!parent) {
                 throw new NotFoundError("Parent comment not found");
             }
+            if (parent.parentId) {
+                throw new BadRequestError("Cannot reply to a reply");
+            }
+            if (parent.pageId !== input.pageId) {
+                throw new BadRequestError("Parent comment belongs to a different page");
+            }
         }
+
+        const status = await resolveInitialCommentStatus(input.email, clientGuid);
 
         const comment = await commentRepository.insert({
             clientGuid,
@@ -27,11 +65,14 @@ export const commentService = {
             author: input.author,
             email: input.email,
             content: input.content,
-            status: COMMENT_STATUS.PENDING,
+            status,
             parentId: input.parentId ?? null,
         });
 
-        logger.info({ clientGuid, commentId: comment.id, pageId: input.pageId }, "Comment created");
+        logger.info(
+            { clientGuid, commentId: comment.id, pageId: input.pageId, status },
+            "Comment created"
+        );
         return toCommentDetail(comment, page.title);
     },
 
@@ -39,6 +80,9 @@ export const commentService = {
         const parent = await commentRepository.getById(parentId, clientGuid);
         if (!parent) {
             throw new NotFoundError("Comment not found");
+        }
+        if (parent.parentId) {
+            throw new BadRequestError("Cannot reply to a reply");
         }
 
         const page = await pageRepository.getById(parent.pageId, clientGuid);
@@ -73,18 +117,14 @@ export const commentService = {
         const replies = await commentRepository.listReplies(parentIds, clientGuid);
 
         const pageIds = [...new Set([...rows, ...replies].map(r => r.pageId))];
-        const pageTitles: Record<string, string> = {};
-        for (const pageId of pageIds) {
-            const pg = await pageRepository.getById(pageId, clientGuid);
-            pageTitles[pageId] = pg?.title ?? "Unknown";
-        }
+        const pageTitles = await pageRepository.getTitlesByIds(pageIds, clientGuid);
 
         const comments = rows.map(row => {
             const childReplies = replies
                 .filter(r => r.parentId === row.id)
-                .map(r => toCommentDetail(r, pageTitles[r.pageId] ?? "Unknown"));
+                .map(r => toCommentDetail(r, pageTitles.get(r.pageId) ?? "Unknown"));
 
-            return toCommentDetail(row, pageTitles[row.pageId] ?? "Unknown", childReplies);
+            return toCommentDetail(row, pageTitles.get(row.pageId) ?? "Unknown", childReplies);
         });
 
         const counts = await commentRepository.countByStatus(clientGuid);

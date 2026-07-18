@@ -23,7 +23,10 @@ export type ComponentType =
   | 'category-tags'
   | 'recipe-list'
   | 'pagination'
-  | 'two-column-layout';
+  | 'two-column-layout'
+  | 'post-meta'
+  | 'page-header'
+  | 'ingredients-list';
 
 export interface BlogComponent {
   id: string;

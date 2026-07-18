@@ -20,7 +20,6 @@ type SettingsRow = {
     youtubeUrl: string | null;
     metaDescription: string | null;
     keywords: string | null;
-    [key: string]: unknown;
 };
 
 export const toSettingsResponse = (settings: SettingsRow): SettingsResponse => ({

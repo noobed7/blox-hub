@@ -23,7 +23,7 @@ export const settingsService = {
 
         if (!row) {
             logger.info({ clientGuid }, "No public settings found, returning defaults");
-            return toPublicSettingsResponse(DEFAULT_SETTINGS as any);
+            return toPublicSettingsResponse(DEFAULT_SETTINGS);
         }
 
         logger.info({ clientGuid }, "Public settings retrieved");

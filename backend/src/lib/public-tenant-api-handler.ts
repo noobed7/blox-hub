@@ -99,3 +99,11 @@ export function publicTenantApiHandler<TParams = Record<string, string>>(
         }
     };
 }
+
+/**
+ * CORS preflight (OPTIONS) responder for public routes. Reuses the wrapper so
+ * the tenant-aware origin validation is applied to preflight requests too.
+ */
+export const publicTenantCorsPreflight = publicTenantApiHandler(
+    async () => new NextResponse(null, { status: 204 })
+);
