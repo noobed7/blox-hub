@@ -15,7 +15,11 @@ export function middleware(request: NextRequest) {
         !pathname.startsWith("/api/public/") &&
         !pathname.startsWith("/api/auth/")
     ) {
-        return withAdminCorsHeaders(new NextResponse(null, { status: 204 }), requestId);
+        return withAdminCorsHeaders(
+            new NextResponse(null, { status: 204 }),
+            requestId,
+            request.headers.get("origin")
+        );
     }
 
     const requestHeaders = new Headers(request.headers);

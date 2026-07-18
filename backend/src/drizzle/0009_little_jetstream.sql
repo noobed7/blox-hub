@@ -1,0 +1,1 @@
+ALTER TABLE "settings" ADD COLUMN "home_slug" varchar(255);

@@ -157,6 +157,7 @@ export interface SettingsResponse {
   siteTitle: string;
   tagline: string;
   siteIcon: string | null;
+  homeSlug: string | null;
   language: string;
   timezone: string;
   postsPerPage: number;

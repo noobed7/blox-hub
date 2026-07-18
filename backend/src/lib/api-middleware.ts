@@ -18,9 +18,10 @@ export function apiHandler<TParams = Record<string, string>>(
     return async (req: NextRequest, context: BaseRouteContext<TParams>) => {
         const requestLogger = getRequestLogger(req);
         const requestId = req.headers.get("x-request-id") as string;
+        const requestOrigin = req.headers.get("origin");
 
         if (req.method === 'OPTIONS') {
-            return withAdminCorsHeaders(new NextResponse(null, { status: 204 }), requestId);
+            return withAdminCorsHeaders(new NextResponse(null, { status: 204 }), requestId, requestOrigin);
         }
 
         try {
@@ -48,10 +49,10 @@ export function apiHandler<TParams = Record<string, string>>(
                 clientGuid: session.user.clientGuid,
             });
 
-            return withAdminCorsHeaders(response, requestId);
+            return withAdminCorsHeaders(response, requestId, requestOrigin);
         } catch (err) {
             const response = handleError(err, requestLogger);
-            return withAdminCorsHeaders(response, requestId);
+            return withAdminCorsHeaders(response, requestId, requestOrigin);
         }
     };
 }

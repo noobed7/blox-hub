@@ -7,16 +7,26 @@ import { loadPage, loadSettings } from "@/lib/public-page-loader";
 // Public pages are tenant- and host-dependent, so never statically prerender.
 export const dynamic = "force-dynamic";
 
-const HOME_SLUG = "home";
+// Conventional fallback when a tenant hasn't picked a homepage in settings.
+const DEFAULT_HOME_SLUG = "home";
 
-const resolveSlug = (slug?: string[]): string =>
-    !slug || slug.length === 0 ? HOME_SLUG : slug.join("/");
+const isRoot = (slug?: string[]): boolean => !slug || slug.length === 0;
+
+/**
+ * Resolves the slug to render. The site root ("/") maps to the tenant's
+ * configured homepage (settings.homeSlug), falling back to "home".
+ */
+const resolveTargetSlug = async (slug?: string[]): Promise<string> => {
+    if (!isRoot(slug)) return slug!.join("/");
+    const settings = await loadSettings();
+    return settings?.homeSlug?.trim() || DEFAULT_HOME_SLUG;
+};
 
 type PageParams = { params: Promise<{ slug?: string[] }> };
 
 export async function generateMetadata({ params }: PageParams): Promise<Metadata> {
     const { slug } = await params;
-    const targetSlug = resolveSlug(slug);
+    const targetSlug = await resolveTargetSlug(slug);
     const [page, settings] = await Promise.all([loadPage(targetSlug), loadSettings()]);
 
     if (!page) {
@@ -39,7 +49,7 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
 
 export default async function PublicSlugPage({ params }: PageParams) {
     const { slug } = await params;
-    const targetSlug = resolveSlug(slug);
+    const targetSlug = await resolveTargetSlug(slug);
     const page = await loadPage(targetSlug);
 
     if (!page) {

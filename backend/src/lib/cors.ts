@@ -8,10 +8,46 @@ type CorsConfig = {
 };
 
 const ADMIN_CORS_CONFIG: CorsConfig = {
-    origin: process.env.FRONTEND_URL || "http://localhost:8080",
+    origin: null,
     methods: "GET,POST,PUT,PATCH,DELETE,OPTIONS",
     headers: "Content-Type, Authorization",
     credentials: true,
+};
+
+/**
+ * Allow-list of admin origins, parsed from `FRONTEND_URL` (comma-separated).
+ * Entries may contain a `*` wildcard to match Vercel preview URLs, e.g.
+ * `https://*.vercel.app`. Because admin requests are credentialed we cannot use
+ * `*` as the CORS origin — we must echo back the exact request origin, so this
+ * list is used to decide whether a given origin is permitted.
+ */
+const ADMIN_ALLOWED_ORIGINS = (process.env.FRONTEND_URL || "http://localhost:8080")
+    .split(",")
+    .map((o) => o.trim().replace(/\/$/, ""))
+    .filter(Boolean);
+
+const matchesAllowedOrigin = (allowed: string, origin: string): boolean => {
+    if (allowed === origin) return true;
+    if (!allowed.includes("*")) return false;
+
+    const pattern = allowed
+        .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
+        .replace(/\*/g, "[^.]+");
+    return new RegExp(`^${pattern}$`).test(origin);
+};
+
+/**
+ * Returns the request origin if it is allowed for the admin API, else null.
+ * The exact origin is echoed back (required for credentialed CORS).
+ */
+export const resolveAdminOrigin = (
+    requestOrigin: string | null | undefined
+): string | null => {
+    if (!requestOrigin) return null;
+    const normalized = requestOrigin.replace(/\/$/, "");
+    return ADMIN_ALLOWED_ORIGINS.some((allowed) => matchesAllowedOrigin(allowed, normalized))
+        ? normalized
+        : null;
 };
 
 const PUBLIC_CORS_CONFIG: CorsConfig = {
@@ -47,10 +83,14 @@ const applyCorsHeaders = (
 
 export const withAdminCorsHeaders = (
     response: NextResponse,
-    requestId?: string
+    requestId?: string,
+    requestOrigin?: string | null
 ): NextResponse => {
-    applyCorsHeaders(response, ADMIN_CORS_CONFIG);
-    
+    const origin = resolveAdminOrigin(requestOrigin);
+    if (origin) {
+        applyCorsHeaders(response, ADMIN_CORS_CONFIG, origin);
+    }
+
     if (requestId) {
         response.headers.set("x-request-id", requestId);
     }
@@ -89,5 +129,6 @@ export const withRequestIdHeader = (
 export const adminCorsPreflight = (req: NextRequest): NextResponse =>
     withAdminCorsHeaders(
         new NextResponse(null, { status: 204 }),
-        req.headers.get("x-request-id") ?? undefined
+        req.headers.get("x-request-id") ?? undefined,
+        req.headers.get("origin")
     );

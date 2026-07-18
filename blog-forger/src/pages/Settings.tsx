@@ -20,12 +20,22 @@ import { Upload, Save, ImageIcon, Loader2 } from "lucide-react";
 import { MediaPicker } from "@/components/media/MediaPicker";
 import { DomainsManager } from "@/components/settings/DomainsManager";
 import { useSettings, useUpdateSettings } from "@/hooks/useSettings";
+import { usePagesList } from "@/hooks/usePages";
 import { ApiError, type SettingsResponse } from "@/lib/api";
 import { toast } from "sonner";
+
+// Sentinel value for the Select's "use the default home slug" option, since
+// Radix Select items cannot use an empty string value.
+const HOME_DEFAULT = "__default__";
 
 const Settings = () => {
   const settingsQuery = useSettings();
   const updateSettings = useUpdateSettings();
+  const pagesQuery = usePagesList({ page: 1, limit: 100 });
+
+  const publishedPages = (pagesQuery.data?.pages ?? []).filter(
+    (page) => page.status === "published"
+  );
 
   const [form, setForm] = useState<SettingsResponse | null>(null);
   const [showMediaPicker, setShowMediaPicker] = useState(false);
@@ -144,6 +154,40 @@ const Settings = () => {
                       </p>
                     </div>
                   </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="homepage">Homepage</Label>
+                  <Select
+                    value={form.homeSlug ?? HOME_DEFAULT}
+                    onValueChange={(v) =>
+                      handleChange("homeSlug", v === HOME_DEFAULT ? null : v)
+                    }
+                  >
+                    <SelectTrigger id="homepage">
+                      <SelectValue placeholder="Select a homepage" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={HOME_DEFAULT}>
+                        Default (page with slug &quot;home&quot;)
+                      </SelectItem>
+                      {publishedPages.map((page) => (
+                        <SelectItem key={page.id} value={page.slug}>
+                          {page.title} (/{page.slug})
+                        </SelectItem>
+                      ))}
+                      {form.homeSlug &&
+                        !publishedPages.some((p) => p.slug === form.homeSlug) && (
+                          <SelectItem value={form.homeSlug}>
+                            {form.homeSlug} (not published)
+                          </SelectItem>
+                        )}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    The published page shown at your site root (/). Falls back to a
+                    page with the slug &quot;home&quot;.
+                  </p>
                 </div>
 
                 <div className="space-y-2">

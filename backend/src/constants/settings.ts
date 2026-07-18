@@ -4,6 +4,7 @@ export const DEFAULT_SETTINGS: SettingsResponse = {
     siteTitle: "My Blog",
     tagline: "Just another blog",
     siteIcon: null,
+    homeSlug: null,
     language: "en",
     timezone: "UTC",
     postsPerPage: 10,

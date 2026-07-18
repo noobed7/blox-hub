@@ -4,6 +4,7 @@ export const updateSettingsSchema = z.object({
     siteTitle: z.string().min(1).max(255),
     tagline: z.string().max(255),
     siteIcon: z.string().max(512).nullable().optional(),
+    homeSlug: z.string().max(255).nullable().optional(),
     language: z.string().min(1).max(10),
     timezone: z.string().min(1).max(64),
     postsPerPage: z.number().int().min(1).max(100),
@@ -28,6 +29,7 @@ export type SettingsResponse = {
     siteTitle: string;
     tagline: string;
     siteIcon: string | null;
+    homeSlug: string | null;
     language: string;
     timezone: string;
     postsPerPage: number;
@@ -50,6 +52,7 @@ export type PublicSettingsResponse = {
     siteTitle: string;
     tagline: string;
     siteIcon: string | null;
+    homeSlug: string | null;
     language: string;
     timezone: string;
     postsPerPage: number;
