@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,10 +24,13 @@ import {
   Settings as SettingsIcon,
   Trash2,
   Loader2,
+  ExternalLink,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useDeletePage, usePagesList } from "@/hooks/usePages";
+import { useDomainsList } from "@/hooks/useDomains";
 import { ApiError } from "@/lib/api";
+import { API_BASE_URL } from "@/lib/api/client";
 
 const pageTypes = [
   {
@@ -71,12 +74,31 @@ const Pages = () => {
   const navigate = useNavigate();
   const { data, isLoading, error } = usePagesList({ page: 1, limit: 50 });
   const deletePage = useDeletePage();
+  const domainsQuery = useDomainsList();
   const [pendingDelete, setPendingDelete] = useState<{ id: string; title: string } | null>(null);
 
   const pages = data?.pages ?? [];
 
+  // Public pages are served from the backend origin; if the tenant has a
+  // (verified) custom domain, prefer that as the public base URL.
+  const publicBase = useMemo(() => {
+    const domains = domainsQuery.data ?? [];
+    const pick =
+      domains.find((d) => d.isPrimary && d.status === "verified") ??
+      domains.find((d) => d.status === "verified") ??
+      domains.find((d) => d.isPrimary) ??
+      domains[0];
+    if (pick) {
+      const scheme = pick.domain.startsWith("localhost") ? "http" : "https";
+      return `${scheme}://${pick.domain}`;
+    }
+    return API_BASE_URL;
+  }, [domainsQuery.data]);
+
   const handleEdit = (id: string) => navigate(`/blog-builder?id=${id}`);
   const handleNew = () => navigate("/blog-builder");
+  const handleViewPublic = (slug: string) =>
+    window.open(`${publicBase}/${slug}`, "_blank", "noopener,noreferrer");
 
   const handleDeleteConfirmed = async () => {
     if (!pendingDelete) return;
@@ -162,6 +184,17 @@ const Pages = () => {
                           <Badge variant={page.status === "published" ? "default" : "secondary"}>
                             {page.status}
                           </Badge>
+                          {page.status === "published" && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleViewPublic(page.slug)}
+                              title="Open the public page in a new tab"
+                            >
+                              <ExternalLink className="mr-2 h-4 w-4" />
+                              View
+                            </Button>
+                          )}
                           <Button variant="outline" size="sm" onClick={() => handleEdit(page.id)}>
                             Edit
                           </Button>

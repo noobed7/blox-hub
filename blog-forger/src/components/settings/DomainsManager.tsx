@@ -16,12 +16,21 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Plus, Trash2, Globe, Loader2 } from "lucide-react";
+import {
+  Plus,
+  Trash2,
+  Globe,
+  Loader2,
+  CheckCircle2,
+  Clock,
+  RefreshCw,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   useCreateDomain,
   useDeleteDomain,
   useDomainsList,
+  useVerifyDomain,
 } from "@/hooks/useDomains";
 import { ApiError, type DomainRecord } from "@/lib/api";
 
@@ -31,6 +40,7 @@ export const DomainsManager = () => {
   const domainsQuery = useDomainsList();
   const createDomain = useCreateDomain();
   const deleteDomain = useDeleteDomain();
+  const verifyDomain = useVerifyDomain();
 
   const [newDomain, setNewDomain] = useState("");
   const [isPrimary, setIsPrimary] = useState(false);
@@ -62,6 +72,21 @@ export const DomainsManager = () => {
     }
   };
 
+  const handleVerify = async (domain: DomainRecord) => {
+    try {
+      const result = await verifyDomain.mutateAsync(domain.id);
+      if (result.status === "verified") {
+        toast.success(`${domain.domain} is verified and live`);
+      } else {
+        toast.message(`${domain.domain} is not verified yet`, {
+          description: "Add the DNS records below, then check again.",
+        });
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to verify domain");
+    }
+  };
+
   const handleDeleteConfirmed = async () => {
     if (!pendingDelete) return;
     try {
@@ -81,10 +106,10 @@ export const DomainsManager = () => {
       <CardHeader>
         <CardTitle>Custom Domains</CardTitle>
         <CardDescription>
-          Map domains (e.g. <code>healthywithdeni.com</code>) to this tenant so
-          public visitors can read your published pages. Add a CNAME on your DNS
-          provider pointing to your Vercel deployment, then add the domain
-          here.
+          Connect a domain (e.g. <code>healthywithdeni.com</code>) to serve your
+          published pages publicly. After adding it, point the DNS records shown
+          below at Vercel and click Verify — once verified, your site is live on
+          that domain.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -139,40 +164,92 @@ export const DomainsManager = () => {
               </p>
             </div>
           ) : (
-            domains.map((domain) => (
-              <div
-                key={domain.id}
-                className="flex items-center justify-between rounded-lg border p-4"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary">
-                    <Globe className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <p className="font-medium">{domain.domain}</p>
-                      {domain.isPrimary && (
-                        <Badge variant="secondary" className="text-xs">
-                          Primary
-                        </Badge>
-                      )}
+            domains.map((domain) => {
+              const isVerified = domain.status === "verified";
+              const isVerifying =
+                verifyDomain.isPending && verifyDomain.variables === domain.id;
+              return (
+                <div key={domain.id} className="rounded-lg border p-4 space-y-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary">
+                        <Globe className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-medium">{domain.domain}</p>
+                          {domain.isPrimary && (
+                            <Badge variant="secondary" className="text-xs">
+                              Primary
+                            </Badge>
+                          )}
+                          {isVerified ? (
+                            <Badge className="gap-1 bg-green-600 text-xs hover:bg-green-600">
+                              <CheckCircle2 className="h-3 w-3" />
+                              Verified
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="gap-1 text-xs text-amber-600">
+                              <Clock className="h-3 w-3" />
+                              Pending
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          Added {formatDate(domain.createdAt)}
+                        </p>
+                      </div>
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      Added {formatDate(domain.createdAt)}
-                    </p>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleVerify(domain)}
+                        disabled={isVerifying}
+                      >
+                        {isVerifying ? (
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        ) : (
+                          <RefreshCw className="mr-2 h-4 w-4" />
+                        )}
+                        {isVerified ? "Re-check" : "Verify"}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="text-destructive"
+                        onClick={() => setPendingDelete(domain)}
+                        aria-label={`Remove ${domain.domain}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </div>
+
+                  {!isVerified && domain.dnsRecords.length > 0 && (
+                    <div className="rounded-md border bg-muted/30 p-3">
+                      <p className="mb-2 text-xs font-medium text-muted-foreground">
+                        Add these records at your DNS provider, then click Verify:
+                      </p>
+                      <div className="space-y-2">
+                        {domain.dnsRecords.map((record, i) => (
+                          <div
+                            key={i}
+                            className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs sm:grid-cols-[60px_1fr_2fr]"
+                          >
+                            <span className="font-mono font-semibold">{record.type}</span>
+                            <span className="font-mono break-all text-muted-foreground">
+                              {record.name}
+                            </span>
+                            <span className="font-mono break-all">{record.value}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="text-destructive"
-                  onClick={() => setPendingDelete(domain)}
-                  aria-label={`Remove ${domain.domain}`}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       </CardContent>

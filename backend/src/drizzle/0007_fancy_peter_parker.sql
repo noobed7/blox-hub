@@ -1,0 +1,1 @@
+ALTER TABLE "pages" ADD COLUMN "theme" varchar(64);

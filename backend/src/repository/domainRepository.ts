@@ -45,6 +45,18 @@ export const domainRepository = {
         return created ?? null;
     },
 
+    update: async (id: string, clientGuid: string, data: Partial<NewDomain>) => {
+        const [updated] = await db
+            .update(tenantDomainsTable)
+            .set(data)
+            .where(and(
+                eq(tenantDomainsTable.id, id),
+                eq(tenantDomainsTable.clientGuid, clientGuid)
+            ))
+            .returning();
+        return updated ?? null;
+    },
+
     delete: async (id: string, clientGuid: string) => {
         const [deleted] = await db
             .delete(tenantDomainsTable)

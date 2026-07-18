@@ -28,6 +28,7 @@ export const pagesTable = pgTable(
         title: varchar("title", { length: 255 }).notNull(),
         description: varchar("description", { length: 1024 }),
         content: jsonb("content").$type<Component[]>(),
+        theme: varchar("theme", { length: 64 }),
         status: pageStatusEnum("status").notNull().default(PAGE_STATUS.DRAFT),
         createdOn: timestamp("created_on").defaultNow().notNull(),
         editedOn: timestamp("edited_on"),

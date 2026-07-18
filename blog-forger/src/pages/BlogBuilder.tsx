@@ -124,6 +124,7 @@ const BlogBuilder = () => {
       description: pageQuery.data.description ?? "",
       category: pageQuery.data.category ?? "",
     });
+    setSelectedTheme(pageQuery.data.theme || "default");
     setShowTemplates(false);
   }, [pageQuery.data]);
 
@@ -459,6 +460,7 @@ const BlogBuilder = () => {
       description: pageMeta.description.trim() || undefined,
       category: pageMeta.category.trim() || undefined,
       content: components,
+      theme: selectedTheme,
       status,
     };
 

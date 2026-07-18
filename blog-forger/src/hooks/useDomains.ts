@@ -27,6 +27,16 @@ export const useCreateDomain = () => {
   });
 };
 
+export const useVerifyDomain = () => {
+  const qc = useQueryClient();
+  return useMutation<DomainRecord, Error, string>({
+    mutationFn: (id) => domainsApi.verify(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: DOMAINS_QUERY_KEYS.all });
+    },
+  });
+};
+
 export const useDeleteDomain = () => {
   const qc = useQueryClient();
   return useMutation<void, Error, string>({

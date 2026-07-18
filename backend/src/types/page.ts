@@ -6,6 +6,7 @@ const componentTypeValues = [
     'blog-list', 'recipe-card', 'recipe-grid', 'popular-recipes', 'sidebar', 'newsletter', 'footer',
     'spacer', 'divider', 'author-bio', 'search-bar', 'social-links', 'comments-section', 'announcement-bar',
     'category-tags', 'recipe-list', 'pagination', 'two-column-layout',
+    'post-meta', 'page-header', 'ingredients-list',
 ] as const;
 
 export const componentTypeSchema = z.enum(componentTypeValues);
@@ -52,6 +53,7 @@ export const createPageSchema = z.object({
     description: z.string().max(1024).optional(),
     category: z.string().max(255).optional(),
     content: z.array(componentSchema),
+    theme: z.string().max(64).optional(),
     status: z.enum([PAGE_STATUS.DRAFT, PAGE_STATUS.PUBLISHED]).default(PAGE_STATUS.DRAFT),
 });
 
@@ -60,6 +62,7 @@ export const updatePageSchema = z.object({
     description: z.string().max(1024).optional(),
     category: z.string().max(255).optional(),
     content: z.array(componentSchema),
+    theme: z.string().max(64).optional(),
     status: z.enum([PAGE_STATUS.DRAFT, PAGE_STATUS.PUBLISHED]),
 });
 
@@ -72,6 +75,7 @@ export type PublicPageDetail = {
     title: string;
     description: string | null;
     content: Component[] | null;
+    theme: string | null;
     publishedOn: Date | null;
 };
 

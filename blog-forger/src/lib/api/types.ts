@@ -30,6 +30,7 @@ export interface PageRecord {
   description: string | null;
   category: string | null;
   content: BlogComponent[] | null;
+  theme: string | null;
   status: PageStatus;
   createdOn: string;
   editedOn: string | null;
@@ -54,6 +55,7 @@ export interface CreatePageInput {
   description?: string;
   category?: string;
   content: BlogComponent[];
+  theme?: string;
   status?: PageStatus;
 }
 
@@ -62,6 +64,7 @@ export interface UpdatePageInput {
   description?: string;
   category?: string;
   content: BlogComponent[];
+  theme?: string;
   status: PageStatus;
 }
 
@@ -89,10 +92,29 @@ export interface GenerateUploadUrlResponse {
   objectKey: string;
 }
 
+export type DomainStatus = "pending" | "verified";
+
+export interface DomainVerificationRecord {
+  type: string;
+  domain: string;
+  value: string;
+  reason: string;
+}
+
+export interface DomainDnsRecord {
+  type: string;
+  name: string;
+  value: string;
+}
+
 export interface DomainRecord {
   id: string;
   domain: string;
   isPrimary: boolean;
+  status: DomainStatus;
+  verification: DomainVerificationRecord[] | null;
+  verifiedAt: string | null;
+  dnsRecords: DomainDnsRecord[];
   createdAt: string;
 }
 

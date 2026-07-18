@@ -7,5 +7,8 @@ export const domainsApi = {
   create: (input: CreateDomainInput) =>
     api.post<DomainRecord>("/api/domains", input),
 
+  verify: (id: string) =>
+    api.post<DomainRecord>(`/api/domains/${id}/verify`, {}),
+
   delete: (id: string) => api.delete(`/api/domains/${id}`),
 };
