@@ -31,8 +31,10 @@ export const mediaService = {
         objectKey: string;
         clientGuid: string;
         filename: string;
+        alt?: string;
+        caption?: string;
     }) => {
-        const { objectKey, clientGuid, filename } = params;
+        const { objectKey, clientGuid, filename, alt, caption } = params;
 
         if (!mediaService.verifyMediaOwnership(objectKey, clientGuid)) {
             logger.warn(
@@ -74,6 +76,8 @@ export const mediaService = {
             filename,
             mimeType: contentType,
             size,
+            alt,
+            caption,
         });
         logger.info(
             { clientGuid, objectKey, mediaId: insertedMedia?.id },
@@ -81,6 +85,41 @@ export const mediaService = {
         );
         return insertedMedia;
     },
+
+    updateMediaMetadata: async (params: {
+        id: string;
+        clientGuid: string;
+        alt?: string;
+        caption?: string;
+    }) => {
+        const { id, clientGuid, alt, caption } = params;
+
+        const media = await mediaRepository.findById({ id, clientGuid });
+
+        if (!media) {
+            throw new NotFoundError('Media record not found');
+        }
+
+        const updatedMetadata = {
+            ...media.metadata,
+            alt: alt !== undefined ? alt : media.metadata.alt,
+            caption: caption !== undefined ? caption : media.metadata.caption,
+        };
+
+        const updatedMedia = await mediaRepository.update({
+            id,
+            clientGuid,
+            metadata: updatedMetadata,
+        });
+
+        logger.info(
+            { clientGuid, mediaId: id },
+            'Media metadata updated successfully'
+        );
+
+        return updatedMedia;
+    },
+
 
     deleteMedia: async (id: string, clientGuid: string) => {
         const media = await mediaRepository.findById({ id, clientGuid });

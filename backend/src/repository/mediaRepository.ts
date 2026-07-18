@@ -58,6 +58,8 @@ export const mediaRepository = {
         filename: string;
         mimeType: string;
         size: number;
+        alt?: string;
+        caption?: string;
     }) => {
 
         const [row] = await db.insert(mediaTable).values({
@@ -68,8 +70,29 @@ export const mediaRepository = {
                 filename: params.filename,
                 mimeType: params.mimeType,
                 size: params.size,
+                alt: params.alt,
+                caption: params.caption,
             },
         }).returning();
+
+        return row ?? null;
+    },
+
+    update: async (params: {
+        id: string;
+        clientGuid: string;
+        metadata: typeof mediaTable.$inferSelect.metadata;
+    }) => {
+        const [row] = await db
+            .update(mediaTable)
+            .set({ metadata: params.metadata })
+            .where(
+                and(
+                    eq(mediaTable.id, params.id),
+                    eq(mediaTable.clientGuid, params.clientGuid)
+                )
+            )
+            .returning();
 
         return row ?? null;
     },
