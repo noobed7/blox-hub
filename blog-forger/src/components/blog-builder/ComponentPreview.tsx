@@ -17,6 +17,7 @@ import {
   Users,
   GripVertical,
   Trash2,
+  Heart,
   X
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -371,89 +372,45 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                 )}
               </header>
               
-              {/* Mobile Menu Drawer */}
+              {/* Mobile Menu: full-screen, large serif links (mirrors backend PublicHeader) */}
               {mobileMenuOpen && navItems.length > 0 && (
-                <div 
-                  className="fixed inset-0 z-50"
-                  onClick={() => setMobileMenuOpen(false)}
+                <div
+                  className="fixed inset-0 z-50 flex flex-col overflow-y-auto"
+                  style={{ backgroundColor: bgColor }}
+                  role="dialog"
+                  aria-modal="true"
                 >
-                  {/* Backdrop */}
-                  <div 
-                    className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-                  />
-                  
-                  {/* Menu Panel */}
-                  <div 
-                    className="absolute left-0 top-0 bottom-0 w-80 max-w-[85vw] overflow-y-auto shadow-2xl animate-in slide-in-from-left duration-300"
-                    style={{ 
-                      backgroundColor: bgColor,
-                    }}
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {/* Menu Header */}
-                    <div 
-                      className="flex items-center justify-between p-5 border-b"
-                      style={{ 
-                        borderColor: 'hsl(var(--border, var(--foreground) / 0.1))',
-                      }}
+                  <div className="flex h-14 items-center justify-end px-2">
+                    <button
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex h-11 w-11 cursor-pointer items-center justify-center hover:opacity-70 transition-opacity"
+                      aria-label="Close menu"
                     >
-                      <span 
-                        className="font-bold text-xl"
-                        style={{ 
-                          fontFamily: fontFamilies[titleFont],
-                          color: titleColor,
-                        }}
-                      >
-                        Menu
-                      </span>
-                      <button 
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="flex h-11 w-11 cursor-pointer items-center justify-center hover:bg-accent rounded-full transition-all"
-                        aria-label="Close menu"
-                      >
-                        <X className="h-5 w-5" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
-                      </button>
-                    </div>
-                    
-                    {/* Menu Items */}
-                    <nav className="p-4">
-                      <ul className="space-y-1 list-none">
-                        {navItems.map((item, index) => (
-                          <li key={index} className="animate-in fade-in slide-in-from-left duration-300" style={{ animationDelay: `${index * 50}ms` }}>
-                            <a
-                              href={item.link}
-                              className="flex min-h-12 items-center px-4 py-3 rounded-lg transition-all hover:bg-accent hover:pl-5 font-medium"
-                              style={{ 
-                                fontFamily: fontFamilies['body'],
-                                color: 'hsl(var(--foreground))',
-                              }}
-                              onClick={(e) => {
-                                e.preventDefault();
-                                setMobileMenuOpen(false);
-                              }}
-                            >
-                              {item.label}
-                            </a>
-                          </li>
-                        ))}
-                      </ul>
-                    </nav>
-                    
-                    {/* Menu Footer */}
-                    <div 
-                      className="absolute bottom-0 left-0 right-0 p-4 border-t"
-                      style={{ 
-                        borderColor: 'hsl(var(--border, var(--foreground) / 0.1))',
-                      }}
-                    >
-                      <p className="text-xs text-center" style={{ color: 'hsl(var(--foreground) / 0.4)' }}>
-                        {navItems.length} menu {navItems.length === 1 ? 'item' : 'items'}
-                      </p>
-                    </div>
+                      <X className="h-6 w-6" style={{ color: 'hsl(var(--foreground))' }} />
+                    </button>
                   </div>
+                  <nav className="px-6 pb-10 pt-4">
+                    <ul className="list-none space-y-2">
+                      {navItems.map((item, index) => (
+                        <li key={index}>
+                          <a
+                            href={item.link}
+                            className="flex min-h-12 items-center py-2 text-4xl leading-tight hover:opacity-70 transition-opacity"
+                            style={{ fontFamily: fontFamilies['heading'], color: 'hsl(var(--foreground))' }}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              setMobileMenuOpen(false);
+                            }}
+                          >
+                            {item.label}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </nav>
                 </div>
               )}
-              
+
               {/* Search Dialog */}
               {searchOpen && (
                 <div 
@@ -732,14 +689,23 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
           { name: 'Dinner', image: 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=400', link: '#' },
         ];
         const catColumns = (props.columns as number) || 3;
+        const stacked = catColumns === 1;
         return (
           <div className={cn(
-            "grid gap-3 sm:gap-4 p-4",
+            stacked ? "flex flex-col gap-3 p-4" : "grid gap-3 sm:gap-4 p-4",
             catColumns === 2 && "grid-cols-2",
             catColumns === 3 && "grid-cols-2 md:grid-cols-3",
             catColumns === 4 && "grid-cols-2 md:grid-cols-4"
           )}>
-            {categories.map((cat, i) => (
+            {stacked && categories.map((cat, i) => (
+              <a key={i} href={cat.link} className="relative group overflow-hidden rounded-lg aspect-square">
+                <img src={cat.image} alt={cat.name} className="w-full h-full object-cover transition-transform group-hover:scale-105" />
+                <span className="absolute left-4 bottom-4 text-white text-sm font-medium uppercase tracking-[0.16em] break-words max-w-[85%]" style={{ fontFamily: 'var(--font-ui, sans-serif)' }}>
+                  {cat.name}
+                </span>
+              </a>
+            ))}
+            {!stacked && categories.map((cat, i) => (
               <a 
                 key={i} 
                 href={cat.link}
@@ -1412,10 +1378,11 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
       case 'announcement-bar':
         return (
           <div 
-            className="py-1 px-4 text-center text-sm"
+            className="py-1 px-4 text-center text-sm uppercase tracking-[0.16em]"
             style={{
               backgroundColor: (props.backgroundColor as string) || 'hsl(var(--primary))',
               color: (props.textColor as string) || 'hsl(var(--primary-foreground))',
+              fontFamily: 'var(--font-ui, sans-serif)',
             }}
           >
             {(props.showIcon as boolean) === true && (
@@ -1517,7 +1484,8 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                 {showRecipeImage && (
                   <div className={cn(
                     "flex-shrink-0 overflow-hidden rounded-lg",
-                    recipeLayout === 'list' && imagePos === 'left' && "w-full h-56 sm:w-48 sm:h-48"
+                    recipeLayout === 'list' && imagePos === 'left' && "w-full h-56 sm:w-48 sm:h-48",
+                  imagePos === 'top' && "w-full aspect-[4/3]"
                   )}>
                     <img
                       src={recipe.image}
@@ -1528,16 +1496,12 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                 )}
                 <div className="flex-1 space-y-2">
                   {showRecipeCategory && (
-                    <Badge 
-                      variant="outline" 
-                      className="uppercase text-xs tracking-wide"
-                      style={{
-                        borderColor: 'hsl(var(--primary))',
-                        color: 'hsl(var(--primary))',
-                      }}
+                    <span
+                      className="block text-xs uppercase tracking-[0.12em] text-foreground"
+                      style={{ fontFamily: 'var(--font-ui, sans-serif)' }}
                     >
                       {recipe.category}
-                    </Badge>
+                    </span>
                   )}
                   <h3 
                     className="text-xl sm:text-2xl font-bold hover:text-primary transition-colors cursor-pointer break-words"
@@ -1567,7 +1531,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                     className="inline-flex items-center min-h-[44px] text-sm font-medium hover:underline"
                     style={{ color: 'hsl(var(--primary))' }}
                   >
-                    View recipe →
+                    View recipe
                   </a>
                 </div>
               </article>
@@ -1604,7 +1568,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                 className={cn(
                   "min-w-[44px] min-h-[44px] px-3 rounded",
                   i === currentPage 
-                    ? "bg-primary text-primary-foreground font-medium" 
+                    ? "underline underline-offset-4 font-medium" 
                     : "hover:bg-muted"
                 )}
               >
@@ -1629,8 +1593,8 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
 
         return (
           <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-2 py-6 sm:py-8 px-2">
-            {paginationStyle !== 'load-more' && (
-              <button className="min-h-[44px] px-3 sm:px-4 rounded hover:bg-muted disabled:opacity-50" disabled={currentPage === 1}>
+            {paginationStyle !== 'load-more' && currentPage > 1 && (
+              <button className="min-h-[44px] px-3 sm:px-4 rounded hover:bg-muted">
                 Previous
               </button>
             )}
@@ -1780,6 +1744,17 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
           </div>
         );
       }
+
+      case 'like-button':
+        return (
+          <div className="px-4 py-2">
+            <span className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border px-4 text-sm font-medium text-foreground">
+              <Heart className="h-4 w-4" aria-hidden="true" />
+              {(props.label as string) || 'Like'}
+              <span className="tabular-nums">12</span>
+            </span>
+          </div>
+        );
 
       case 'share-buttons':
         return (

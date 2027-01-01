@@ -27,6 +27,7 @@ export type ComponentType =
     | 'two-column-layout'
     | 'post-meta'
     | 'share-buttons'
+    | 'like-button'
     | 'page-header'
     | 'ingredients-list'
     | 'recipe-details';
@@ -51,5 +52,7 @@ export interface Theme {
     fonts: {
         heading: string;
         body: string;
+        /** Small uppercase labels, navigation and chips. Defaults to the body font. */
+        ui?: string;
     };
 }

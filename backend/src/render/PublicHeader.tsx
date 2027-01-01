@@ -153,56 +153,42 @@ export const PublicHeader = ({ props, i18n }: PublicHeaderProps) => {
             </header>
 
             {mobileMenuOpen && navItems.length > 0 && (
+                // Full-screen menu with large serif links, as on the real blog's phone menu.
                 <div
-                    className="fixed inset-0 z-50"
-                    onClick={() => setMobileMenuOpen(false)}
+                    className="fixed inset-0 z-50 flex flex-col overflow-y-auto"
+                    style={{ backgroundColor: bgColor }}
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label={t(i18n, "menu")}
                 >
-                    <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
-
-                    <div
-                        className="absolute left-0 top-0 bottom-0 w-80 max-w-[85vw] overflow-y-auto shadow-2xl animate-in slide-in-from-left duration-300"
-                        style={{ backgroundColor: bgColor }}
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div
-                            className="flex items-center justify-between p-5 border-b"
-                            style={{ borderColor: 'hsl(var(--border, var(--foreground) / 0.1))' }}
+                    <div className="flex h-14 items-center justify-end px-2">
+                        <button
+                            onClick={() => setMobileMenuOpen(false)}
+                            className="flex h-11 w-11 cursor-pointer items-center justify-center hover:opacity-70 transition-opacity"
+                            aria-label={t(i18n, "closeMenu")}
                         >
-                            <span
-                                className="font-bold text-xl"
-                                style={{ fontFamily: fontFamilies[titleFont], color: titleColor }}
-                            >
-                                {t(i18n, "menu")}
-                            </span>
-                            <button
-                                onClick={() => setMobileMenuOpen(false)}
-                                className="flex h-11 w-11 cursor-pointer items-center justify-center hover:bg-accent rounded-full transition-all"
-                                aria-label={t(i18n, "closeMenu")}
-                            >
-                                <X className="h-5 w-5" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
-                            </button>
-                        </div>
-
-                        <nav className="p-4">
-                            <ul className="space-y-1 list-none">
-                                {navItems.map((item, index) => (
-                                    <li key={index}>
-                                        <a
-                                            href={item.link}
-                                            className="flex min-h-12 items-center px-4 py-3 rounded-lg transition-all hover:bg-accent hover:pl-5 font-medium"
-                                            style={{
-                                                fontFamily: fontFamilies['body'],
-                                                color: 'hsl(var(--foreground))',
-                                            }}
-                                            onClick={() => setMobileMenuOpen(false)}
-                                        >
-                                            {item.label}
-                                        </a>
-                                    </li>
-                                ))}
-                            </ul>
-                        </nav>
+                            <X className="h-6 w-6" style={{ color: 'hsl(var(--foreground))' }} />
+                        </button>
                     </div>
+                    <nav className="px-6 pb-10 pt-4">
+                        <ul className="list-none space-y-2">
+                            {navItems.map((item, index) => (
+                                <li key={index}>
+                                    <a
+                                        href={item.link}
+                                        className="flex min-h-12 items-center py-2 text-4xl leading-tight hover:opacity-70 transition-opacity"
+                                        style={{
+                                            fontFamily: fontFamilies['heading'],
+                                            color: 'hsl(var(--foreground))',
+                                        }}
+                                        onClick={() => setMobileMenuOpen(false)}
+                                    >
+                                        {item.label}
+                                    </a>
+                                </li>
+                            ))}
+                        </ul>
+                    </nav>
                 </div>
             )}
 

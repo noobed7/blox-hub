@@ -27,7 +27,7 @@ export const createPgStore = (client) => {
       return r ? { id: r.id, singleTemplatePageId: r.single_template_page_id } : null;
     },
     listEntries: (tenant, collectionId) =>
-      q(`select id, data from collection_entries where client_guid = $1 and collection_id = $2 order by id`, [
+      q(`select id, slug, data from collection_entries where client_guid = $1 and collection_id = $2 order by id`, [
         tenant,
         collectionId,
       ]),
@@ -75,16 +75,19 @@ export const createPgStore = (client) => {
       ).rowCount === 1,
     listComments: (tenant, entryId) =>
       q(
-        `select id, author, content, parent_id as "parentId",
+        `select id, author, website, content, parent_id as "parentId",
                 to_char(created_on, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "createdOn"
          from comments where client_guid = $1 and entry_id = $2`,
         [tenant, entryId]
       ),
-    insertComment: async ({ tenant, pageId, entryId, author, content, createdOn, parentId }) => {
+    setCommentWebsite: async (tenant, id, website) => {
+      await q(`update comments set website = $3 where id = $2 and client_guid = $1 and website is null`, [tenant, id, website]);
+    },
+    insertComment: async ({ tenant, pageId, entryId, author, website, content, createdOn, parentId }) => {
       const [r] = await q(
-        `insert into comments (client_guid, page_id, entry_id, author, email, content, status, parent_id, created_on)
-         values ($1, $2, $3, $4, '', $5, 'approved', $6, $7::timestamp) returning id`,
-        [tenant, pageId, entryId, author, content, parentId, createdOn]
+        `insert into comments (client_guid, page_id, entry_id, author, email, website, content, status, parent_id, created_on)
+         values ($1, $2, $3, $4, '', $5, $6, 'approved', $7, $8::timestamp) returning id`,
+        [tenant, pageId, entryId, author, website ?? null, content, parentId, createdOn]
       );
       return r.id;
     },

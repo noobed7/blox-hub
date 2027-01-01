@@ -205,7 +205,7 @@ export const RecipeDetails = ({
                     {recipe.tags.map((tag) => (
                         <li key={tag}>
                             <a
-                                href={`/recipes?tag=${encodeURIComponent(tag)}`}
+                                href={`/search?q=${encodeURIComponent(tag)}`}
                                 className="inline-flex min-h-[44px] items-center rounded-full px-4 text-sm"
                                 style={{ backgroundColor: "hsl(var(--muted, 0 0% 96%))", color: "hsl(var(--foreground))" }}
                             >

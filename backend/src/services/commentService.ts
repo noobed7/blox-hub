@@ -80,6 +80,7 @@ export const commentService = {
             entryId,
             author: input.author,
             email: input.email,
+            website: input.website || null,
             content: input.content,
             status,
             parentId: input.parentId ?? null,

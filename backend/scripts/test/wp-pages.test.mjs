@@ -1,0 +1,99 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+import {
+  buildPageComponents,
+  cleanWpHtml,
+  decodeEntities,
+  parseArgs,
+  planImport,
+  readWpMedia,
+  readWpPage,
+} from "../lib/wp-pages.mjs";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const fixture = JSON.parse(readFileSync(join(here, "fixtures", "wp-pages.json"), "utf8"));
+const media = readWpMedia(fixture.media["11506"]);
+
+test("parseArgs: dry run is the default and writes need --apply", () => {
+  const args = parseArgs(["tenant-1"]);
+  assert.equal(args.apply, false);
+  assert.equal(args.publish, false);
+  assert.equal(args.overwrite, false);
+  assert.equal(args.clientGuid, "tenant-1");
+  assert.equal(parseArgs(["t", "--apply", "--publish", "--overwrite"]).apply, true);
+  assert.throws(() => parseArgs(["t", "--force"]), /Unknown option/);
+});
+
+test("cleanWpHtml removes Jetpack sharing, likes, embeds, scripts and empty paragraphs but keeps the text", () => {
+  const html = cleanWpHtml(fixture.about.content.rendered);
+  assert.match(html, /Радвам се да те видя тук/);
+  assert.match(html, /Да победиш Хашимото/);
+  assert.doesNotMatch(html, /sharedaddy|Share this|Like this|iframe|<script|<!--|&nbsp;<\/p>|<p>\s*<\/p>/);
+});
+
+test("cleanWpHtml drops embedded WP forms (our contact form replaces them) and keeps privacy notes", () => {
+  const html = cleanWpHtml(fixture.contacts.content.rendered);
+  assert.match(html, /Как съхранявам и обработвам личните Ви данни/);
+  assert.doesNotMatch(html, /<form|jetpack-contact-form|name="name"|sharedaddy/);
+});
+
+test("readWpPage and readWpMedia pick the fields the builder needs", () => {
+  const page = readWpPage(fixture.recipes);
+  assert.equal(page.slug, "recipes");
+  assert.equal(page.title, "Моята мисия");
+  assert.match(page.html, /трудно е да промениш начинът си на живот &#8211; и да се откажеш/);
+  assert.equal(media.src, fixture.media["11506"].source_url);
+  assert.equal(readWpMedia(null), null);
+});
+
+test("decodeEntities handles named and numeric references", () => {
+  assert.equal(decodeEntities("A &#8211; B &amp; C &hellip;"), "A – B & C …");
+});
+
+test("About: title, cover photo, then text, in the real blog's order", () => {
+  const items = buildPageComponents({ kind: "about", page: readWpPage(fixture.about), media });
+  assert.deepEqual(items.map((c) => c.type), ["page-header", "image-block", "text-block"]);
+  assert.equal(items[0].props.title, "За мен");
+  assert.equal(items[1].props.src, media.src);
+  assert.deepEqual(items.map((c) => c.order), [0, 1, 2]);
+  assert.ok(items.every((c) => c.id.startsWith("wp-about-")));
+});
+
+test("Contacts: privacy text then a contact form with name, email and message only", () => {
+  const items = buildPageComponents({ kind: "contacts", page: readWpPage(fixture.contacts), media: null });
+  assert.deepEqual(items.map((c) => c.type), ["page-header", "text-block", "contact-form"]);
+  assert.equal(items[2].props.showSubject, false);
+  assert.equal(items[2].props.buttonText, "Submit");
+  assert.match(items[1].props.content, /личните Ви данни/);
+});
+
+test("Recipes mission page: title and text, no cover when the page has none", () => {
+  const items = buildPageComponents({ kind: "recipes", page: readWpPage(fixture.recipes), media: null });
+  assert.deepEqual(items.map((c) => c.type), ["page-header", "text-block"]);
+});
+
+test("planImport creates missing pages, skips existing ones unless overwrite is set", () => {
+  const pages = [{ slug: "about" }, { slug: "contacts" }];
+  const existing = [{ id: "x1", slug: "about", status: "draft" }];
+  const plan = planImport({ pages, existing, publish: false, overwrite: false });
+  assert.equal(plan[0].action, "skip");
+  assert.equal(plan[0].existingId, "x1");
+  assert.equal(plan[1].action, "create");
+  assert.equal(plan[1].status, "draft");
+
+  const forced = planImport({ pages, existing, publish: false, overwrite: true });
+  assert.equal(forced[0].action, "overwrite");
+});
+
+test("planImport treats a published row as different from a draft, and warns about /recipes", () => {
+  const pages = [{ slug: "recipes" }];
+  const existing = [{ id: "d1", slug: "recipes", status: "draft" }];
+  const plan = planImport({ pages, existing, publish: true, overwrite: false });
+  assert.equal(plan[0].action, "create");
+  assert.equal(plan[0].status, "published");
+  assert.match(plan[0].warnings[0], /takes precedence over the recipe archive/);
+  assert.deepEqual(planImport({ pages: [{ slug: "about" }], existing: [], publish: false, overwrite: false })[0].warnings, []);
+});

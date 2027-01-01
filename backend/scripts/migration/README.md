@@ -8,7 +8,8 @@ and is a **dry-run unless `--apply` is passed**. Env comes from your shell or
 | --- | --- |
 | `../import-healthywithdeni.mjs` | Existing content import (categories, entries). Hot-links images. |
 | `migrate-images.mjs` | Copy images into R2/MinIO, register in `media`, rewrite entries/categories/pages. |
-| `import-comments.mjs` | Import WP comments into `comments`, attached to entries. |
+| `import-comments.mjs` | Import WP comments (with replies and the commenter's website) into `comments`, attached to entries. Re-run after `db:migrate` to fill websites of comments imported earlier. |
+| `add-tags.mjs` | Add the WP tags to already imported recipes (matched by slug/title). Only adds; never removes or overwrites. Dry-run by default. |
 
 ## Order
 
@@ -19,6 +20,8 @@ node --env-file=.env scripts/migration/migrate-images.mjs --tenant $T           
 node --env-file=.env scripts/migration/migrate-images.mjs --tenant $T --apply
 node --env-file=.env scripts/migration/import-comments.mjs --tenant $T          # dry-run
 node --env-file=.env scripts/migration/import-comments.mjs --tenant $T --apply
+node --env-file=.env scripts/migration/add-tags.mjs --tenant $T          # dry-run
+node --env-file=.env scripts/migration/add-tags.mjs --tenant $T --apply
 ```
 
 Re-running `import-healthywithdeni.mjs` overwrites entry `data` with hot-linked

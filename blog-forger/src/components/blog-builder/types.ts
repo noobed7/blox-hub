@@ -29,7 +29,8 @@ export type ComponentType =
   | 'page-header'
   | 'ingredients-list'
   | 'recipe-details'
-  | 'share-buttons';
+  | 'share-buttons'
+  | 'like-button';
 
 export interface BlogComponent {
   id: string;
@@ -233,6 +234,8 @@ export interface Theme {
   fonts: {
     heading: string;
     body: string;
+    /** Small uppercase labels, navigation and chips. Defaults to the body font. */
+    ui?: string;
   };
 }
 

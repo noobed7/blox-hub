@@ -23,9 +23,11 @@ export const createWpClient = ({ base, hosts, fetchImpl = fetch, retryDelayMs })
   };
   return {
     posts: () => getAll("/posts", { _fields: "id,slug,title,date_gmt" }),
+    postTags: () => getAll("/posts", { _fields: "id,slug,title,tags" }),
+    tags: () => getAll("/tags", { _fields: "id,name" }),
     comments: () =>
       getAll("/comments", {
-        _fields: "id,post,parent,author_name,date,date_gmt,content,status",
+        _fields: "id,post,parent,author_name,author_url,date,date_gmt,content,status",
         orderby: "id",
         order: "asc",
       }),

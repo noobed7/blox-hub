@@ -238,6 +238,7 @@ export const COMPONENT_DEFAULTS: Record<ComponentType, Record<string, unknown>> 
         showCategory: true,
     },
     "page-header": { title: "Page Title", description: "", align: "left", size: "2xl", fromCategory: false },
+    "like-button": { label: "" },
     "share-buttons": { title: "", showX: true, showFacebook: true, showCopy: true, showNative: true },
     "ingredients-list": {
         title: "Ingredients",

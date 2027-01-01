@@ -9,7 +9,7 @@
         "lint": "eslint",
         "db:generate": "drizzle-kit generate",
         "db:migrate": "drizzle-kit migrate && node --import tsx scripts/migrate-data.ts",
-        "test": "node --import tsx --test \"src/**/*.test.ts\" \"scripts/migration/test/*.test.mjs\""
+        "test": "node --import tsx --test \"src/**/*.test.ts\" \"scripts/migration/test/*.test.mjs\" \"scripts/test/*.test.mjs\""
     },
     "dependencies": {
         "@aws-sdk/client-s3": "^3.990.0",

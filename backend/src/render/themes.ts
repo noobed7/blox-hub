@@ -34,12 +34,29 @@ export const themes: Theme[] = [
         fonts: { heading: "serif", body: "sans-serif" },
     },
     {
+        // Dark-green heritage look: Literata body and headings, Jost for small caps labels.
+        id: "heritage",
+        name: "Heritage",
+        colors: { primary: "167 68% 16%", secondary: "0 0% 96%", background: "0 0% 96.5%", text: "0 0% 0%", accent: "172 49% 72%" },
+        fonts: { heading: "literata", body: "literata", ui: "jost" },
+    },
+    {
         id: "midnight",
         name: "Midnight",
         colors: { primary: "220 80% 60%", secondary: "220 30% 20%", background: "220 30% 10%", text: "220 20% 95%", accent: "260 70% 60%" },
         fonts: { heading: "sans-serif", body: "sans-serif" },
     },
 ];
+
+/** CSS font stack for a theme font key. Keys are loaded in globals.css. */
+export const FONT_STACKS: Record<string, string> = {
+    serif: "Lora, serif",
+    "sans-serif": "Inter, sans-serif",
+    literata: "Literata, serif",
+    jost: "Jost, sans-serif",
+};
+
+export const fontStack = (key: string | undefined): string => FONT_STACKS[key ?? ""] ?? FONT_STACKS["sans-serif"];
 
 /**
  * Produces the CSS-variable overrides for a theme id, matching how the builder
@@ -53,7 +70,8 @@ export function themeToCssVars(themeId: string | null | undefined): CSSPropertie
         "--background": theme.colors.background,
         "--foreground": theme.colors.text,
         "--accent": theme.colors.accent,
-        "--font-heading": theme.fonts.heading === "serif" ? "Lora, serif" : "Inter, sans-serif",
-        "--font-body": theme.fonts.body === "serif" ? "Lora, serif" : "Inter, sans-serif",
+        "--font-heading": fontStack(theme.fonts.heading),
+        "--font-body": fontStack(theme.fonts.body),
+        "--font-ui": fontStack(theme.fonts.ui ?? theme.fonts.body),
     } as CSSProperties;
 }

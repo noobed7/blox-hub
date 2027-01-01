@@ -34,7 +34,7 @@ export interface Recipe {
     ingredientPhotos: string[];
     /** Extra photos at the end, beyond the entry's cover image and per-step photos. */
     photos: string[];
-    /** Short labels such as "lowcarb"; each links to /recipes?tag=name. */
+    /** Short labels such as "lowcarb"; each links to /search?q=name. */
     tags: string[];
 }
 

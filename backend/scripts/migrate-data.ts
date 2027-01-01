@@ -9,6 +9,9 @@ const main = async () => {
     const { migrateRecipeStandardPages } = await import("@/data-migrations/recipe-standard-pages");
     const standardPages = await withTransaction((tx) => migrateRecipeStandardPages(tx));
     console.log(`Recipe standard pages: ${standardPages} updated`);
+    const { migrateRecipeLikeButtons } = await import("@/data-migrations/recipe-standard-pages");
+    const likeButtons = await withTransaction((tx) => migrateRecipeLikeButtons(tx));
+    console.log(`Recipe like button: ${likeButtons} templates updated`);
     console.log(`Recipe format: ${done.entries} recipes, ${done.collections} collections, ${done.pages} pages updated`);
     const { rederiveRecipes } = await import("@/data-migrations/recipe-format");
     const again = await withTransaction((tx) => rederiveRecipes(tx));

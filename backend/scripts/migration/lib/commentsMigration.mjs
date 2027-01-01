@@ -73,7 +73,8 @@ export const buildCommentPlan = (wpComments, postToEntry) => {
       if (rootComment && rootComment.post === c.post) parentWpId = rootComment.id;
       else note = "orphaned reply imported as top-level";
     }
-    rows.push({ wpId: c.id, entry, parentWpId, author, content, createdOn, note });
+    const website = /^https?:\/\//i.test(c.author_url || "") ? String(c.author_url).slice(0, 255) : null;
+    rows.push({ wpId: c.id, entry, parentWpId, author, website, content, createdOn, note });
   }
   // A parent that itself was skipped (or is not top-level after filtering) -> top-level.
   const kept = new Set(rows.map((r) => r.wpId));
@@ -90,7 +91,8 @@ export const buildCommentPlan = (wpComments, postToEntry) => {
  * Store interface:
  *   findCollection(tenant, slug) -> { id, singleTemplatePageId } | null
  *   listEntryRefs(tenant, collectionId) -> [{ id, slug }]
- *   listComments(tenant, entryId) -> [{ id, author, content, createdOn(ISO ms Z), parentId }]
+ *   listComments(tenant, entryId) -> [{ id, author, website, content, createdOn(ISO ms Z), parentId }]
+ *   setCommentWebsite(tenant, id, website) -> fills a missing website only
  *   insertComment({ tenant, pageId, entryId, author, content, createdOn, parentId }) -> id
  *   transaction(fn)
  */
@@ -139,6 +141,12 @@ export const importComments = async ({ store, wp, tenant, collectionSlug, apply,
         if (have) {
           wpToDbId.set(r.wpId, have);
           report.alreadyPresent++;
+          // Comments imported before the website column existed get it now.
+          const row = existing.find((c) => c.id === have);
+          if (apply && r.website && row && !row.website) {
+            await tx.setCommentWebsite(tenant, have, r.website);
+            report.websitesFilled = (report.websitesFilled ?? 0) + 1;
+          }
           continue;
         }
         if (!apply) {
@@ -152,6 +160,7 @@ export const importComments = async ({ store, wp, tenant, collectionSlug, apply,
           pageId,
           entryId,
           author: r.author,
+          website: r.website,
           content: r.content,
           createdOn: r.createdOn,
           parentId: r.parentWpId ? wpToDbId.get(r.parentWpId) ?? null : null,

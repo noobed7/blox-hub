@@ -79,6 +79,22 @@ export const themes: Theme[] = [
     },
   },
   {
+    id: 'heritage',
+    name: 'Heritage',
+    colors: {
+      primary: '167 68% 16%',
+      secondary: '0 0% 96%',
+      background: '0 0% 96.5%',
+      text: '0 0% 0%',
+      accent: '172 49% 72%',
+    },
+    fonts: {
+      heading: 'literata',
+      body: 'literata',
+      ui: 'jost',
+    },
+  },
+  {
     id: 'midnight',
     name: 'Midnight',
     colors: {

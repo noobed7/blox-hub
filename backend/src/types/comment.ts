@@ -6,6 +6,14 @@ export const createCommentSchema = z.object({
     entryId: z.uuid().optional(),
     author: z.string().min(1).max(255),
     email: z.email().max(255),
+    // Optional; a missing scheme is added (people type "example.com").
+    website: z
+        .string()
+        .trim()
+        .max(255)
+        .transform((v) => (v && !/^[a-z][a-z0-9+.-]*:/i.test(v) ? `https://${v}` : v))
+        .pipe(z.union([z.literal(""), z.url({ protocol: /^https?$/ })]))
+        .optional(),
     content: z.string().min(1).max(1000),
     parentId: z.uuid().optional(),
 });
@@ -29,6 +37,7 @@ export type CommentDetail = {
     postTitle: string;
     author: string;
     email: string;
+    website: string | null;
     content: string;
     status: string;
     parentId: string | null;
@@ -39,6 +48,7 @@ export type CommentDetail = {
 export type PublicCommentDetail = {
     id: string;
     author: string;
+    website: string | null;
     content: string;
     date: string;
     parentId: string | null;

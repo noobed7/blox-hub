@@ -957,14 +957,12 @@ const BlogBuilder = () => {
     element.style.setProperty("--background", theme.colors.background);
     element.style.setProperty("--foreground", theme.colors.text);
     element.style.setProperty("--accent", theme.colors.accent);
-    element.style.setProperty(
-      "--font-heading",
-      theme.fonts.heading === "serif" ? "Lora, serif" : "Inter, sans-serif"
-    );
-    element.style.setProperty(
-      "--font-body",
-      theme.fonts.body === "serif" ? "Lora, serif" : "Inter, sans-serif"
-    );
+    // Same font keys and stacks as backend/src/render/themes.ts (fontStack).
+    const stack = (key: string | undefined) =>
+      ({ serif: "Lora, serif", "sans-serif": "Inter, sans-serif", literata: "Literata, serif", jost: "Jost, sans-serif" } as Record<string, string>)[key ?? ""] ?? "Inter, sans-serif";
+    element.style.setProperty("--font-heading", stack(theme.fonts.heading));
+    element.style.setProperty("--font-body", stack(theme.fonts.body));
+    element.style.setProperty("--font-ui", stack(theme.fonts.ui ?? theme.fonts.body));
   };
 
   const handleThemeChange = (theme: Theme) => {

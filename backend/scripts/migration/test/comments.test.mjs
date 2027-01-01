@@ -54,6 +54,19 @@ test("plan: one-level threading, plain text, no email, skips", () => {
   assert.deepEqual(skipped.map((s) => s.wpId).sort(), [5, 7, 8]);
 });
 
+test("plan keeps an http(s) author_url as website, ignores others", () => {
+  const { map } = mapPostsToEntries(posts, entries);
+  const { rows } = buildCommentPlan(
+    [
+      { ...wpComments[0], author_url: "https://example.com/me" },
+      { ...wpComments[3], author_url: "javascript:alert(1)" },
+    ],
+    map
+  );
+  assert.equal(rows[0].website, "https://example.com/me");
+  assert.equal(rows[1].website, null);
+});
+
 test("apply inserts against the entry and collection template page; rerun adds nothing", async () => {
   const store = makeFakeStore({ entries });
   const args = { store, wp, tenant: TENANT, collectionSlug: "recipe" };

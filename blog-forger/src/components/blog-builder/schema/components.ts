@@ -822,6 +822,15 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
     ],
   },
 
+  "like-button": {
+    label: "Like Button",
+    group: "Content",
+    defaults: { label: "" },
+    fields: [
+      { key: "label", label: "Button text (empty = Like)", control: "text" },
+    ],
+  },
+
   "share-buttons": {
     label: "Share Buttons",
     group: "Content",

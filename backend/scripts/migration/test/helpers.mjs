@@ -52,6 +52,13 @@ export const makeFakeStore = ({ entries = [], categories = [], pages = [], comme
       return true;
     },
     listComments: async (_t, entryId) => clone(s.comments.filter((c) => c.entryId === entryId)),
+    setCommentWebsite: async (_t, id, website) => {
+      const c = s.comments.find((x) => x.id === id);
+      if (c && !c.website) {
+        s.writes++;
+        c.website = website;
+      }
+    },
     insertComment: async (c) => {
       s.writes++;
       const row = { id: `c${s.comments.length + 1}`, ...c };

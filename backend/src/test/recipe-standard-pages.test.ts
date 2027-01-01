@@ -47,9 +47,9 @@ test("post-meta shows the author setting (site title fallback) and every categor
     assert.equal(resolveI18n({ authorName: " Deni ", siteTitle: "X" }).authorName, "Deni");
 });
 
-test("standard entry layout order: photo, categories, title, byline, recipe, share, comments", () => {
+test("standard entry layout order: photo, categories, title, byline, recipe, share, like, comments", () => {
     const columns = left(entryLayout("S"));
-    assert.deepEqual(ids(columns), ["image", "meta-categories", "title", "meta", "recipe", "share", "comments"]);
+    assert.deepEqual(ids(columns), ["image", "meta-categories", "title", "meta", "recipe", "share", "like", "comments"]);
 });
 
 test("upgrades stored templates once", async () => {

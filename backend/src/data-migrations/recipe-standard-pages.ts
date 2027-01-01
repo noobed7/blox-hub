@@ -3,7 +3,7 @@ import { collectionsTable, pagesTable } from "@/db/index";
 import type { DbOrTx } from "@/db";
 import type { BlogComponent } from "@/render/types";
 import type { Component } from "@/types/page";
-import { RECIPE_COLLECTION, bylineMetaProps, categoriesMetaProps, shareProps } from "@/lib/recipe-blog-layouts";
+import { RECIPE_COLLECTION, bylineMetaProps, categoriesMetaProps, likeProps, shareProps } from "@/lib/recipe-blog-layouts";
 
 type Props = Record<string, unknown>;
 const propsOf = (c: BlogComponent): Props => (c.props ?? {}) as Props;
@@ -75,6 +75,23 @@ export const upgradeRecipeEntryPage = (content: unknown): BlogComponent[] | null
     });
 };
 
+/**
+ * Adds the like button right after the share buttons (or after the recipe when
+ * there are none) in single-recipe templates. Null when nothing to do.
+ */
+export const upgradeRecipeLikeButton = (content: unknown): BlogComponent[] | null => {
+    if (!Array.isArray(content)) return null;
+    return mapLists(content as BlogComponent[], (list) => {
+        if (!list.some((c) => c?.type === "recipe-details")) return null;
+        if (list.some((c) => c?.type === "like-button")) return null;
+        const anchor = list.findIndex((c) => c?.type === "share-buttons");
+        const at = (anchor >= 0 ? anchor : list.findIndex((c) => c?.type === "recipe-details")) + 1;
+        const next = [...list];
+        next.splice(at, 0, { id: "like", type: "like-button", order: 0, props: likeProps() });
+        return renumber(next);
+    });
+};
+
 /** Archive/category template: category heading and "Written by" on cards. */
 export const upgradeRecipeArchivePage = (content: unknown): BlogComponent[] | null => {
     if (!Array.isArray(content)) return null;
@@ -123,6 +140,22 @@ export const migrateRecipeStandardPages = async (tx: DbOrTx): Promise<number> =>
     for (const collection of collections) {
         await apply(collection.singleTemplatePageId, upgradeRecipeEntryPage);
         await apply(collection.archiveTemplatePageId, upgradeRecipeArchivePage);
+    }
+    return done;
+};
+
+/** Adds the like button to stored single-recipe templates. Idempotent; returns pages changed. */
+export const migrateRecipeLikeButtons = async (tx: DbOrTx): Promise<number> => {
+    const collections = await tx.select().from(collectionsTable)
+        .where(eq(collectionsTable.slug, RECIPE_COLLECTION.slug));
+    const ids = new Set(collections.map((c) => c.singleTemplatePageId).filter((id): id is string => !!id));
+    const pages = (await tx.select().from(pagesTable)).filter((p) => ids.has(p.id));
+    let done = 0;
+    for (const page of pages) {
+        const content = upgradeRecipeLikeButton(page.content);
+        if (!content) continue;
+        await tx.update(pagesTable).set({ content: content as unknown as Component[] }).where(eq(pagesTable.id, page.id));
+        done++;
     }
     return done;
 };

@@ -86,6 +86,7 @@ import { NewsletterForm } from "./NewsletterForm";
 import { ContactForm } from "./ContactForm";
 import { t } from "./i18n";
 import { ShareButtons } from "./ShareButtons";
+import { LikeButton } from "./LikeButton";
 import { PublicHeader } from "./PublicHeader";
 import { SearchBar } from "./SearchBar";
 import { mergeWithDefaults, applyBinding, type StyleProps, type DataContext } from "./schema";
@@ -285,14 +286,21 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
             case 'category-cards': {
                 const categories = (props.categories as { name: string; image: string; link: string; description?: string }[]) || [];
                 const catColumns = (props.columns as number) || 3;
+                const stacked = catColumns === 1;
                 return (
                     <div className={cn(
-                        "grid gap-3 sm:gap-4 p-4",
+                        stacked ? "flex flex-col gap-3 p-4" : "grid gap-3 sm:gap-4 p-4",
                         catColumns === 2 && "grid-cols-2",
                         catColumns === 3 && "grid-cols-2 md:grid-cols-3",
                         catColumns === 4 && "grid-cols-2 md:grid-cols-4"
                     )}>
-                        {categories.map((cat, i) => (
+                        {stacked && categories.map((cat, i) => (
+                            <a key={i} href={cat.link} className="relative group overflow-hidden rounded-lg aspect-square">
+                                <SafeImage src={cat.image} alt={cat.name} className="w-full h-full object-cover transition-transform group-hover:scale-105" />
+                                <span className="absolute left-4 bottom-4 text-white text-sm font-medium uppercase tracking-[0.16em] break-words max-w-[85%]" style={{ fontFamily: 'var(--font-ui, sans-serif)' }}>{cat.name}</span>
+                            </a>
+                        ))}
+                        {!stacked && categories.map((cat, i) => (
                             <a key={i} href={cat.link} className="relative group overflow-hidden rounded-lg aspect-[4/3]">
                                 <SafeImage src={cat.image} alt={cat.name} className="w-full h-full object-cover transition-transform group-hover:scale-105" />
                                 <div className="absolute inset-0 bg-black/40 flex flex-col items-center justify-center text-center p-3">
@@ -568,7 +576,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 if (!pageId) return null;
                 const commentTitle = (props.title as string) || t(dataContext?.i18n, 'comments');
                 const showAvatar = (props.showAvatar as boolean) ?? true;
-                return <PublicComments pageId={pageId} entryId={entryId} title={commentTitle} showAvatar={showAvatar} i18n={dataContext?.i18n} />;
+                return <PublicComments pageId={pageId} entryId={entryId} title={commentTitle} showAvatar={showAvatar} allowReplies={(props.allowReplies as boolean) !== false} i18n={dataContext?.i18n} />;
             }
 
             case 'divider':
@@ -721,7 +729,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
 
             case 'announcement-bar':
                 return (
-                    <div className="py-1 px-4 text-center text-sm" style={{ backgroundColor: (props.backgroundColor as string) || 'hsl(var(--primary))', color: (props.textColor as string) || 'hsl(var(--primary-foreground))' }}>
+                    <div className="py-1 px-4 text-center text-sm uppercase tracking-[0.16em]" style={{ backgroundColor: (props.backgroundColor as string) || 'hsl(var(--primary))', color: (props.textColor as string) || 'hsl(var(--primary-foreground))', fontFamily: 'var(--font-ui, sans-serif)' }}>
                         {(props.showIcon as boolean) === true && (<Megaphone className="inline-block h-4 w-4 mr-2 -mt-0.5" />)}
                         <span className="mr-2">{props.text as string}</span>
                         {!!props.linkText && (
@@ -790,7 +798,8 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                 {showRecipeImage && (
                                     <div className={cn(
                                         "flex-shrink-0 overflow-hidden rounded-lg",
-                                        recipeLayout === 'list' && imagePos === 'left' && "w-full h-56 sm:w-48 sm:h-48"
+                                        recipeLayout === 'list' && imagePos === 'left' && "w-full h-56 sm:w-48 sm:h-48",
+                                        imagePos === 'top' && "w-full aspect-[4/3]"
                                     )}>
                                         <MaybeLink href={recipe.link} className="block w-full h-full">
                                             <SafeImage src={recipe.image} alt={recipe.title} className="w-full h-full object-cover hover:scale-105 transition-transform duration-300" />
@@ -799,9 +808,9 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                 )}
                                 <div className="flex-1 space-y-2">
                                     {showRecipeCategory && (
-                                        <Badge variant="outline" className="uppercase text-xs tracking-wide" style={{ borderColor: 'hsl(var(--primary))', color: 'hsl(var(--primary))' }}>
+                                        <span className="block text-xs uppercase tracking-[0.12em] text-foreground" style={{ fontFamily: 'var(--font-ui, sans-serif)' }}>
                                             {recipe.category}
-                                        </Badge>
+                                        </span>
                                     )}
                                     <h3 className="text-xl sm:text-2xl font-bold hover:text-primary transition-colors break-words" style={{ fontFamily: 'var(--font-heading, serif)', color: 'hsl(var(--foreground))' }}>
                                         <MaybeLink href={recipe.link}>{recipe.title}</MaybeLink>
@@ -811,7 +820,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                         ? <CardByline rec={recipe} showDate={showRecipeDate} />
                                         : showRecipeDate && recipe.date && (<span className="block text-xs text-muted-foreground">{recipe.date}</span>)}
                                     <a href={recipe.link || '#'} className="inline-flex items-center min-h-[44px] text-sm font-medium hover:underline" style={{ color: 'hsl(var(--primary))' }}>
-                                        View recipe →
+                                        {t(dataContext?.i18n, 'viewRecipe')}
                                     </a>
                                 </div>
                             </article>
@@ -847,7 +856,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
 
                     for (let i = startPage; i <= endPage; i++) {
                         pages.push(
-                            <a key={i} href={pageHref(i)} aria-current={i === currentPage ? "page" : undefined} className={cn(PAGE_LINK, i === currentPage ? "bg-primary text-primary-foreground font-medium" : "hover:bg-muted")}>
+                            <a key={i} href={pageHref(i)} aria-current={i === currentPage ? "page" : undefined} className={cn(PAGE_LINK, i === currentPage ? "underline underline-offset-4 font-medium" : "hover:bg-muted")}>
                                 {i}
                             </a>
                         );
@@ -866,10 +875,10 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
 
                 return (
                     <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-2 py-6 sm:py-8 px-2">
-                        {paginationStyle !== 'load-more' && (
+                        {paginationStyle !== 'load-more' && !prevDisabled && (
                             <a
-                                href={prevDisabled ? undefined : pageHref(currentPage - 1)}
-                                className={cn("inline-flex items-center min-h-[44px] px-3 sm:px-4 rounded hover:bg-muted", prevDisabled && "pointer-events-none opacity-50")}
+                                href={pageHref(currentPage - 1)}
+                                className="inline-flex items-center min-h-[44px] px-3 sm:px-4 rounded hover:bg-muted"
                             >
                                 {t(dataContext?.i18n, 'previous')}
                             </a>
@@ -970,6 +979,21 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                     </div>
                 );
             }
+
+            case 'like-button':
+                // Needs a real target; category and archive templates have none.
+                if (!pageId && !entryId) return null;
+                return (
+                    <LikeButton
+                        pageId={pageId}
+                        entryId={entryId}
+                        labels={{
+                            like: (props.label as string) || t(dataContext?.i18n, 'like'),
+                            liked: t(dataContext?.i18n, 'liked'),
+                            error: t(dataContext?.i18n, 'likeError'),
+                        }}
+                    />
+                );
 
             case 'share-buttons':
                 return (

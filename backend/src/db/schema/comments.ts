@@ -34,6 +34,8 @@ export const commentsTable = pgTable(
         }),
         author: varchar("author", { length: 255 }).notNull(),
         email: varchar("email", { length: 255 }).notNull(),
+        // Optional site the commenter gave; shown as a link on their name.
+        website: varchar("website", { length: 255 }),
         content: text("content").notNull(),
         status: commentStatusEnum("status").notNull().default(COMMENT_STATUS.PENDING),
         parentId: uuid("parent_id"),

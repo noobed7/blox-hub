@@ -7,6 +7,7 @@ import { DEFAULT_I18N, formatDate, t, type PublicI18n } from "./i18n";
 interface PublicComment {
     id: string;
     author: string;
+    website?: string | null;
     content: string;
     date: string;
     parentId: string | null;
@@ -18,10 +19,25 @@ interface PublicCommentsProps {
     entryId?: string;
     title?: string;
     showAvatar?: boolean;
+    /** Lets visitors reply to a comment (one level deep). */
+    allowReplies?: boolean;
     i18n?: PublicI18n;
 }
 
-const CommentItem = ({ comment, showAvatar, i18n }: { comment: PublicComment; showAvatar: boolean; i18n: PublicI18n }) => (
+const CommentItem = ({
+    comment,
+    showAvatar,
+    i18n,
+    onReply,
+    replying,
+}: {
+    comment: PublicComment;
+    showAvatar: boolean;
+    i18n: PublicI18n;
+    /** Set on top-level comments only when replies are allowed. */
+    onReply?: (id: string) => void;
+    replying?: boolean;
+}) => (
     <div className="space-y-3">
         <div className="flex gap-3 p-3 bg-muted/30 rounded-lg">
             {showAvatar && (
@@ -29,18 +45,39 @@ const CommentItem = ({ comment, showAvatar, i18n }: { comment: PublicComment; sh
                     <User className="h-4 w-4 text-muted-foreground" />
                 </div>
             )}
-            <div className="flex-1">
-                <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium">{comment.author}</span>
+            <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-x-2">
+                    {comment.website ? (
+                        <a
+                            href={comment.website}
+                            target="_blank"
+                            rel="nofollow ugc noopener noreferrer"
+                            className="text-sm font-medium underline-offset-2 hover:underline"
+                        >
+                            {comment.author}
+                        </a>
+                    ) : (
+                        <span className="text-sm font-medium">{comment.author}</span>
+                    )}
                     <span className="text-xs text-muted-foreground">
                         {formatDate(comment.date, i18n)}
                     </span>
                 </div>
-                <p className="text-sm text-muted-foreground mt-1 whitespace-pre-line">{comment.content}</p>
+                <p className="text-sm text-muted-foreground mt-1 whitespace-pre-line break-words">{comment.content}</p>
+                {onReply && (
+                    <button
+                        type="button"
+                        onClick={() => onReply(comment.id)}
+                        aria-pressed={replying}
+                        className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline"
+                    >
+                        {replying ? t(i18n, "cancelReply") : t(i18n, "reply")}
+                    </button>
+                )}
             </div>
         </div>
         {comment.replies?.length > 0 && (
-            <div className="ml-8 space-y-3">
+            <div className="ml-4 sm:ml-8 space-y-3">
                 {comment.replies.map((reply) => (
                     <CommentItem key={reply.id} comment={reply} showAvatar={showAvatar} i18n={i18n} />
                 ))}
@@ -54,10 +91,11 @@ const CommentItem = ({ comment, showAvatar, i18n }: { comment: PublicComment; sh
  * API (same-origin, so the tenant is resolved from the request host) and lets
  * visitors submit a new comment for moderation.
  */
-export const PublicComments = ({ pageId, entryId, title, showAvatar = true, i18n = DEFAULT_I18N }: PublicCommentsProps) => {
+export const PublicComments = ({ pageId, entryId, title, showAvatar = true, allowReplies = true, i18n = DEFAULT_I18N }: PublicCommentsProps) => {
     const [comments, setComments] = useState<PublicComment[]>([]);
     const [loading, setLoading] = useState(true);
-    const [form, setForm] = useState({ author: "", email: "", content: "" });
+    const [form, setForm] = useState({ author: "", email: "", website: "", content: "" });
+    const [replyTo, setReplyTo] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
     const [notice, setNotice] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -81,6 +119,11 @@ export const PublicComments = ({ pageId, entryId, title, showAvatar = true, i18n
         load();
     }, [load]);
 
+    const startReply = (id: string) => {
+        setReplyTo((cur) => (cur === id ? null : id));
+        setTimeout(() => document.getElementById("comment-form")?.scrollIntoView({ block: "center", behavior: "smooth" }), 0);
+    };
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError(null);
@@ -96,10 +139,16 @@ export const PublicComments = ({ pageId, entryId, title, showAvatar = true, i18n
             const res = await fetch("/api/public/comments", {
                 method: "POST",
                 headers: { "content-type": "application/json" },
-                body: JSON.stringify({ pageId, ...(entryId ? { entryId } : {}), ...form }),
+                body: JSON.stringify({
+                    pageId,
+                    ...(entryId ? { entryId } : {}),
+                    ...(replyTo ? { parentId: replyTo } : {}),
+                    ...form,
+                }),
             });
             if (!res.ok) throw new Error("Failed to submit comment");
-            setForm({ author: "", email: "", content: "" });
+            setForm((f) => ({ ...f, content: "" }));
+            setReplyTo(null);
             setNotice(t(i18n, "commentThanks"));
         } catch {
             setError(t(i18n, "commentError"));
@@ -111,7 +160,7 @@ export const PublicComments = ({ pageId, entryId, title, showAvatar = true, i18n
     return (
         <div className="p-4 space-y-6">
             <h4 className="font-semibold text-foreground">
-                {title || t(i18n, "comments")} {loading ? "" : `(${comments.length})`}
+                {title || t(i18n, "comments")} {loading ? "" : `(${comments.reduce((n, c) => n + 1 + (c.replies?.length ?? 0), 0)})`}
             </h4>
 
             {loading ? (
@@ -123,13 +172,24 @@ export const PublicComments = ({ pageId, entryId, title, showAvatar = true, i18n
             ) : (
                 <div className="space-y-3">
                     {comments.map((comment) => (
-                        <CommentItem key={comment.id} comment={comment} showAvatar={showAvatar} i18n={i18n} />
+                        <CommentItem
+                            key={comment.id}
+                            comment={comment}
+                            showAvatar={showAvatar}
+                            i18n={i18n}
+                            onReply={allowReplies ? startReply : undefined}
+                            replying={replyTo === comment.id}
+                        />
                     ))}
                 </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-3 border-t border-border pt-4">
-                <p className="text-sm font-medium">{t(i18n, "leaveComment")}</p>
+            <form id="comment-form" onSubmit={handleSubmit} className="space-y-3 border-t border-border pt-4">
+                <p className="text-sm font-medium">
+                    {replyTo
+                        ? `${t(i18n, "replyTo")} ${comments.find((c) => c.id === replyTo)?.author ?? ""}`
+                        : t(i18n, "leaveComment")}
+                </p>
                 <div className="grid gap-3 sm:grid-cols-2">
                     <Input
                         placeholder={t(i18n, "name")}
@@ -141,6 +201,15 @@ export const PublicComments = ({ pageId, entryId, title, showAvatar = true, i18n
                         placeholder={t(i18n, "email")}
                         value={form.email}
                         onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                    />
+                    <Input
+                        type="text"
+                        inputMode="url"
+                        autoComplete="url"
+                        className="sm:col-span-2"
+                        placeholder={t(i18n, "website")}
+                        value={form.website}
+                        onChange={(e) => setForm((f) => ({ ...f, website: e.target.value }))}
                     />
                 </div>
                 <textarea

@@ -96,6 +96,6 @@ test("photos keep their place, tags link to the tag filter and links are safe", 
     assert.match(out, /<a href="https:\/\/ok\.test\/a\?x=1"[^>]*>тук<\/a>/);
     assert.match(out, /<a href="https:\/\/bare\.test\/b"[^>]*>https:\/\/bare\.test\/b<\/a><span>\.<\/span>/);
     assert.ok(!out.includes('href="javascript'));
-    assert.match(out, /href="\/recipes\?tag=lowcarb"/);
-    assert.match(out, /href="\/recipes\?tag=a%26b"/);
+    assert.match(out, /href="\/search\?q=lowcarb"/);
+    assert.match(out, /href="\/search\?q=a%26b"/);
 });

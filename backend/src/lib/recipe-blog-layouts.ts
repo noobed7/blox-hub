@@ -246,7 +246,9 @@ export const shareProps = (): Record<string, unknown> => ({
     showNative: true,
 });
 
-/** Single recipe: cover photo, categories, title, byline, recipe, share, comments, sidebar. */
+export const likeProps = (): Record<string, unknown> => ({ label: "" });
+
+/** Single recipe: cover photo, categories, title, byline, recipe, share, like, comments, sidebar. */
 export const entryLayout = (siteTitle: string, styled?: StyledBlocks): BlogComponent[] =>
     assemble(siteTitle, styled, (s) => [
         s.header,
@@ -278,6 +280,7 @@ export const entryLayout = (siteTitle: string, styled?: StyledBlocks): BlogCompo
                 ["meta", "post-meta", bylineMetaProps()],
                 ["recipe", "recipe-details", recipeDetailsProps()],
                 ["share", "share-buttons", shareProps()],
+                ["like", "like-button", likeProps()],
                 ["comments", "comments-section", { title: "Коментари", showAvatar: true }],
             ],
             [popularItem(), aboutItem(siteTitle)]

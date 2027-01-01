@@ -6,12 +6,17 @@ type CommentRow = {
     entryId?: string | null;
     author: string;
     email: string;
+    website?: string | null;
     content: string;
     status: string;
     parentId: string | null;
     createdOn: Date;
     [key: string]: unknown;
 };
+
+/** Only http(s) addresses are ever handed to the public page (imported rows are not validated). */
+const safeWebsite = (value: string | null | undefined): string | null =>
+    value && /^https?:\/\//i.test(value) ? value : null;
 
 export const toCommentDetail = (
     row: CommentRow,
@@ -24,6 +29,7 @@ export const toCommentDetail = (
     postTitle,
     author: row.author,
     email: row.email,
+    website: row.website ?? null,
     content: row.content,
     status: row.status,
     parentId: row.parentId,
@@ -37,6 +43,7 @@ export const toPublicComment = (
 ): PublicCommentDetail => ({
     id: row.id,
     author: row.author,
+    website: safeWebsite(row.website),
     content: row.content,
     date: row.createdOn.toISOString(),
     parentId: row.parentId,

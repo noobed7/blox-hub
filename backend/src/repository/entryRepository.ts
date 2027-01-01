@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, ilike, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, ilike, or, sql } from "drizzle-orm";
 import { collectionsTable } from "@/db/index";
 import db, { DbOrTx } from "@/db";
 import { collectionEntriesTable, entryCategoriesTable } from "@/db/index";
@@ -45,6 +45,13 @@ const caseVariantPatterns = (term: string): string[] => {
     );
 };
 
+/** True when any tag of the recipe (data.recipe.tags) contains the term. */
+const tagMatches = (patterns: string[]) =>
+    sql`exists (select 1 from jsonb_array_elements_text(
+        case when jsonb_typeof(${collectionEntriesTable.data} #> '{recipe,tags}') = 'array'
+             then ${collectionEntriesTable.data} #> '{recipe,tags}' else '[]'::jsonb end) as tag(name)
+        where ${sql.join(patterns.map((pattern) => sql`tag.name ilike ${pattern}`), sql` or `)})`;
+
 export const entryRepository = {
     /** One page of published matches (newest first) plus the total, for the results page. */
     searchPublishedPage: async (clientGuid: string, term: string, limit: number, offset: number) => {
@@ -56,7 +63,7 @@ export const entryRepository = {
         const where = and(
             eq(collectionEntriesTable.clientGuid, clientGuid),
             eq(collectionEntriesTable.status, "published"),
-            or(...textMatch)
+            or(...textMatch, tagMatches(patterns))
         );
         const rows = await db
             .select({
@@ -101,7 +108,7 @@ export const entryRepository = {
                 and(
                     eq(collectionEntriesTable.clientGuid, clientGuid),
                     eq(collectionEntriesTable.status, "published"),
-                    or(...textMatch)
+                    or(...textMatch, tagMatches(patterns))
                 )
             )
             .orderBy(desc(collectionEntriesTable.publishedOn))
