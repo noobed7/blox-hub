@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element, react/no-unescaped-entities */
 import { sanitizeContent } from "./sanitize";
+import { socialHref } from "./links";
 import { BlogComponent } from "./types";
 import { cn } from "./cn";
 import {
@@ -33,12 +34,6 @@ const readableOn = (bg?: string): { fg: string; soft: string } | null => {
     const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
     const dark = (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.6;
     return dark ? { fg: '#ffffff', soft: 'rgba(255,255,255,0.8)' } : { fg: '#111111', soft: 'rgba(17,17,17,0.75)' };
-};
-
-/** Only lets through links that are safe to put in an href. */
-const safeHref = (url?: string): string | undefined => {
-    const u = (url ?? '').trim();
-    return /^(https?:|mailto:|tel:|\/|#)/i.test(u) ? u : undefined;
 };
 
 /**
@@ -521,16 +516,6 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                     'vertical': 'flex-col',
                     'responsive': 'flex-col sm:flex-row',
                 };
-                const socialIcons: Record<string, string> = {
-                    'Twitter': 'M23 3a10.9 10.9 0 01-3.14 1.53 4.48 4.48 0 00-7.86 3v1A10.66 10.66 0 013 4s-4 9 5 13a11.64 11.64 0 01-7 2c9 5 20 0 20-11.5a4.5 4.5 0 00-.08-.83A7.72 7.72 0 0023 3z',
-                    'Facebook': 'M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z',
-                    'Instagram': 'M16 11.37A4 4 0 1112.63 8 4 4 0 0116 11.37zm1.5-4.87h.01M7.5 2h9A5.5 5.5 0 0122 7.5v9a5.5 5.5 0 01-5.5 5.5h-9A5.5 5.5 0 012 16.5v-9A5.5 5.5 0 017.5 2z',
-                    'LinkedIn': 'M16 8a6 6 0 016 6v7h-4v-7a2 2 0 00-2-2 2 2 0 00-2 2v7h-4v-7a6 6 0 016-6zM2 9h4v12H2z M4 6a2 2 0 100-4 2 2 0 000 4z',
-                    'YouTube': 'M22.54 6.42a2.78 2.78 0 00-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 00-1.94 2A29 29 0 001 11.75a29 29 0 00.46 5.33A2.78 2.78 0 003.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 001.94-2 29 29 0 00.46-5.25 29 29 0 00-.46-5.33z M9.75 15.02l5.75-3.27-5.75-3.27v6.54z',
-                    'Pinterest': 'M8 12a4 4 0 014-4c2.21 0 4 1.79 4 4s-1.79 4-4 4a3.99 3.99 0 01-2.17-.64l-.83 3.14-1.33-5A3.98 3.98 0 018 12z M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z',
-                    'TikTok': 'M9 12a4 4 0 104 4V8a5 5 0 005 5',
-                    'Website': 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z',
-                };
 
                 return (
                     <div
@@ -571,11 +556,9 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                     authorAlignment === 'center' && 'justify-center',
                                     authorAlignment === 'right' && 'justify-end',
                                 )}>
-                                    {authorSocialLinks.filter((link) => !!safeHref(link.url)).map((link, index) => (
-                                        <a key={index} href={safeHref(link.url)} target="_blank" rel="noopener noreferrer" className="p-2 -m-1 hover:opacity-70 transition-opacity" aria-label={link.platform}>
-                                            <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" style={{ color: authorNameColor }}>
-                                                <path d={socialIcons[link.platform] || socialIcons['Website']} />
-                                            </svg>
+                                    {authorSocialLinks.filter((link) => !!socialHref(link.url)).map((link, index) => (
+                                        <a key={index} href={socialHref(link.url)} target="_blank" rel="noopener noreferrer" className="p-2 -m-1 hover:opacity-70 transition-opacity" style={{ color: authorNameColor }} aria-label={link.platform}>
+                                            <SocialIcon platform={link.platform} className="w-5 h-5" />
                                         </a>
                                     ))}
                                 </div>
@@ -606,9 +589,9 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                         socialAlign === 'left' && 'justify-start',
                         socialAlign === 'right' && 'justify-end'
                     )}>
-                        {socialItems.map((item, i) => {
+                        {socialItems.filter((item) => socialHref(item.url)).map((item, i) => {
                             return (
-                                <a key={i} href={item.url || '#'} className="flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-foreground transition-colors" aria-label={item.platform}>
+                                <a key={i} href={socialHref(item.url)} className="flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-foreground transition-colors" aria-label={item.platform}>
                                     <SocialIcon platform={item.platform} className={iconSize} />
                                 </a>
                             );
@@ -766,9 +749,9 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                         )}
                         {(props.showSocialLinks as boolean) !== false && footerSocial.length > 0 && (
                             <div className="flex flex-wrap items-center justify-center gap-1 mb-2">
-                                {footerSocial.map((item, i) => {
+                                {footerSocial.filter((item) => socialHref(item.url)).map((item, i) => {
                                     return (
-                                        <a key={i} href={item.url || '#'} aria-label={item.platform} className="flex h-11 w-11 items-center justify-center">
+                                        <a key={i} href={socialHref(item.url)} aria-label={item.platform} className="flex h-11 w-11 items-center justify-center">
                                             <SocialIcon platform={item.platform} className="h-5 w-5 text-muted-foreground hover:text-foreground transition-colors" />
                                         </a>
                                     );
