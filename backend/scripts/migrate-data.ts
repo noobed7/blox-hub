@@ -19,6 +19,9 @@ const main = async () => {
     const { migrateStoredBlocks } = await import("@/data-migrations/stored-blocks");
     const blocks = await withTransaction((tx) => migrateStoredBlocks(tx));
     console.log(`Stored blocks: ${blocks.pages} pages, ${blocks.sharedBlocks} shared blocks updated`);
+    const { migrateBlogDesign } = await import("@/data-migrations/block-styles");
+    const designs = await withTransaction((tx) => migrateBlogDesign(tx));
+    console.log(`Blog design: ${designs} blogs moved from per-page themes`);
 };
 
 main().then(() => process.exit(0), (error) => {

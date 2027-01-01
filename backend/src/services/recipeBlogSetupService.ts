@@ -60,7 +60,6 @@ const ensurePage = async (
         description: spec.description ?? null,
         category: null,
         content: spec.content as unknown as Component[],
-        theme: null,
         editedOn: now,
     };
     const [draft] = await pageRepository.insertBatch(

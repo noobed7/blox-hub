@@ -3,7 +3,6 @@ import { loadPage, loadSettings } from "@/lib/public-page-loader";
 import { contactsLayout } from "@/lib/recipe-blog-layouts";
 
 export interface PublicChrome {
-    theme?: string | null;
     siteTitle: string;
     /** Announcement bar (if any) and header. */
     top: BlogComponent[];
@@ -34,7 +33,6 @@ export const loadPublicChrome = async (): Promise<PublicChrome> => {
     const header = pick("header");
     const footer = pick("footer");
     return {
-        theme: home?.theme,
         siteTitle,
         top: [...lifted("announcement-bar"), ...(header ? [header] : [])],
         bottom: [...lifted("newsletter"), ...(footer ? [footer] : [])],

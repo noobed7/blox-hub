@@ -95,6 +95,9 @@ export default {
   			'2xl': 'var(--shadow-2xl)'
   		},
   		fontFamily: {
+  			heading: ["var(--font-heading)"],
+  			body: ["var(--font-body)"],
+  			ui: ["var(--font-ui)"],
   			sans: [
   				'Inter',
   				'ui-sans-serif',

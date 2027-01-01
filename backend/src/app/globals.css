@@ -11,7 +11,7 @@
 /*
   Public-site design tokens. Kept in sync with the admin builder (blog-forger)
   so a published page renders identically to its preview. Theme presets override
-  a subset of these variables at runtime (see render/themes.ts).
+  a subset of these variables at runtime (see render/style).
 */
 
 @layer base {
@@ -49,6 +49,7 @@
         --font-heading: "Lora", ui-serif, Georgia, serif;
         --font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
         --font-ui: "Inter", ui-sans-serif, system-ui, sans-serif;
+        --font-mono: "Space Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     }
 }
 
@@ -60,5 +61,25 @@
     body {
         @apply bg-background text-foreground;
         font-family: var(--font-body);
+    }
+}
+
+/* Rich text follows the blog's colours instead of the typography plugin's greys. */
+@layer components {
+    .bf-prose {
+        --tw-prose-body: hsl(var(--foreground));
+        --tw-prose-headings: hsl(var(--foreground));
+        --tw-prose-lead: hsl(var(--foreground));
+        --tw-prose-links: hsl(var(--primary));
+        --tw-prose-bold: currentColor;
+        --tw-prose-counters: currentColor;
+        --tw-prose-bullets: currentColor;
+        --tw-prose-hr: hsl(var(--border));
+        --tw-prose-quotes: currentColor;
+        --tw-prose-quote-borders: hsl(var(--border));
+        --tw-prose-captions: hsl(var(--muted-foreground));
+        --tw-prose-code: currentColor;
+        --tw-prose-th-borders: hsl(var(--border));
+        --tw-prose-td-borders: hsl(var(--border));
     }
 }

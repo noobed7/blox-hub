@@ -54,6 +54,9 @@ export default {
                 sm: "calc(var(--radius) - 4px)",
             },
             fontFamily: {
+                heading: ["var(--font-heading)"],
+                body: ["var(--font-body)"],
+                ui: ["var(--font-ui)"],
                 sans: [
                     "Inter",
                     "ui-sans-serif",

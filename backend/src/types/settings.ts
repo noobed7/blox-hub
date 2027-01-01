@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { BODY_WEIGHTS, FONT_KEYS, type ThemeOverrides } from "@/render/themes";
+import {
+    BLOCK_PARTS, BLOG_PARTS, BODY_WEIGHTS, COLOR_KEYS, FONT_KEYS, blockParts, isHslTriplet, stylesError, themes,
+    type BlockPart, type Design,
+} from "@/render/style";
 
 const webUrl = z
     .string()
@@ -9,38 +12,40 @@ const webUrl = z
     .optional();
 
 // Colours are injected into CSS, so only the "H S% L%" triplet the theme variables use is accepted.
-const hslNumber = "\\d{1,3}(?:\\.\\d{1,2})?";
-const hslTriplet = z
-    .string()
-    .regex(new RegExp(`^(${hslNumber}) (${hslNumber})% (${hslNumber})%$`), "Use the form 'H S% L%'")
-    .refine((v) => {
-        const [h, s, l] = v.split(" ").map((p) => parseFloat(p));
-        return h <= 360 && s <= 100 && l <= 100;
-    }, "Hue is 0-360, saturation and lightness 0-100");
+const hslTriplet = z.string().refine(isHslTriplet, "Use the form 'H S% L%' (hue 0-360, saturation and lightness 0-100)");
 
 const fontKey = z.enum(FONT_KEYS);
 const bodyWeight = z.union(BODY_WEIGHTS.map((w) => z.literal(w)) as [z.ZodLiteral<number>, ...z.ZodLiteral<number>[]]);
 
-/** Per-blog theme values; every value is optional and unknown keys are rejected. */
-export const themeOverridesSchema = z
+const styles = (parts: BlockPart[]) =>
+    z.record(z.string(), z.unknown()).superRefine((value, ctx) => {
+        const message = stylesError(parts, value);
+        if (message) ctx.addIssue({ code: "custom", message });
+    });
+
+/** The blog's look; every value is optional and unknown keys are rejected. */
+export const designSchema = z
     .object({
-        colors: z
-            .object({
-                primary: hslTriplet,
-                secondary: hslTriplet,
-                background: hslTriplet,
-                text: hslTriplet,
-                accent: hslTriplet,
-            })
-            .partial()
-            .strict(),
+        preset: z.enum(themes.map((t) => t.id) as [string, ...string[]]),
+        colors: z.object(Object.fromEntries(COLOR_KEYS.map((k) => [k, hslTriplet]))).partial().strict(),
         fonts: z
             .object({ heading: fontKey, body: fontKey, ui: fontKey, bodyWeight })
             .partial()
             .strict(),
+        /** Styles for a named part wherever it appears. */
+        parts: styles(BLOG_PARTS),
+        /** Styles for every block of one type. */
+        types: z.record(z.string(), z.unknown()).superRefine((value, ctx) => {
+            for (const [type, typeStyles] of Object.entries(value)) {
+                const message = Object.prototype.hasOwnProperty.call(BLOCK_PARTS, type)
+                    ? stylesError(blockParts(type), typeStyles)
+                    : "unknown block type";
+                if (message) ctx.addIssue({ code: "custom", message: `${type}: ${message}` });
+            }
+        }),
     })
     .partial()
-    .strict();
+    .strict() as z.ZodType<Design>;
 
 export const updateSettingsSchema = z.object({
     siteTitle: z.string().min(1).max(255),
@@ -64,7 +69,7 @@ export const updateSettingsSchema = z.object({
     youtubeUrl: webUrl,
     metaDescription: z.string().max(1024).nullable().optional(),
     keywords: z.string().max(512).nullable().optional(),
-    themeOverrides: themeOverridesSchema.nullable().optional(),
+    design: designSchema.nullable().optional(),
 }).partial();
 
 export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;
@@ -91,7 +96,7 @@ export type SettingsResponse = {
     youtubeUrl: string | null;
     metaDescription: string | null;
     keywords: string | null;
-    themeOverrides: ThemeOverrides | null;
+    design: Design | null;
 };
 
 export type PublicSettingsResponse = {
@@ -111,5 +116,5 @@ export type PublicSettingsResponse = {
     youtubeUrl: string | null;
     metaDescription: string | null;
     keywords: string | null;
-    themeOverrides: ThemeOverrides | null;
+    design: Design | null;
 };

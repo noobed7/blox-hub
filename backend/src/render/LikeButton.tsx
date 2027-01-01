@@ -19,10 +19,12 @@ export const LikeButton = ({
     pageId,
     entryId,
     labels,
+    root,
 }: {
     pageId?: string;
     entryId?: string;
     labels: LikeLabels;
+    root: Record<string, string>;
 }) => {
     const [state, setState] = useState<{ count: number; liked: boolean } | null>(null);
     const [busy, setBusy] = useState(false);
@@ -62,8 +64,9 @@ export const LikeButton = ({
 
     const liked = state?.liked ?? false;
     return (
-        <div className="px-4 py-2">
+        <div {...root} className="px-4 py-2">
             <button
+                data-bf-part="button"
                 type="button"
                 onClick={toggle}
                 disabled={!state || busy}

@@ -24,16 +24,6 @@ import { RecipeDetails } from "./RecipeDetails";
 import type { Recipe } from "@/types/recipe";
 import { SocialIcon } from "./SocialIcon";
 
-/** Picks dark or light text so copy stays readable on an author-chosen background colour. */
-const readableOn = (bg?: string): { fg: string; soft: string } | null => {
-    const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec((bg ?? '').trim());
-    if (!m) return null;
-    const hex = m[1].length === 3 ? m[1].split('').map((c) => c + c).join('') : m[1];
-    const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
-    const dark = (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.6;
-    return dark ? { fg: '#ffffff', soft: 'rgba(255,255,255,0.8)' } : { fg: '#111111', soft: 'rgba(17,17,17,0.75)' };
-};
-
 /**
  * Renders an image, or a neutral placeholder when the source is missing. This
  * avoids passing an empty string to <img src> (which triggers a browser
@@ -74,7 +64,7 @@ const MaybeLink = ({
     ) : (
         <span className={className}>{children}</span>
     );
-import { StyledBlock } from "./StyledBlock";
+import { blockAttrs } from "./style";
 import { PublicComments } from "./PublicComments";
 import { NewsletterForm } from "./NewsletterForm";
 import { ContactForm } from "./ContactForm";
@@ -83,7 +73,7 @@ import { ShareButtons } from "./ShareButtons";
 import { LikeButton } from "./LikeButton";
 import { PublicHeader } from "./PublicHeader";
 import { SearchBar } from "./SearchBar";
-import { mergeWithDefaults, applyBinding, type StyleProps, type DataContext } from "./schema";
+import { mergeWithDefaults, applyBinding, type DataContext } from "./schema";
 
 const SOCIAL_ICON_MAP: Record<string, LucideIcon> = {
     Facebook,
@@ -112,11 +102,11 @@ type RecipeItem = {
 };
 
 /** Comma-separated category names, each a link to its category page when one is known. */
-const CardCategories = ({ rec, className, style }: { rec: { category?: string; categories?: { name: string; link?: string }[] }; className?: string; style?: React.CSSProperties }) => {
+const CardCategories = ({ rec, className }: { rec: { category?: string; categories?: { name: string; link?: string }[] }; className?: string }) => {
     const cats = rec.categories?.length ? rec.categories : rec.category ? [{ name: rec.category }] : [];
     if (cats.length === 0) return null;
     return (
-        <p className={className} style={style}>
+        <p data-bf-part="chip" className={className}>
             {cats.map((c, i) => (
                 <span key={i}>
                     {i > 0 && ", "}
@@ -132,7 +122,7 @@ const CardByline = ({ rec, showDate = true }: { rec: RecipeItem; showDate?: bool
     const date = showDate ? rec.date : "";
     if (!rec.author && !date) return null;
     return (
-        <p className="text-xs uppercase tracking-wide text-muted-foreground">
+        <p data-bf-part="meta" className="text-xs uppercase tracking-wide text-muted-foreground">
             {rec.author && <>{rec.authorPrefix ? `${rec.authorPrefix} ` : ""}{rec.author}</>}
             {rec.author && date ? " · " : ""}
             {date}
@@ -143,7 +133,7 @@ const CardByline = ({ rec, showDate = true }: { rec: RecipeItem; showDate?: bool
 const CardMeta = ({ rec }: { rec: RecipeItem }) => {
     if (!rec.prepTime && !rec.cookTime && !rec.servings) return null;
     return (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground pt-1">
+        <div data-bf-part="meta" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground pt-1">
             {rec.prepTime && (<span className="flex items-center gap-1"><Clock className="h-3 w-3" />{rec.prepTime}</span>)}
             {rec.cookTime && (<span className="flex items-center gap-1"><Flame className="h-3 w-3" />{rec.cookTime}</span>)}
             {rec.servings && (<span className="flex items-center gap-1"><Users className="h-3 w-3" />{rec.servings}</span>)}
@@ -151,14 +141,6 @@ const CardMeta = ({ rec }: { rec: RecipeItem }) => {
     );
 };
 type TagItem = { label: string; link: string };
-
-const TAG_TEXT_SIZE: Record<string, string> = { xs: "text-xs", sm: "text-sm", base: "text-base", lg: "text-lg", xl: "text-xl" };
-
-/** Title size override for post cards; empty keeps each card type's own size. */
-const CARD_TITLE_SIZE: Record<string, string> = { lg: "text-2xl sm:text-3xl", xl: "text-3xl sm:text-4xl" };
-const cardTitleSize = (props: Record<string, unknown>, fallback: string) => CARD_TITLE_SIZE[props.titleSize as string] ?? fallback;
-/** Excerpt that shows in full, in the body font and the main text colour. */
-const FULL_EXCERPT_STYLE: React.CSSProperties = { fontFamily: 'var(--font-body, sans-serif)' };
 
 interface ComponentPreviewProps {
     component: BlogComponent;
@@ -180,12 +162,13 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
     const merged = mergeWithDefaults(type, component.props);
     const props = applyBinding({ id: component.id, type, props: merged }, dataContext);
 
-    if ((props.style as StyleProps | undefined)?.hideOnCategory && dataContext?.category) return null;
+    if (props.hidden === true || (props.hideOnCategory === true && dataContext?.category)) return null;
+    const root = blockAttrs(type, component.id);
 
     const renderComponent = () => {
         switch (type) {
             case 'header':
-                return <PublicHeader props={props} i18n={dataContext?.i18n} />;
+                return <PublicHeader props={props} i18n={dataContext?.i18n} root={root} />;
 
             case 'hero': {
                 const heroAlign = (props.alignment as string) || 'center';
@@ -193,30 +176,20 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 const heroBlockAlign = heroAlign === 'left' ? '' : heroAlign === 'right' ? 'ml-auto' : 'mx-auto';
                 return (
                     <div
-                        className={cn("relative py-12 px-4 md:py-16", heroAlignClass)}
-                        style={
-                            !props.backgroundImage && props.backgroundColor
-                                ? { backgroundColor: props.backgroundColor as string }
-                                : {
-                                    backgroundImage: props.backgroundImage
-                                        ? `linear-gradient(to bottom, hsl(var(--primary) / 0.1), hsl(var(--background))), url(${props.backgroundImage})`
-                                        : `linear-gradient(to bottom, hsl(var(--primary) / 0.1), hsl(var(--background)))`,
-                                    backgroundSize: 'cover',
-                                    backgroundPosition: 'center',
-                                }
-                        }
+                        {...root}
+                        className={cn("relative py-12 px-4 md:py-16 bg-background bg-gradient-to-b from-primary/10 to-background", heroAlignClass)}
                     >
                         {!!props.backgroundImage && (
-                            <div
-                                className="absolute inset-0"
-                                style={{ backgroundColor: 'hsl(var(--background))', opacity: (props.overlayOpacity as number) ?? 0.6 }}
-                            />
+                            <>
+                                <img src={props.backgroundImage as string} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                                <div className="absolute inset-0 bg-background" style={{ opacity: (props.overlayOpacity as number) ?? 0.6 }} />
+                            </>
                         )}
                         <div className="relative z-10">
-                            <h1 className="text-3xl md:text-4xl font-bold mb-4 break-words" style={{ fontFamily: 'var(--font-heading, serif)', color: 'hsl(var(--foreground))' }}>
+                            <h1 data-bf-part="title" className="text-3xl md:text-4xl font-bold font-heading text-foreground mb-4 break-words">
                                 {(props.title as string) || t(dataContext?.i18n, 'heroTitle')}
                             </h1>
-                            <p className={cn("text-base md:text-lg max-w-2xl", heroBlockAlign)} style={{ color: 'hsl(var(--foreground) / 0.7)' }}>
+                            <p data-bf-part="text" className={cn("text-base md:text-lg max-w-2xl text-foreground/70", heroBlockAlign)}>
                                 {(props.subtitle as string) || t(dataContext?.i18n, 'heroSubtitle')}
                             </p>
                             {(props.showSearch as boolean) !== false && (
@@ -226,8 +199,6 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                         bare
                                         placeholder={(props.searchPlaceholder as string) || undefined}
                                         buttonText={(props.searchButtonText as string) || undefined}
-                                        buttonColor={(props.searchButtonColor as string) || undefined}
-                                        buttonTextColor={(props.searchButtonTextColor as string) || undefined}
                                     />
                                 </div>
                             )}
@@ -240,18 +211,18 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 const navItems = (props.items as { label: string; link: string }[]) || [];
                 const navVertical = props.variant === 'vertical';
                 return (
-                    <nav className={cn(
-                        "flex gap-x-5 gap-y-0 px-4 py-1 border-b",
+                    <nav {...root} className={cn(
+                        "flex gap-x-5 gap-y-0 px-4 py-1 border-b border-border",
                         navVertical ? "flex-col" : "flex-wrap",
                         props.alignment === 'center' && "justify-center items-center",
                         props.alignment === 'right' && "justify-end items-end"
-                    )} style={{ borderColor: 'hsl(var(--border, var(--foreground) / 0.1))' }}>
+                    )}>
                         {navItems.map((item, i) => (
                             <a
                                 key={i}
                                 href={item.link}
-                                className="inline-flex min-h-11 items-center text-sm font-medium uppercase tracking-wide transition-colors"
-                                style={{ color: 'hsl(var(--foreground) / 0.7)', fontFamily: 'var(--font-body, sans-serif)' }}
+                                data-bf-part="link"
+                                className="inline-flex min-h-11 items-center text-sm font-medium uppercase tracking-wide transition-colors text-foreground/70 font-body"
                             >
                                 {item.label}
                             </a>
@@ -261,16 +232,13 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
             }
 
             case 'text-block': {
-                const textSize = (props.fontSize as string) || 'medium';
-                const proseSize = textSize === 'small' ? 'prose prose-sm' : textSize === 'large' ? 'prose prose-lg' : 'prose';
+                
+                
                 return (
-                    <div className={cn(
-                        "dark:prose-invert max-w-none p-4",
-                        proseSize,
-                        props.maxWidth === 'narrow' && "max-w-2xl mx-auto",
-                        props.maxWidth === 'medium' && "max-w-4xl mx-auto"
-                    )}>
-                        <div dangerouslySetInnerHTML={{ __html: sanitizeContent((props.content as string) || '<p>Start writing your content here...</p>') }} />
+                    <div {...root} className="p-4">
+                        <div data-bf-part="text" className="prose bf-prose max-w-none">
+                            <div dangerouslySetInnerHTML={{ __html: sanitizeContent((props.content as string) || '<p>Start writing your content here...</p>') }} />
+                        </div>
                     </div>
                 );
             }
@@ -278,18 +246,19 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
             case 'image-block':
                 if (!props.src) return null;
                 return (
-                    <figure className={cn(
+                    <figure {...root} className={cn(
                         "p-4",
                         (props.fullWidthOnMobile as boolean) === true && "max-sm:px-0",
                         props.alignment === 'center' && "text-center",
                         props.alignment === 'right' && "text-right"
                     )}>
                         <img
+                            data-bf-part="image"
                             src={props.src as string}
                             alt={(props.alt as string) || (props.caption as string) || ''}
                             className={cn(
                                 "h-auto inline-block w-full",
-                                (props.rounded as boolean) !== false && ((props.fullWidthOnMobile as boolean) === true ? "sm:rounded-lg" : "rounded-lg"),
+                                (props.fullWidthOnMobile as boolean) === true ? "sm:rounded-lg" : "rounded-lg",
                                 (props.size === 'small') && "max-w-xs",
                                 (!props.size || props.size === 'medium') && "max-w-md",
                                 props.size === 'large' && "max-w-2xl",
@@ -297,7 +266,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                             )}
                         />
                         {!!props.caption && (
-                            <figcaption className={cn("mt-2 text-sm text-muted-foreground", (props.fullWidthOnMobile as boolean) === true && "max-sm:px-4")}>
+                            <figcaption data-bf-part="meta" className={cn("mt-2 text-sm text-muted-foreground", (props.fullWidthOnMobile as boolean) === true && "max-sm:px-4")}>
                                 {props.caption as string}
                             </figcaption>
                         )}
@@ -308,18 +277,18 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 const galleryImages = (props.images as { src: string; alt: string; category: string }[]) || [];
                 const columns = (props.columns as number) || 4;
                 return (
-                    <div className={cn(
+                    <div {...root} className={cn(
                         "grid gap-4 p-4",
                         columns === 2 && "grid-cols-2",
                         columns === 3 && "grid-cols-2 md:grid-cols-3",
                         columns === 4 && "grid-cols-2 md:grid-cols-4"
                     )}>
                         {galleryImages.filter((img) => !!img.src).map((img, i) => (
-                            <div key={i} className="relative group overflow-hidden rounded-lg aspect-square">
+                            <div key={i} data-bf-part="image" className="relative group overflow-hidden rounded-lg aspect-square">
                                 <img src={img.src} alt={img.alt || img.category || ''} loading="lazy" className="w-full h-full object-cover transition-transform group-hover:scale-105" />
                                 {(props.showOverlay as boolean) !== false && !!img.category && (
                                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex items-end p-4">
-                                        <span className="text-white font-medium uppercase tracking-wide text-sm">{img.category}</span>
+                                        <span data-bf-part="meta" className="text-white font-medium uppercase tracking-wide text-sm">{img.category}</span>
                                     </div>
                                 )}
                             </div>
@@ -333,25 +302,25 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 const catColumns = (props.columns as number) || 3;
                 const stacked = catColumns === 1;
                 return (
-                    <div className={cn(
+                    <div {...root} className={cn(
                         stacked ? "flex flex-col gap-3 p-4" : "grid gap-3 sm:gap-4 p-4",
                         catColumns === 2 && "grid-cols-2",
                         catColumns === 3 && "grid-cols-2 md:grid-cols-3",
                         catColumns === 4 && "grid-cols-2 md:grid-cols-4"
                     )}>
                         {stacked && categories.map((cat, i) => (
-                            <a key={i} href={cat.link} className="relative group overflow-hidden rounded-lg aspect-square">
+                            <a key={i} data-bf-part="card" href={cat.link} className="relative group overflow-hidden rounded-lg aspect-square">
                                 <SafeImage src={cat.image} alt={cat.name} className="w-full h-full object-cover transition-transform group-hover:scale-105" />
-                                <span className="absolute left-4 bottom-4 text-white text-sm font-medium uppercase tracking-[0.16em] break-words max-w-[85%]" style={{ fontFamily: 'var(--font-ui, sans-serif)' }}>{cat.name}</span>
+                                <span data-bf-part="title" className="absolute left-4 bottom-4 text-white text-sm font-medium font-ui uppercase tracking-[0.16em] break-words max-w-[85%]">{cat.name}</span>
                             </a>
                         ))}
                         {!stacked && categories.map((cat, i) => (
-                            <a key={i} href={cat.link} className="relative group overflow-hidden rounded-lg aspect-[4/3]">
+                            <a key={i} data-bf-part="card" href={cat.link} className="relative group overflow-hidden rounded-lg aspect-[4/3]">
                                 <SafeImage src={cat.image} alt={cat.name} className="w-full h-full object-cover transition-transform group-hover:scale-105" />
                                 <div className="absolute inset-0 bg-black/40 flex flex-col items-center justify-center text-center p-3">
-                                    <span className="text-white text-base sm:text-lg font-medium uppercase tracking-wider break-words max-w-full">{cat.name}</span>
+                                    <span data-bf-part="title" className="text-white text-base sm:text-lg font-medium uppercase tracking-wider break-words max-w-full">{cat.name}</span>
                                     {cat.description && (
-                                        <span className="text-white/80 text-xs mt-1 line-clamp-2">{cat.description}</span>
+                                        <span data-bf-part="text" className="text-white/80 text-xs mt-1 line-clamp-2">{cat.description}</span>
                                     )}
                                 </div>
                             </a>
@@ -364,30 +333,30 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 const sidebarLinks = (props.links as { label: string; link: string }[]) || [];
                 const showAbout = (props.showAbout as boolean) ?? true;
                 return (
-                    <aside className="p-4 space-y-6 bg-muted/30 rounded-lg">
+                    <aside {...root} className="p-4 space-y-6 bg-muted/30 rounded-lg">
                         <div>
-                            <h4 className="font-semibold text-foreground uppercase tracking-wide text-sm mb-3">
+                            <h4 data-bf-part="title" className="font-semibold text-foreground uppercase tracking-wide text-sm mb-3">
                                 {props.title as string}
                             </h4>
                             <ul>
                                 {sidebarLinks.map((item, i) => (
                                     <li key={i}>
-                                        <a href={item.link} className="flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground cursor-pointer">{item.label}</a>
+                                        <a data-bf-part="link" href={item.link} className="flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground cursor-pointer">{item.label}</a>
                                     </li>
                                 ))}
                             </ul>
                         </div>
                         {showAbout && (
                             <div className="text-center">
-                                <div className="w-24 h-24 rounded-full bg-muted mx-auto mb-3 overflow-hidden">
+                                <div data-bf-part="image" className="w-24 h-24 rounded-full bg-muted mx-auto mb-3 overflow-hidden">
                                     {props.aboutImage ? (
                                         <img src={props.aboutImage as string} alt={(props.aboutTitle as string) || 'About'} className="w-full h-full object-cover" />
                                     ) : (
                                         <User className="w-full h-full p-6 text-muted-foreground" />
                                     )}
                                 </div>
-                                <h4 className="font-semibold text-foreground">{props.aboutTitle as string}</h4>
-                                <p className="text-sm text-muted-foreground mt-1">
+                                <h4 data-bf-part="title" className="font-semibold text-foreground">{props.aboutTitle as string}</h4>
+                                <p data-bf-part="text" className="text-sm text-muted-foreground mt-1">
                                     {props.aboutText as string}
                                 </p>
                             </div>
@@ -397,18 +366,18 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
             }
 
             case 'newsletter': {
-                const nlTone = readableOn(props.backgroundColor as string);
+                
                 return (
-                    <div className="p-6 sm:p-8 md:p-12 text-center" style={{ backgroundColor: (props.backgroundColor as string) || 'hsl(var(--primary))' }}>
+                    <div {...root} className="p-6 sm:p-8 md:p-12 text-center bg-primary text-primary-foreground">
                         <div className="max-w-xl mx-auto">
                             {(props.showImage as boolean) && props.image ? (
-                                <img src={props.image as string} alt="" className="w-full max-w-xs aspect-[4/3] object-cover rounded-lg mx-auto mb-4" />
+                                <img data-bf-part="image" src={props.image as string} alt="" className="w-full max-w-xs aspect-[4/3] object-cover rounded-lg mx-auto mb-4" />
                             ) : null}
-                            <h3 className={cn("text-2xl sm:text-3xl font-light", (props.showSubtitle as boolean) !== false ? "mb-2" : "mb-6")} style={{ fontFamily: 'var(--font-heading, serif)', color: nlTone?.fg ?? 'hsl(var(--primary-foreground, var(--background)))' }}>
+                            <h3 data-bf-part="title" className={cn("text-2xl sm:text-3xl font-light font-heading", (props.showSubtitle as boolean) !== false ? "mb-2" : "mb-6")}>
                                 {(props.title as string) || t(dataContext?.i18n, 'newsletterTitle')}
                             </h3>
                             {(props.showSubtitle as boolean) !== false && (
-                                <p className="mb-6" style={{ color: nlTone?.soft ?? 'hsl(var(--primary-foreground, var(--background)) / 0.8)' }}>
+                                <p data-bf-part="text" className="mb-6 text-primary-foreground/80">
                                     {(props.subtitle as string) || t(dataContext?.i18n, 'newsletterSubtitle')}
                                 </p>
                             )}
@@ -416,7 +385,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                 placeholder={(props.placeholder as string) || t(dataContext?.i18n, 'newsletterPlaceholder')}
                                 buttonText={(props.buttonText as string) || t(dataContext?.i18n, 'newsletterButton')}
                                 i18n={dataContext?.i18n}
-                                textColor={nlTone?.soft}
+                                
                             />
                         </div>
                     </div>
@@ -425,12 +394,12 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
 
             case 'contact-form':
                 return (
-                    <div className="p-6 md:p-10" style={props.backgroundColor ? { backgroundColor: props.backgroundColor as string } : undefined}>
+                    <div {...root} className="p-6 md:p-10">
                         <div className="max-w-xl mx-auto">
-                            <h3 className="text-2xl font-bold mb-2 text-center" style={{ fontFamily: 'var(--font-heading, serif)' }}>
+                            <h3 data-bf-part="title" className="text-2xl font-bold font-heading mb-2 text-center">
                                 {(props.title as string) || t(dataContext?.i18n, 'contactFormTitle')}
                             </h3>
-                            <p className="mb-6 text-center text-muted-foreground">{(props.subtitle as string) || t(dataContext?.i18n, 'contactFormSubtitle')}</p>
+                            <p data-bf-part="text" className="mb-6 text-center text-muted-foreground">{(props.subtitle as string) || t(dataContext?.i18n, 'contactFormSubtitle')}</p>
                             <ContactForm
                                 buttonText={(props.buttonText as string) || t(dataContext?.i18n, 'contactSend')}
                                 showSubject={(props.showSubject as boolean) ?? true}
@@ -445,21 +414,21 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 const authorImageSize = (props.imageSize as string) || 'md';
                 const authorImageShape = (props.imageShape as string) || 'circle';
                 const authorAlignment = (props.alignment as string) || 'left';
-                const authorBgColor = (props.backgroundColor as string) || '#f5f5f5';
-                const authorNameSize = (props.nameSize as string) || 'lg';
-                const authorNameColor = (props.nameColor as string) || '#000000';
-                const authorBioSize = (props.bioSize as string) || 'sm';
-                const authorBioColor = (props.bioColor as string) || '#666666';
-                const authorPadding = (props.padding as string) || 'md';
-                const authorShowBorder = (props.showBorder as boolean) ?? false;
-                const authorBorderColor = (props.borderColor as string) || '#e5e5e5';
+                
+                
+                
+                
+                
+                
+                
+                
                 const authorSocialLinks = (props.socialLinks as { platform: string; url: string }[]) || [];
 
                 const imageSizeClasses: Record<string, string> = { 'sm': 'w-16 h-16', 'md': 'w-20 h-20', 'lg': 'w-28 h-28', 'xl': 'w-36 h-36' };
                 const imageShapeClasses: Record<string, string> = { 'circle': 'rounded-full', 'rounded': 'rounded-lg', 'square': 'rounded-none' };
-                const nameSizeClasses: Record<string, string> = { 'sm': 'text-sm', 'base': 'text-base', 'lg': 'text-lg', 'xl': 'text-xl', '2xl': 'text-2xl' };
-                const bioSizeClasses: Record<string, string> = { 'xs': 'text-xs', 'sm': 'text-sm', 'base': 'text-base', 'lg': 'text-lg' };
-                const paddingClasses: Record<string, string> = { 'none': 'p-0', 'sm': 'p-3', 'md': 'p-6', 'lg': 'p-8', 'xl': 'p-12' };
+                
+                
+                
                 const alignmentClasses: Record<string, string> = {
                     'left': 'text-left items-start',
                     'center': 'text-center items-center',
@@ -473,19 +442,13 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
 
                 return (
                     <div
-                        className={cn(
-                            'flex gap-4 rounded-lg',
-                            paddingClasses[authorPadding],
-                            layoutClasses[authorLayout],
-                            alignmentClasses[authorAlignment],
-                            authorShowBorder && 'border-2'
-                        )}
-                        style={{ backgroundColor: authorBgColor, borderColor: authorShowBorder ? authorBorderColor : 'transparent' }}
+                        {...root}
+                        className={cn('flex gap-4 rounded-lg p-6 bg-muted', layoutClasses[authorLayout], alignmentClasses[authorAlignment])}
                     >
-                        <div className={cn(
+                        <div data-bf-part="image" className={cn(
                             imageSizeClasses[authorImageSize],
                             imageShapeClasses[authorImageShape],
-                            'bg-muted overflow-hidden flex-shrink-0',
+                            'bg-card overflow-hidden flex-shrink-0',
                             authorLayout === 'vertical' && authorAlignment === 'center' && 'mx-auto',
                             authorLayout === 'vertical' && authorAlignment === 'right' && 'ml-auto',
                         )}>
@@ -497,10 +460,10 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                         </div>
 
                         <div className={cn('flex-1', authorLayout === 'responsive' && 'mt-3 sm:mt-0')}>
-                            <h4 className={cn(nameSizeClasses[authorNameSize], 'font-bold mb-2')} style={{ color: authorNameColor }}>
+                            <h4 data-bf-part="title" className="text-lg font-bold mb-2 text-foreground">
                                 {(props.name as string) || 'Author Name'}
                             </h4>
-                            <p className={cn(bioSizeClasses[authorBioSize], 'leading-relaxed italic')} style={{ color: authorBioColor }}>
+                            <p data-bf-part="text" className="text-sm leading-relaxed italic text-muted-foreground">
                                 {(props.bio as string) || 'A passionate food blogger sharing delicious recipes and culinary adventures.'}
                             </p>
 
@@ -511,8 +474,8 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                     authorAlignment === 'right' && 'justify-end',
                                 )}>
                                     {authorSocialLinks.filter((link) => !!socialHref(link.url)).map((link, index) => (
-                                        <a key={index} href={socialHref(link.url)} target="_blank" rel="noopener noreferrer" className="p-2 -m-1 hover:opacity-70 transition-opacity" style={{ color: authorNameColor }} aria-label={link.platform}>
-                                            <SocialIcon platform={link.platform} className="w-5 h-5" />
+                                        <a key={index} href={socialHref(link.url)} target="_blank" rel="noopener noreferrer" className="p-2 -m-1 hover:opacity-70 transition-opacity text-foreground" aria-label={link.platform}>
+                                            <SocialIcon data-bf-part="icon" platform={link.platform} className="w-5 h-5" />
                                         </a>
                                     ))}
                                 </div>
@@ -527,17 +490,17 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                     <SearchBar
                         i18n={dataContext?.i18n}
                         placeholder={props.placeholder as string | undefined}
-                        variant={props.variant as string | undefined}
+                        root={root}
                     />
                 );
 
             case 'social-links': {
                 const socialItems = (props.links as { platform: string; url: string }[]) || [];
-                const socialSize = (props.size as string) || 'medium';
+                
                 const socialAlign = (props.alignment as string) || 'center';
-                const iconSize = socialSize === 'small' ? 'h-4 w-4' : socialSize === 'large' ? 'h-6 w-6' : 'h-5 w-5';
+                
                 return (
-                    <div className={cn(
+                    <div {...root} className={cn(
                         "p-4 flex flex-wrap items-center gap-1",
                         socialAlign === 'center' && 'justify-center',
                         socialAlign === 'left' && 'justify-start',
@@ -546,7 +509,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                         {socialItems.filter((item) => socialHref(item.url)).map((item, i) => {
                             return (
                                 <a key={i} href={socialHref(item.url)} className="flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-foreground transition-colors" aria-label={item.platform}>
-                                    <SocialIcon platform={item.platform} className={iconSize} />
+                                    <SocialIcon data-bf-part="icon" platform={item.platform} className="h-5 w-5" />
                                 </a>
                             );
                         })}
@@ -559,27 +522,28 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 // templates have no target, so the block is omitted there.
                 if (!pageId) return null;
                 const commentTitle = (props.title as string) || t(dataContext?.i18n, 'comments');
-                return <PublicComments pageId={pageId} entryId={entryId} title={commentTitle} allowReplies={(props.allowReplies as boolean) !== false} i18n={dataContext?.i18n} />;
+                return <PublicComments root={root} pageId={pageId} entryId={entryId} title={commentTitle} allowReplies={(props.allowReplies as boolean) !== false} i18n={dataContext?.i18n} />;
             }
 
             case 'divider':
                 return (
-                    <div className="py-4 px-8">
+                    <div {...root} className="py-4 px-8">
                         <hr
+                            data-bf-part="line"
                             className={cn(
-                                !props.color && "border-border",
+                                "border-border",
                                 props.variant === 'dashed' && "border-dashed",
                                 props.variant === 'dotted' && "border-dotted",
                                 props.width === 'narrow' && "max-w-xs mx-auto",
                                 props.width === 'medium' && "max-w-md mx-auto"
                             )}
-                            style={props.color ? { borderColor: props.color as string } : undefined}
+                            
                         />
                     </div>
                 );
 
             case 'spacer':
-                return <div style={{ height: `${(props.height as number) ?? 40}px` }} />;
+                return <div {...root} style={{ height: `${(props.height as number) ?? 40}px` }} />;
 
             case 'recipe-grid': {
                 const recipes = (props.recipes as RecipeItem[]) || [];
@@ -587,7 +551,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 const gridSquare = props.imageShape === 'square';
                 const gridFullExcerpt = (props.fullExcerpt as boolean) === true;
                 return (
-                    <div className={cn(
+                    <div {...root} className={cn(
                         "grid gap-4 sm:gap-6 p-4",
                         recipeColumns === 1 && "grid-cols-1 max-w-sm",
                         recipeColumns === 2 && "grid-cols-1 sm:grid-cols-2",
@@ -595,7 +559,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                         recipeColumns === 4 && "grid-cols-2 md:grid-cols-4"
                     )}>
                         {recipes.map((rec, i) => (
-                            <article key={i} className="rounded-lg overflow-hidden bg-card border border-border">
+                            <article key={i} data-bf-part="card" className="rounded-lg overflow-hidden bg-card border border-border">
                                 {(props.showImage as boolean) !== false && (
                                     <MaybeLink href={rec.link} className="block">
                                         <SafeImage src={rec.image} alt={rec.title} className={cn("w-full object-cover", gridSquare ? "aspect-square" : "aspect-[4/3]")} />
@@ -603,16 +567,16 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                 )}
                                 <div className="p-3 sm:p-4 space-y-2">
                                     {(props.showCategory as boolean) !== false && (
-                                        <CardCategories rec={rec} className="text-xs uppercase tracking-wide text-muted-foreground" />
+                                        <CardCategories rec={rec} className="w-fit text-xs uppercase tracking-wide text-muted-foreground" />
                                     )}
                                     <MaybeLink href={rec.link} className="block space-y-2">
-                                        <h3 className={cn(cardTitleSize(props, "text-lg"), "font-serif font-bold text-foreground break-words")}>{rec.title}</h3>
+                                        <h3 data-bf-part="title" className="text-lg font-heading font-bold text-foreground break-words">{rec.title}</h3>
                                         {(props.showExcerpt as boolean) !== false && (
-                                            <p className={gridFullExcerpt ? "text-base leading-relaxed text-foreground" : "text-sm text-muted-foreground line-clamp-2"} style={gridFullExcerpt ? FULL_EXCERPT_STYLE : undefined}>{rec.excerpt}</p>
+                                            <p data-bf-part="text" className={gridFullExcerpt ? "text-base leading-relaxed text-foreground font-body" : "text-sm text-muted-foreground line-clamp-2"}>{rec.excerpt}</p>
                                         )}
                                         {(props.showByline as boolean) === true
                                             ? <CardByline rec={rec} />
-                                            : (props.showDate as boolean) === true && rec.date && (<span className="block text-xs text-muted-foreground">{rec.date}</span>)}
+                                            : (props.showDate as boolean) === true && rec.date && (<span data-bf-part="meta" className="block text-xs text-muted-foreground">{rec.date}</span>)}
                                         {(props.showMeta as boolean) === true && <CardMeta rec={rec} />}
                                     </MaybeLink>
                                 </div>
@@ -627,8 +591,8 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 const maxItems = (props.maxItems as number) || 5;
                 const showThumbnails = (props.showThumbnails as boolean) !== false;
                 return (
-                    <aside className="p-4 bg-muted/30 rounded-lg">
-                        <h4 className="font-semibold text-foreground uppercase tracking-wide text-sm mb-4">
+                    <aside {...root} className="p-4 bg-muted/30 rounded-lg">
+                        <h4 data-bf-part="title" className="font-semibold text-foreground uppercase tracking-wide text-sm mb-4">
                             {(props.title as string) || 'Popular Recipes'}
                         </h4>
                         <ul className="space-y-3">
@@ -636,9 +600,9 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                 <li key={i}>
                                     <MaybeLink href={rec.link} className="flex items-center gap-3 group py-1 min-h-[48px]">
                                         {showThumbnails && (
-                                            <SafeImage src={rec.image} alt={rec.title} className="w-12 h-12 rounded object-cover flex-shrink-0" />
+                                            <span data-bf-part="image" className="block w-12 h-12 rounded overflow-hidden flex-shrink-0"><SafeImage src={rec.image} alt={rec.title} className="w-full h-full object-cover" /></span>
                                         )}
-                                        <span className="text-sm text-muted-foreground group-hover:text-foreground transition-colors break-words min-w-0">{rec.title}</span>
+                                        <span data-bf-part="link" className="text-sm text-muted-foreground group-hover:text-foreground transition-colors break-words min-w-0">{rec.title}</span>
                                     </MaybeLink>
                                 </li>
                             ))}
@@ -650,13 +614,13 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
             case 'footer': {
                 const footerSocial = (props.socialLinks as { platform: string; url: string }[]) || [];
                 const footerNav = (props.navItems as { label: string; link: string }[]) || [];
-                const footerBg = (props.backgroundColor as string) || '';
+                
                 return (
-                    <footer className={cn("p-6 border-t border-border", !footerBg && "bg-card")} style={footerBg ? { backgroundColor: footerBg } : undefined}>
+                    <footer {...root} className="p-6 border-t border-border bg-card">
                         {(props.showNavigation as boolean) === true && footerNav.length > 0 && (
                             <nav className="flex flex-wrap items-center justify-center gap-x-5 mb-2">
                                 {footerNav.map((item, i) => (
-                                    <a key={i} href={item.link} className="inline-flex min-h-11 items-center text-base text-foreground hover:underline transition-colors">{item.label}</a>
+                                    <a key={i} data-bf-part="link" href={item.link} className="inline-flex min-h-11 items-center text-base text-foreground hover:underline transition-colors">{item.label}</a>
                                 ))}
                             </nav>
                         )}
@@ -665,13 +629,13 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                 {footerSocial.filter((item) => socialHref(item.url)).map((item, i) => {
                                     return (
                                         <a key={i} href={socialHref(item.url)} aria-label={item.platform} className="flex h-11 w-11 items-center justify-center">
-                                            <SocialIcon platform={item.platform} className="h-5 w-5 text-muted-foreground hover:text-foreground transition-colors" />
+                                            <SocialIcon data-bf-part="icon" platform={item.platform} className="h-5 w-5 text-muted-foreground hover:text-foreground transition-colors" />
                                         </a>
                                     );
                                 })}
                             </div>
                         )}
-                        <p className="text-center text-sm text-muted-foreground">
+                        <p data-bf-part="text" className="text-center text-sm text-muted-foreground">
                             {props.copyrightText as string}
                         </p>
                     </footer>
@@ -680,11 +644,11 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
 
             case 'announcement-bar':
                 return (
-                    <div className="py-1 px-4 text-center text-sm uppercase tracking-[0.16em]" style={{ backgroundColor: (props.backgroundColor as string) || 'hsl(var(--primary))', color: (props.textColor as string) || 'hsl(var(--primary-foreground))', fontFamily: 'var(--font-ui, sans-serif)' }}>
+                    <div {...root} className="py-1 px-4 text-center text-sm uppercase tracking-[0.16em] bg-primary text-primary-foreground font-ui">
                         {(props.showIcon as boolean) === true && (<Megaphone className="inline-block h-4 w-4 mr-2 -mt-0.5" />)}
-                        <span className="mr-2">{props.text as string}</span>
+                        <span data-bf-part="text" className="inline-block mr-2">{props.text as string}</span>
                         {!!props.linkText && (
-                            <a href={(props.linkUrl as string) || '#'} className="inline-block py-2 underline font-medium hover:opacity-80 transition-opacity">
+                            <a data-bf-part="link" href={(props.linkUrl as string) || '#'} className="inline-block py-2 underline font-medium hover:opacity-80 transition-opacity">
                                 {props.linkText as string}
                             </a>
                         )}
@@ -696,12 +660,12 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 const tagAlignment = (props.alignment as string) || 'center';
                 const tagStyle = (props.variant as string) || 'pills';
                 const tagSpacing = (props.spacing as string) || 'normal';
-                const tagFont = (props.font as string) || 'heading';
-                const tagColor = props.color === 'accent' ? 'hsl(var(--accent))' : props.color === 'primary' ? 'hsl(var(--primary))' : 'hsl(var(--foreground))';
+                
+                
                 const tagGap = tagSpacing === 'compact' ? 'gap-2' : tagSpacing === 'relaxed' ? 'gap-5' : 'gap-3';
 
                 return (
-                    <div className={cn(
+                    <div {...root} className={cn(
                         "py-4 sm:py-6 px-4 flex flex-wrap",
                         tagGap,
                         tagAlignment === 'center' && 'justify-center',
@@ -711,16 +675,15 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                         {tags.map((tag, i) => (
                             <a
                                 key={i}
+                                data-bf-part="chip"
                                 href={tag.link}
                                 className={cn(
-                                    TAG_TEXT_SIZE[props.textSize as string] ?? "text-base",
-                                    "transition-colors inline-flex items-center min-h-[40px]",
-                                    (props.underlined as boolean) === true && "underline underline-offset-4",
+                                    "text-base font-heading text-foreground underline-offset-4 transition-colors inline-flex items-center min-h-[40px]",
                                     tagStyle === 'pills' && "px-4 py-2 rounded-full bg-muted hover:bg-muted/80",
                                     tagStyle === 'underline' && "hover:underline",
                                     tagStyle === 'minimal' && "uppercase tracking-wide hover:text-primary"
                                 )}
-                                style={{ color: tagColor, fontFamily: `var(--font-${tagFont === 'ui' || tagFont === 'body' ? tagFont : 'heading'}, ${tagFont === 'heading' ? 'serif' : 'sans-serif'})` }}
+                                
                             >
                                 {tag.label}
                             </a>
@@ -739,7 +702,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 const listSquare = props.imageShape === 'square';
 
                 return (
-                    <div className="space-y-8 p-4">
+                    <div {...root} className="space-y-8 p-4">
                         {recipeListRecipes.map((recipe, i) => (
                             <article
                                 key={i}
@@ -750,7 +713,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                 )}
                             >
                                 {showRecipeImage && (
-                                    <div className={cn(
+                                    <div data-bf-part="image" className={cn(
                                         "flex-shrink-0 overflow-hidden rounded-lg",
                                         imagePos === 'left' && (listSquare ? "w-full aspect-square sm:w-48 sm:h-48" : "w-full h-56 sm:w-48 sm:h-48"),
                                         imagePos === 'top' && (listSquare ? "w-full aspect-square" : "w-full aspect-[4/3]")
@@ -762,18 +725,18 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                 )}
                                 <div className="flex-1 space-y-2">
                                     {showRecipeCategory && (
-                                        <CardCategories rec={recipe} className="text-xs uppercase tracking-[0.12em] text-foreground" style={{ fontFamily: 'var(--font-ui, sans-serif)' }} />
+                                        <CardCategories rec={recipe} className="w-fit text-xs uppercase tracking-[0.12em] text-foreground font-ui" />
                                     )}
-                                    <h3 className={cn(cardTitleSize(props, "text-xl sm:text-2xl"), "font-bold hover:text-primary transition-colors break-words")} style={{ fontFamily: 'var(--font-heading, serif)', color: 'hsl(var(--foreground))' }}>
+                                    <h3 data-bf-part="title" className="text-xl sm:text-2xl font-bold font-heading text-foreground hover:text-primary transition-colors break-words">
                                         <MaybeLink href={recipe.link}>{recipe.title}</MaybeLink>
                                     </h3>
-                                    {showRecipeExcerpt && (<p className="text-muted-foreground leading-relaxed">{recipe.excerpt}</p>)}
+                                    {showRecipeExcerpt && (<p data-bf-part="text" className="text-muted-foreground leading-relaxed">{recipe.excerpt}</p>)}
                                     {(props.showByline as boolean) === true
                                         ? <CardByline rec={recipe} showDate={showRecipeDate} />
-                                        : showRecipeDate && recipe.date && (<span className="block text-xs text-muted-foreground">{recipe.date}</span>)}
+                                        : showRecipeDate && recipe.date && (<span data-bf-part="meta" className="block text-xs text-muted-foreground">{recipe.date}</span>)}
                                     {(props.showMeta as boolean) === true && <CardMeta rec={recipe} />}
                                     {!!recipe.link && (
-                                        <a href={recipe.link} className="inline-flex items-center min-h-[44px] text-sm font-medium hover:underline" style={{ color: 'hsl(var(--primary))' }}>
+                                        <a data-bf-part="link" href={recipe.link} className="inline-flex items-center min-h-[44px] text-sm font-medium text-primary hover:underline">
                                             {t(dataContext?.i18n, 'viewRecipe')}
                                         </a>
                                     )}
@@ -797,7 +760,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 // When bound to a real query these become live links; otherwise
                 // (static/builder) they behave as plain anchors that no-op.
                 const pageHref = (n: number) => `?page=${n}`;
-                const PAGE_LINK = "inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-3 rounded hover:bg-muted";
+                const PAGE_LINK =  "inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-3 rounded hover:bg-muted";
 
                 const renderPageNumbers = () => {
                     const pages: React.ReactNode[] = [];
@@ -805,13 +768,13 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                     const endPage = Math.min(totalPages, startPage + maxVisible - 1);
 
                     if (startPage > 1) {
-                        pages.push(<a key="1" href={pageHref(1)} className={PAGE_LINK}>1</a>);
+                        pages.push(<a key="1" data-bf-part="link" href={pageHref(1)} className={PAGE_LINK}>1</a>);
                         if (startPage > 2) pages.push(<span key="dots1" className="px-2">…</span>);
                     }
 
                     for (let i = startPage; i <= endPage; i++) {
                         pages.push(
-                            <a key={i} href={pageHref(i)} aria-current={i === currentPage ? "page" : undefined} className={cn(PAGE_LINK, i === currentPage ? "underline underline-offset-4 font-medium" : "hover:bg-muted")}>
+                            <a key={i} data-bf-part="link" href={pageHref(i)} aria-current={i === currentPage ? "page" : undefined} className={cn(PAGE_LINK, i === currentPage ? "underline underline-offset-4 font-medium" : "hover:bg-muted")}>
                                 {i}
                             </a>
                         );
@@ -819,7 +782,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
 
                     if (endPage < totalPages) {
                         if (endPage < totalPages - 1) pages.push(<span key="dots2" className="px-2">…</span>);
-                        pages.push(<a key={totalPages} href={pageHref(totalPages)} className={PAGE_LINK}>{totalPages}</a>);
+                        pages.push(<a key={totalPages} data-bf-part="link" href={pageHref(totalPages)} className={PAGE_LINK}>{totalPages}</a>);
                     }
 
                     return pages;
@@ -829,9 +792,10 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 const nextDisabled = currentPage >= totalPages;
 
                 return (
-                    <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-2 py-6 sm:py-8 px-2">
+                    <div {...root} className="flex flex-wrap items-center justify-center gap-1 sm:gap-2 py-6 sm:py-8 px-2">
                         {!prevDisabled && (
                             <a
+                                data-bf-part="link"
                                 href={pageHref(currentPage - 1)}
                                 className="inline-flex items-center min-h-[44px] px-3 sm:px-4 rounded hover:bg-muted"
                             >
@@ -840,6 +804,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                         )}
                         {paginationStyle === 'numbers' && showPageNums && renderPageNumbers()}
                         <a
+                            data-bf-part="link"
                             href={nextDisabled ? undefined : pageHref(currentPage + 1)}
                             className={cn("inline-flex items-center min-h-[44px] px-3 sm:px-4 rounded hover:bg-muted", nextDisabled && "pointer-events-none opacity-50")}
                         >
@@ -865,7 +830,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 const rightBasis = `calc(${rightWidth}% - ${((gap * rightWidth) / totalWidth).toFixed(2)}px)`;
 
                 return (
-                    <div className={cn("flex gap-y-6 lg:gap-y-0", columnDirection)} style={{ columnGap: `${gap}px` }}>
+                    <div {...root} className={cn("flex gap-y-6 lg:gap-y-0", columnDirection)} style={{ columnGap: `${gap}px` }}>
                         <div style={{ flex: `0 1 ${leftBasis}` }} className="w-full min-w-0 lg:w-auto">
                             {leftContent.length > 0 && (
                                 <div className="space-y-2">
@@ -897,9 +862,9 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 const hasAuthor = showAuthor && !!props.author;
                 const hasDate = showDate && !!props.date;
                 return (
-                    <div className="px-4 py-3 space-y-2">
+                    <div {...root} className="px-4 py-3 space-y-2">
                         {showCat && metaCategories.length > 0 && (
-                            <p className="text-xs uppercase tracking-widest font-medium" style={{ color: 'hsl(var(--primary))' }}>
+                            <p data-bf-part="chip" className="w-fit text-xs uppercase tracking-widest font-medium text-primary">
                                 {metaCategories.map((cat, i) => (
                                     <span key={i}>
                                         {i > 0 && ', '}
@@ -911,12 +876,12 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                             </p>
                         )}
                         {(hasAuthor || hasDate) && (
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs uppercase tracking-wide text-muted-foreground">
+                            <div data-bf-part="meta" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs uppercase tracking-wide text-muted-foreground">
                                 {hasAuthor && (
                                     <span className="flex items-center gap-1.5">
                                         <User className="h-4 w-4" />
                                         {(props.authorPrefix as string) ? `${props.authorPrefix} ` : ''}
-                                        <span className="font-medium text-foreground">{props.author as string}</span>
+                                        <span className="font-medium">{props.author as string}</span>
                                     </span>
                                 )}
                                 {hasAuthor && hasDate && <span>·</span>}
@@ -934,6 +899,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 if (!pageId && !entryId) return null;
                 return (
                     <LikeButton
+                        root={root}
                         pageId={pageId}
                         entryId={entryId}
                         labels={{
@@ -947,6 +913,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
             case 'share-buttons':
                 return (
                     <ShareButtons
+                        root={root}
                         labels={{
                             title: (props.title as string) || t(dataContext?.i18n, 'shareThis'),
                             x: t(dataContext?.i18n, 'shareX'),
@@ -964,21 +931,18 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
 
             case 'page-header': {
                 const phAlign = (props.align as string) || 'left';
-                const phSize = (props.size as string) || '2xl';
-                const phSizeClass: Record<string, string> = { lg: 'text-2xl', xl: 'text-2xl sm:text-3xl', '2xl': 'text-3xl sm:text-4xl', '3xl': 'text-4xl sm:text-5xl' };
+                
+                
                 if (!props.title && !props.description) return null;
                 return (
-                    <div className={cn("px-4 py-10", phAlign === 'center' && 'text-center', phAlign === 'right' && 'text-right')}>
+                    <div {...root} className={cn("px-4 py-10", phAlign === 'center' && 'text-center', phAlign === 'right' && 'text-right')}>
                         {!!props.title && (
-                            <h1 className={cn("font-bold break-words", phSizeClass[phSize] || 'text-4xl')} style={{ fontFamily: 'var(--font-heading, serif)', color: 'hsl(var(--foreground))' }}>
+                            <h1 data-bf-part="title" className="text-3xl sm:text-4xl font-bold font-heading text-foreground break-words">
                                 {props.title as string}
                             </h1>
                         )}
                         {!!props.description && (
-                            <p className="mt-3 text-lg text-muted-foreground max-w-2xl" style={{
-                                marginRight: phAlign === 'center' ? 'auto' : undefined,
-                                marginLeft: phAlign === 'center' || phAlign === 'right' ? 'auto' : undefined,
-                            }}>
+                            <p data-bf-part="text" className={cn("mt-3 text-lg text-muted-foreground max-w-2xl", phAlign === 'center' && 'mx-auto', phAlign === 'right' && 'ml-auto')}>
                                 {props.description as string}
                             </p>
                         )}
@@ -990,17 +954,17 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 const ingItems = (props.items as { text: string }[]) || [];
                 const ingColumns = (props.columns as number) || 1;
                 return (
-                    <div className="px-4 py-6">
+                    <div {...root} className="px-4 py-6">
                         {!!props.title && (
-                            <h3 className="text-xl font-bold mb-4" style={{ fontFamily: 'var(--font-heading, serif)', color: 'hsl(var(--foreground))' }}>
+                            <h3 data-bf-part="title" className="text-xl font-bold font-heading text-foreground mb-4">
                                 {props.title as string}
                             </h3>
                         )}
                         <ul className={cn("space-y-2", ingColumns === 2 && "sm:grid sm:grid-cols-2 sm:gap-x-8 sm:space-y-0 sm:gap-y-2")}>
                             {ingItems.map((item, i) => (
-                                <li key={i} className="flex items-start gap-3 text-sm">
-                                    <span className="mt-1.5 h-1.5 w-1.5 rounded-full flex-shrink-0" style={{ backgroundColor: 'hsl(var(--primary))' }} />
-                                    <span style={{ color: 'hsl(var(--foreground) / 0.85)' }}>{item.text}</span>
+                                <li key={i} className="flex items-start gap-3">
+                                    <span data-bf-part="icon" className="mt-1.5 h-1.5 w-1.5 rounded-full flex-shrink-0 bg-current text-primary" />
+                                    <span data-bf-part="text" className="text-sm text-foreground/85">{item.text}</span>
                                 </li>
                             ))}
                         </ul>
@@ -1011,6 +975,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
             case 'recipe-details':
                 return (
                     <RecipeDetails
+                        root={root}
                         recipe={props.recipe as Recipe | undefined}
                         ingredientsTitle={props.ingredientsTitle as string | undefined}
                         stepsTitle={props.stepsTitle as string | undefined}
@@ -1025,9 +990,5 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
         }
     };
 
-    return (
-        <StyledBlock style={props.style as StyleProps | undefined}>
-            {renderComponent()}
-        </StyledBlock>
-    );
+    return renderComponent();
 };

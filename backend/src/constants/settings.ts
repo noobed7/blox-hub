@@ -22,5 +22,5 @@ export const DEFAULT_SETTINGS: SettingsResponse = {
     youtubeUrl: null,
     metaDescription: null,
     keywords: null,
-    themeOverrides: null,
+    design: null,
 };

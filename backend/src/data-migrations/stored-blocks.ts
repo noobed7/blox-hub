@@ -6,6 +6,7 @@ import { blockVariants } from "./block-variants";
 import { blockDefaultTexts } from "./default-texts";
 import { removedSettings } from "./removed-settings";
 import { removedBlocks } from "./removed-blocks";
+import { blockStyles } from "./block-styles";
 
 /**
  * Every stored component tree: page content (drafts and published, including
@@ -21,7 +22,7 @@ export interface StoredBlock {
 /** Returns the new type and props, or null when the block needs no change. */
 export type BlockTransform = (block: StoredBlock) => StoredBlock | null;
 
-const TRANSFORMS: BlockTransform[] = [blockVariants, blockDefaultTexts, removedSettings, removedBlocks];
+const TRANSFORMS: BlockTransform[] = [blockVariants, blockDefaultTexts, removedSettings, removedBlocks, blockStyles];
 const CHILD_PROPS = ["leftContent", "rightContent"];
 
 const isRecord = (v: unknown): v is Props => typeof v === "object" && v !== null && !Array.isArray(v);

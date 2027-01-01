@@ -7,12 +7,12 @@ export const RecipeText = ({ text }: { text: string }) => (
             const href = part.href ? safeLinkUrl(part.href) : "";
             return href ? (
                 <a
+                    data-bf-part="link"
                     key={i}
                     href={href}
                     target="_blank"
                     rel="noopener noreferrer nofollow"
-                    className="underline break-words"
-                    style={{ color: "hsl(var(--primary))" }}
+                    className="underline break-words text-primary"
                 >
                     {part.text}
                 </a>

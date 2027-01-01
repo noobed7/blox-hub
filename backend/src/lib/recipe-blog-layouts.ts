@@ -309,7 +309,7 @@ export const homeLayout = (siteTitle: string): BlogComponent[] =>
                 showSearch: true,
             },
         ],
-        ["cat-title", "page-header", { title: "Разгледай по категория", align: "center", size: "xl" }],
+        ["cat-title", "page-header", { title: "Разгледай по категория", align: "center", styles: { title: { base: { fontSize: 24 }, wide: { fontSize: 30 } } } }],
         [
             "categories",
             "category-tags",
@@ -319,7 +319,7 @@ export const homeLayout = (siteTitle: string): BlogComponent[] =>
                 binding: { mode: "query", query: { collection: RECIPE_COLLECTION.slug, limit: 50 } },
             },
         ],
-        ["latest-title", "page-header", { title: "Най-нови рецепти", align: "center", size: "xl" }],
+        ["latest-title", "page-header", { title: "Най-нови рецепти", align: "center", styles: { title: { base: { fontSize: 24 }, wide: { fontSize: 30 } } } }],
         [
             "grid",
             "recipe-grid",

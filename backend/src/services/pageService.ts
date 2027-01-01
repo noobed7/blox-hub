@@ -25,7 +25,6 @@ export const pageService = {
                 description: page.description ?? null,
                 category: page.category ?? null,
                 content,
-                theme: page.theme ?? null,
                 slug,
                 clientGuid,
                 editedOn: now,
@@ -97,7 +96,6 @@ export const pageService = {
                 title: data.title,
                 description: data.description ?? null,
                 content,
-                theme: data.theme ?? null,
                 editedOn: now,
                 ...(data.category !== undefined ? { category: data.category } : {}),
             };

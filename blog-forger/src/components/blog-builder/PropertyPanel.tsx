@@ -21,7 +21,7 @@ import { Separator } from "@/components/ui/separator";
 import { MediaPicker } from "@/components/media/MediaPicker";
 import {
   COMPONENT_SCHEMA,
-  STYLE_FIELDS,
+  VISIBILITY_FIELDS,
   mergeWithDefaults,
   getByPath,
   setByPath,
@@ -779,7 +779,7 @@ export const PropertyPanel = ({
     ...(filledFromEntry ? ["category", "author", "date"] : []),
   ];
   const visibleContentFields = contentFields.filter((f) => !replaced.includes(f.key));
-  const allFields: FieldDef[] = [...visibleContentFields, ...STYLE_FIELDS];
+  const allFields: FieldDef[] = [...visibleContentFields, ...VISIBILITY_FIELDS];
 
   // Preserve first-seen group order.
   const groups: string[] = [];

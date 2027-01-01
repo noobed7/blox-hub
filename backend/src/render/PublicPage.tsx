@@ -1,13 +1,12 @@
 import type { BlogComponent } from "./types";
 import { ComponentPreview } from "./ComponentPreview";
-import { themeToCssVars } from "./themes";
+import { collectStyledBlocks, compileStyles, pageStyle } from "./style";
 import type { DataContext } from "./schema";
 import { resolveI18n } from "./i18n";
 import { loadSettings } from "@/lib/public-page-loader";
 
 interface PublicPageProps {
     components: BlogComponent[];
-    theme?: string | null;
     /** Page id used to wire live comments into any comments-section blocks. */
     pageId?: string;
     /** Collection entry id; scopes comments to that entry instead of the page. */
@@ -17,26 +16,20 @@ interface PublicPageProps {
 }
 
 /**
- * Renders a published page's stored component tree. Theme presets are applied as
- * CSS variables on the wrapper (matching the builder), and the global tokens in
- * globals.css supply everything else. Hidden blocks are dropped by StyledBlock.
+ * Renders a published page's stored component tree. The blog's design becomes
+ * CSS variables on the wrapper and the block styles a stylesheet, both through
+ * the module the builder also uses.
  */
-export const PublicPage = async ({ components, theme, pageId, entryId, dataContext }: PublicPageProps) => {
+export const PublicPage = async ({ components, pageId, entryId, dataContext }: PublicPageProps) => {
     const settings = await loadSettings();
     const i18n = resolveI18n(settings);
     const localizedContext: DataContext = { ...(dataContext ?? {}), i18n };
     const ordered = [...(components ?? [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
     return (
-        <main
-            className="w-full"
-            style={{
-                ...themeToCssVars(theme, settings?.themeOverrides),
-                backgroundColor: "hsl(var(--background))",
-                color: "hsl(var(--foreground))",
-                overflowX: "clip",
-            }}
-        >
+        <main className="w-full" style={{ ...pageStyle(settings?.design), overflowX: "clip" }}>
+            {/* Values are validated by the compiler, so this cannot break out of the style element. */}
+            <style dangerouslySetInnerHTML={{ __html: compileStyles(settings?.design, collectStyledBlocks(ordered)) }} />
             {ordered.map((component) => (
                 <ComponentPreview
                     key={component.id}

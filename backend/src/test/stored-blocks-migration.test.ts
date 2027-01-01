@@ -39,14 +39,14 @@ test("variants move out of style, corrupted values are rebuilt, everywhere block
         const got = row.content as unknown as ReturnType<typeof c>[];
         assert.deepEqual(got[0].props, { variant: "dashed" });
         const columns = got[1].props as { leftContent: ReturnType<typeof c>[]; rightContent: ReturnType<typeof c>[] };
-        assert.deepEqual(columns.leftContent[0].props, { variant: "underline", style: { backgroundColor: "#000000" } });
+        assert.deepEqual(columns.leftContent[0].props, { variant: "underline", styles: { root: { base: { background: "#000000" } } } });
         assert.deepEqual(columns.rightContent[0].props, { variant: "prev-next" });
-        assert.deepEqual(got[2].props, { style: { paddingX: 4 } });
+        assert.deepEqual(got[2].props, { styles: { root: { base: { paddingX: 4 } } } });
         assert.deepEqual(got[3].props, { variant: "horizontal" });
-        assert.deepEqual(got[4].props, { style: { hidden: true } });
+        assert.deepEqual(got[4].props, { hidden: true });
     }
     const [after] = await testDb.select().from(schema.sharedBlocksTable).where(eq(schema.sharedBlocksTable.id, shared.id));
-    assert.deepEqual(after.props, { variant: "rounded" });
+    assert.deepEqual(after.props, { styles: { input: { base: { radius: 999 } } } });
     assert.deepEqual(await withTransaction((tx) => migrateStoredBlocks(tx)), { pages: 0, sharedBlocks: 0 });
 });
 
@@ -97,7 +97,7 @@ test("blog posts and recipe card blocks become lists and grids without losing co
     ]) as ReturnType<typeof c>[];
 
     assert.equal(out[0].type, "recipe-list");
-    assert.deepEqual(out[0].props, { showDate: true, style: { paddingX: 4 }, showImage: true, recipes: [post], imagePosition: "left" });
+    assert.deepEqual(out[0].props, { showDate: true, styles: { root: { base: { paddingX: 4 } } }, showImage: true, recipes: [post], imagePosition: "left" });
     const columns = out[1].props as { leftContent: ReturnType<typeof c>[]; rightContent: ReturnType<typeof c>[] };
     assert.equal(columns.leftContent[0].type, "recipe-grid");
     assert.deepEqual(columns.leftContent[0].props, {

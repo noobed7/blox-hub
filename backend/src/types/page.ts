@@ -1,5 +1,6 @@
 import z from "zod";
 import { PAGE_STATUS } from "@/constants/pageStatus";
+import { SAFE_ID, blockParts, stylesError } from "@/render/style";
 
 const componentTypeValues = [
     'header', 'hero', 'navigation', 'text-block', 'image-block', 'image-gallery', 'category-cards',
@@ -23,7 +24,8 @@ export interface Component {
 }
 
 const baseFields = {
-    id: z.string().min(1),
+    // Ids appear in CSS selectors.
+    id: z.string().regex(SAFE_ID),
     props: z.record(z.string(), z.unknown()),
     order: z.number().int().nonnegative(),
     // Must be declared: z.object strips unknown keys, which would silently unlink shared blocks.
@@ -48,10 +50,12 @@ const twoColumnComponent = z.object({
     }).passthrough(),
 });
 
-export const componentSchema: z.ZodType<Component> = z.union([
-    twoColumnComponent,
-    standardComponent,
-]) as z.ZodType<Component>;
+export const componentSchema: z.ZodType<Component> = z
+    .union([twoColumnComponent, standardComponent])
+    .superRefine((c, ctx) => {
+        const message = stylesError(blockParts(c.type), (c.props as Record<string, unknown>).styles);
+        if (message) ctx.addIssue({ code: "custom", path: ["props", "styles"], message });
+    }) as unknown as z.ZodType<Component>;
 
 /** A shared block edited from the page builder, saved together with the page. */
 export const sharedUpdateSchema = z.object({
@@ -67,7 +71,6 @@ export const createPageSchema = z.object({
     description: z.string().max(1024).optional(),
     category: z.string().max(255).optional(),
     content: z.array(componentSchema),
-    theme: z.string().max(64).optional(),
     status: z.enum([PAGE_STATUS.DRAFT, PAGE_STATUS.PUBLISHED]).default(PAGE_STATUS.DRAFT),
 });
 
@@ -76,7 +79,6 @@ export const updatePageSchema = z.object({
     description: z.string().max(1024).optional(),
     category: z.string().max(255).optional(),
     content: z.array(componentSchema),
-    theme: z.string().max(64).optional(),
     status: z.enum([PAGE_STATUS.DRAFT, PAGE_STATUS.PUBLISHED]),
     sharedUpdates: z.array(sharedUpdateSchema).max(50).optional(),
 });
@@ -90,7 +92,6 @@ export type PublicPageDetail = {
     title: string;
     description: string | null;
     content: Component[] | null;
-    theme: string | null;
     publishedOn: Date | null;
 };
 

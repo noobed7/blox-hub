@@ -21,6 +21,8 @@ interface PublicCommentsProps {
     /** Lets visitors reply to a comment (one level deep). */
     allowReplies?: boolean;
     i18n?: PublicI18n;
+    /** data-bf attributes of the block. */
+    root: Record<string, string>;
 }
 
 const CommentItem = ({
@@ -36,7 +38,7 @@ const CommentItem = ({
     replying?: boolean;
 }) => (
     <div className="space-y-3">
-        <div className="flex gap-3 p-3 bg-muted/30 rounded-lg">
+        <div data-bf-part="card" className="flex gap-3 p-3 bg-muted/30 rounded-lg">
             <div className="w-8 h-8 rounded-full bg-muted flex-shrink-0 flex items-center justify-center">
                 <User className="h-4 w-4 text-muted-foreground" />
             </div>
@@ -47,18 +49,19 @@ const CommentItem = ({
                             href={comment.website}
                             target="_blank"
                             rel="nofollow ugc noopener noreferrer"
+                            data-bf-part="meta"
                             className="text-sm font-medium underline-offset-2 hover:underline"
                         >
                             {comment.author}
                         </a>
                     ) : (
-                        <span className="text-sm font-medium">{comment.author}</span>
+                        <span data-bf-part="meta" className="text-sm font-medium">{comment.author}</span>
                     )}
-                    <span className="text-xs text-muted-foreground">
+                    <span data-bf-part="meta" className="text-xs text-muted-foreground">
                         {formatDate(comment.date, i18n)}
                     </span>
                 </div>
-                <p className="text-sm text-muted-foreground mt-1 whitespace-pre-line break-words">{comment.content}</p>
+                <p data-bf-part="text" className="text-sm text-muted-foreground mt-1 whitespace-pre-line break-words">{comment.content}</p>
                 {onReply && (
                     <button
                         type="button"
@@ -86,7 +89,7 @@ const CommentItem = ({
  * API (same-origin, so the tenant is resolved from the request host) and lets
  * visitors submit a new comment for moderation.
  */
-export const PublicComments = ({ pageId, entryId, title, allowReplies = true, i18n = DEFAULT_I18N }: PublicCommentsProps) => {
+export const PublicComments = ({ pageId, entryId, title, allowReplies = true, i18n = DEFAULT_I18N, root }: PublicCommentsProps) => {
     const [comments, setComments] = useState<PublicComment[]>([]);
     const [loading, setLoading] = useState(true);
     const [form, setForm] = useState({ author: "", email: "", website: "", content: "" });
@@ -153,8 +156,8 @@ export const PublicComments = ({ pageId, entryId, title, allowReplies = true, i1
     };
 
     return (
-        <div className="p-4 space-y-6">
-            <h4 className="font-semibold text-foreground">
+        <div {...root} className="p-4 space-y-6">
+            <h4 data-bf-part="title" className="font-semibold text-foreground">
                 {title || t(i18n, "comments")} {loading ? "" : `(${comments.reduce((n, c) => n + 1 + (c.replies?.length ?? 0), 0)})`}
             </h4>
 
@@ -198,17 +201,20 @@ export const PublicComments = ({ pageId, entryId, title, allowReplies = true, i1
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                     <Input
+                        data-bf-part="input"
                         placeholder={t(i18n, "name")}
                         value={form.author}
                         onChange={(e) => setForm((f) => ({ ...f, author: e.target.value }))}
                     />
                     <Input
+                        data-bf-part="input"
                         type="email"
                         placeholder={t(i18n, "email")}
                         value={form.email}
                         onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
                     />
                     <Input
+                        data-bf-part="input"
                         type="text"
                         inputMode="url"
                         autoComplete="url"
@@ -219,6 +225,7 @@ export const PublicComments = ({ pageId, entryId, title, allowReplies = true, i1
                     />
                 </div>
                 <textarea
+                    data-bf-part="input"
                     className="flex min-h-[96px] w-full rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     placeholder={t(i18n, "yourComment")}
                     value={form.content}
@@ -226,7 +233,7 @@ export const PublicComments = ({ pageId, entryId, title, allowReplies = true, i1
                 />
                 {error && <p className="text-sm text-destructive">{error}</p>}
                 {notice && <p className="text-sm text-green-600">{notice}</p>}
-                <Button type="submit" disabled={submitting}>
+                <Button data-bf-part="button" type="submit" disabled={submitting}>
                     {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                     {t(i18n, "postComment")}
                 </Button>

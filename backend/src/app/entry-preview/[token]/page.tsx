@@ -78,7 +78,7 @@ export default async function EntryPreviewPage({ params }: Params) {
                     : " of an unpublished draft. Only you can see this. Comments are disabled."}
             </div>
             {/* No pageId/entryId: comment blocks render nothing, so commenting is off. */}
-            <PublicPage components={components} theme={template.theme} dataContext={dataContext} />
+            <PublicPage components={components} dataContext={dataContext} />
         </>
     );
 }

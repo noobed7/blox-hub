@@ -1,3 +1,4 @@
+import type { Design } from "@style";
 /**
  * Wire-format types shared with the backend.
  *
@@ -30,7 +31,6 @@ export interface PageRecord {
   description: string | null;
   category: string | null;
   content: BlogComponent[] | null;
-  theme: string | null;
   status: PageStatus;
   createdOn: string;
   editedOn: string | null;
@@ -82,7 +82,6 @@ export interface CreatePageInput {
   description?: string;
   category?: string;
   content: BlogComponent[];
-  theme?: string;
   status?: PageStatus;
 }
 
@@ -91,7 +90,6 @@ export interface UpdatePageInput {
   description?: string;
   category?: string;
   content: BlogComponent[];
-  theme?: string;
   status: PageStatus;
   /** Shared blocks the user actually changed in this editing session. */
   sharedUpdates?: SharedUpdate[];
@@ -184,16 +182,6 @@ export interface ListCommentsResponse {
   counts: CommentCounts;
 }
 
-/** Per-blog colours ("H S% L%") and fonts layered over whichever theme preset a page uses. */
-export interface ThemeOverrides {
-  colors?: Partial<Record<"primary" | "secondary" | "background" | "text" | "accent", string>>;
-  fonts?: {
-    heading?: string;
-    body?: string;
-    ui?: string;
-    bodyWeight?: number;
-  };
-}
 
 export interface SettingsResponse {
   siteTitle: string;
@@ -217,7 +205,7 @@ export interface SettingsResponse {
   youtubeUrl: string | null;
   metaDescription: string | null;
   keywords: string | null;
-  themeOverrides: ThemeOverrides | null;
+  design: Design | null;
 }
 
 export type UpdateSettingsInput = Partial<SettingsResponse>;

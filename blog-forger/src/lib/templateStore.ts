@@ -7,7 +7,6 @@ export interface SavedTemplate {
   description?: string;
   thumbnail?: string;
   components: BlogComponent[];
-  theme?: string;
   createdAt: Date;
   updatedAt: Date;
 }

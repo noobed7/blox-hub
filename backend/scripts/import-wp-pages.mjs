@@ -63,7 +63,6 @@ const main = async () => {
   let template = null;
   let client = null;
   let existing = [];
-  let homeTheme = null;
   let frame = [];
   if (url) {
     const local = url.includes("localhost") || url.includes("127.0.0.1");
@@ -77,7 +76,6 @@ const main = async () => {
       )
     ).rows.map((r) => ({ id: r.id, slug: r.slug, status: r.status }));
     const home = await loadHomePage(client, args.clientGuid);
-    homeTheme = home?.theme ?? null;
     frame = siteFrame(home?.content);
     console.log(
       frame.length
@@ -106,7 +104,6 @@ const main = async () => {
     ...plans[i],
     title: f.page.title,
     components: buildPageComponents({ kind: f.kind, page: f.page, media: f.media, frame }),
-    theme: homeTheme,
   }));
 
   for (const row of rows) {
@@ -138,15 +135,15 @@ const main = async () => {
       const content = JSON.stringify(row.components);
       if (row.action === "overwrite") {
         await client.query(
-          "update pages set title = $2, content = $3::jsonb, theme = $4, edited_on = $5 where id = $1",
-          [row.existingId, row.title, content, row.theme, now]
+          "update pages set title = $2, content = $3::jsonb, edited_on = $4 where id = $1",
+          [row.existingId, row.title, content, now]
         );
       } else {
         await client.query(
-          `insert into pages (id, client_guid, slug, title, content, theme, status, created_on, edited_on, published_on)
-           values ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $8, $9)`,
+          `insert into pages (id, client_guid, slug, title, content, status, created_on, edited_on, published_on)
+           values ($1, $2, $3, $4, $5::jsonb, $6, $7, $7, $8)`,
           [
-            randomUUID(), args.clientGuid, row.slug, row.title, content, row.theme, row.status, now,
+            randomUUID(), args.clientGuid, row.slug, row.title, content, row.status, now,
             row.status === "published" ? now : null,
           ]
         );

@@ -196,7 +196,6 @@ export default async function PublicSlugPage({ params, searchParams }: PageParam
         return (
             <PublicPage
                 components={components}
-                theme={page.theme}
                 pageId={page.id}
                 dataContext={dataContext}
             />
@@ -246,7 +245,6 @@ export default async function PublicSlugPage({ params, searchParams }: PageParam
         return (
             <PublicPage
                 components={components}
-                theme={page.theme}
                 pageId={page.id}
                 dataContext={dataContext}
             />
@@ -302,7 +300,6 @@ export default async function PublicSlugPage({ params, searchParams }: PageParam
             )}
             <PublicPage
                 components={components}
-                theme={template?.theme}
                 // Only entry pages get a comment thread (keyed per entry); archive
                 // and category pages must not share one.
                 pageId={route.kind === "entry" ? (route.templatePageId ?? undefined) : undefined}

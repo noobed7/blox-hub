@@ -15,7 +15,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** A visible label above a field (placeholders disappear while typing). */
 const Field = ({ id, label, children }: { id: string; label: string; children: React.ReactNode }) => (
     <div className="space-y-1">
-        <label htmlFor={id} className="block text-sm font-medium text-foreground">{label}</label>
+        <label data-bf-part="meta" htmlFor={id} className="block text-sm font-medium text-foreground">{label}</label>
         {children}
     </div>
 );
@@ -65,6 +65,7 @@ export const ContactForm = ({ buttonText, showSubject, i18n = DEFAULT_I18N }: Co
             <div className="grid gap-3 sm:grid-cols-2">
                 <Field id={`${uid}-name`} label={t(i18n, "contactName")}>
                 <Input
+                    data-bf-part="input"
                     id={`${uid}-name`}
                     name="name"
                     autoComplete="name"
@@ -75,6 +76,7 @@ export const ContactForm = ({ buttonText, showSubject, i18n = DEFAULT_I18N }: Co
                 </Field>
                 <Field id={`${uid}-email`} label={t(i18n, "contactEmail")}>
                 <Input
+                    data-bf-part="input"
                     id={`${uid}-email`}
                     type="email"
                     name="email"
@@ -88,6 +90,7 @@ export const ContactForm = ({ buttonText, showSubject, i18n = DEFAULT_I18N }: Co
             {showSubject && (
                 <Field id={`${uid}-subject`} label={t(i18n, "contactSubject")}>
                 <Input
+                    data-bf-part="input"
                     id={`${uid}-subject`}
                     name="subject"
                     maxLength={255}
@@ -98,6 +101,7 @@ export const ContactForm = ({ buttonText, showSubject, i18n = DEFAULT_I18N }: Co
             )}
             <Field id={`${uid}-message`} label={t(i18n, "contactMessage")}>
             <textarea
+                data-bf-part="input"
                 id={`${uid}-message`}
                 name="message"
                 className="flex min-h-[140px] w-full rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -121,11 +125,11 @@ export const ContactForm = ({ buttonText, showSubject, i18n = DEFAULT_I18N }: Co
                 {error && <p className="text-destructive">{error}</p>}
                 {notice && <p className="text-green-600">{notice}</p>}
             </div>
-            <Button type="submit" disabled={submitting}>
+            <Button data-bf-part="button" type="submit" disabled={submitting}>
                 {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                 {buttonText}
             </Button>
-            <p className="text-xs text-muted-foreground">{t(i18n, "contactConsent")}</p>
+            <p data-bf-part="meta" className="text-xs text-muted-foreground">{t(i18n, "contactConsent")}</p>
         </form>
     );
 };

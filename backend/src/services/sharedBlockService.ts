@@ -4,7 +4,13 @@ import { BadRequestError, ConflictError, NotFoundError } from "../lib/errors";
 import { logger } from "../lib/logger";
 import { applySharedBlocks, collectSharedIds, type SharedBlockContent } from "../lib/shared-blocks";
 import { sharedBlockRepository } from "../repository/sharedBlockRepository";
+import { blockParts, stylesError } from "../render/style";
 import { componentTypeSchema, type Component, type SharedUpdateInput } from "../types/page";
+
+const checkStyles = (type: string, props: Record<string, unknown> | undefined) => {
+    const message = stylesError(blockParts(type), props?.styles);
+    if (message) throw new BadRequestError(message);
+};
 
 export const createSharedBlockSchema = z.object({
     name: z.string().trim().min(1).max(255),
@@ -76,6 +82,7 @@ export const sharedBlockService = {
         if (input.type === "two-column-layout") {
             throw new BadRequestError("Layout blocks cannot be shared. Share the blocks inside it instead.");
         }
+        checkStyles(input.type, input.props);
         const row = await sharedBlockRepository.insert({ clientGuid, ...input });
         logger.info({ clientGuid, sharedId: row.id }, "Shared block created");
         return { ...row, pages: [] };
@@ -88,6 +95,10 @@ export const sharedBlockService = {
         tx?: DbOrTx
     ) => {
         const base = input.baseUpdatedAt ? parseBase(input.baseUpdatedAt) : undefined;
+        if (input.props?.styles) {
+            const [current] = await sharedBlockRepository.getByIds([id], clientGuid, tx);
+            if (current) checkStyles(current.type, input.props);
+        }
         const row = await sharedBlockRepository.update(
             id,
             clientGuid,

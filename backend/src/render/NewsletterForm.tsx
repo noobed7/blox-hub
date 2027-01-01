@@ -8,8 +8,6 @@ interface NewsletterFormProps {
     placeholder: string;
     buttonText: string;
     i18n?: PublicI18n;
-    /** Colour for the consent line; defaults to the theme's on-primary colour. */
-    textColor?: string;
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -19,7 +17,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * resolved from the host). Includes a hidden honeypot field and shows the same
  * confirmation whether or not the address was already subscribed.
  */
-export const NewsletterForm = ({ placeholder, buttonText, i18n = DEFAULT_I18N, textColor }: NewsletterFormProps) => {
+export const NewsletterForm = ({ placeholder, buttonText, i18n = DEFAULT_I18N }: NewsletterFormProps) => {
     const [email, setEmail] = useState("");
     const [website, setWebsite] = useState("");
     const [submitting, setSubmitting] = useState(false);
@@ -61,6 +59,7 @@ export const NewsletterForm = ({ placeholder, buttonText, i18n = DEFAULT_I18N, t
         <form onSubmit={handleSubmit} noValidate className="relative max-w-md mx-auto">
             <div className="flex flex-col gap-2 sm:flex-row">
                 <Input
+                    data-bf-part="input"
                     type="email"
                     name="email"
                     autoComplete="email"
@@ -68,13 +67,13 @@ export const NewsletterForm = ({ placeholder, buttonText, i18n = DEFAULT_I18N, t
                     placeholder={placeholder}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="flex-1"
-                    style={{ backgroundColor: "hsl(var(--background))" }}
+                    className="flex-1 bg-background text-foreground"
                 />
                 <Button
+                    data-bf-part="button"
+                    variant="secondary"
                     type="submit"
                     disabled={submitting}
-                    style={{ backgroundColor: "hsl(var(--secondary))", color: "hsl(var(--secondary-foreground, var(--foreground)))" }}
                 >
                     {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                     {buttonText}
@@ -95,7 +94,7 @@ export const NewsletterForm = ({ placeholder, buttonText, i18n = DEFAULT_I18N, t
                 {error && <p className="rounded-md bg-background px-3 py-2 text-destructive">{error}</p>}
                 {notice && <p className="rounded-md bg-background px-3 py-2 text-green-700">{notice}</p>}
             </div>
-            <p className="mt-2 text-xs opacity-70" style={{ color: textColor ?? "hsl(var(--primary-foreground, var(--background)))" }}>
+            <p data-bf-part="meta" className="mt-2 text-xs opacity-70">
                 {t(i18n, "newsletterConsent")}
             </p>
         </form>

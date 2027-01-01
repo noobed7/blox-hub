@@ -30,11 +30,10 @@ import { CopyBlocksDialog } from "@/components/blog-builder/CopyBlocksDialog";
 import { BuilderCanvas } from "@/components/blog-builder/BuilderCanvas";
 import { PropertyPanel } from "@/components/blog-builder/PropertyPanel";
 import { TemplateSelector } from "@/components/blog-builder/TemplateSelector";
-import { applyThemeToElement } from "@/lib/theme";
-import { useSettings } from "@/hooks/useSettings";
-import { ThemeSelector, themes } from "@/components/blog-builder/ThemeSelector";
+import { collectStyledBlocks, compileStyles, pageStyle, type Design } from "@style";
+import { useSettings, useUpdateSettings } from "@/hooks/useSettings";
 import { ComponentPreview } from "@/components/blog-builder/ComponentPreview";
-import { BlogComponent, ComponentType, Theme } from "@/components/blog-builder/types";
+import { BlogComponent, ComponentType } from "@/components/blog-builder/types";
 import { makeDefaultProps, getBinding } from "@/components/blog-builder/schema";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,7 +49,6 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
@@ -134,8 +132,12 @@ const BlogBuilder = () => {
     label: string;
     icon: React.ReactNode;
   } | null>(null);
-  const [selectedTheme, setSelectedTheme] = useState("default");
-  const themeOverrides = useSettings().data?.themeOverrides;
+  // The blog-wide look. Edits made here (all blocks of a type, whole blog) are
+  // kept as a draft and saved with the page.
+  const savedDesign = useSettings().data?.design;
+  const updateSettings = useUpdateSettings();
+  const [designDraft, setDesignDraft] = useState<Design | null>(null);
+  const design = useMemo<Design>(() => designDraft ?? savedDesign ?? {}, [designDraft, savedDesign]);
   const [showPreview, setShowPreview] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
   const [showCopy, setShowCopy] = useState(false);
@@ -159,7 +161,7 @@ const BlogBuilder = () => {
 
   // Serialized "last saved/loaded" state, used for unsaved-changes protection.
   const [savedSnapshot, setSavedSnapshot] = useState(() =>
-    JSON.stringify({ components: [], meta: EMPTY_META, theme: "default" })
+    JSON.stringify({ components: [], meta: EMPTY_META })
   );
 
   const sensors = useSensors(
@@ -171,6 +173,10 @@ const BlogBuilder = () => {
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
   const [mobilePropsOpen, setMobilePropsOpen] = useState(false);
+  // Which screen size the canvas shows and the Style tab edits.
+  const isWideViewport = useMediaQuery("(min-width: 768px)");
+  const [screenChoice, setScreenChoice] = useState<"phone" | "wide" | null>(null);
+  const screen = screenChoice ?? (isWideViewport ? "wide" : "phone");
 
   const pageQuery = usePage(currentPageId);
   const qc = useQueryClient();
@@ -419,7 +425,6 @@ const BlogBuilder = () => {
       description: pageQuery.data.description ?? "",
       category: pageQuery.data.category ?? "",
     });
-    setSelectedTheme(pageQuery.data.theme || "default");
     setSavedSnapshot(
       JSON.stringify({
         components: pageQuery.data.content ?? [],
@@ -428,7 +433,6 @@ const BlogBuilder = () => {
           description: pageQuery.data.description ?? "",
           category: pageQuery.data.category ?? "",
         },
-        theme: pageQuery.data.theme || "default",
       })
     );
     setShowTemplates(false);
@@ -476,9 +480,8 @@ const BlogBuilder = () => {
 
   const isDirty = useMemo(
     () =>
-      JSON.stringify({ components, meta: pageMeta, theme: selectedTheme }) !==
-      savedSnapshot,
-    [components, pageMeta, selectedTheme, savedSnapshot]
+      designDraft !== null || JSON.stringify({ components, meta: pageMeta }) !== savedSnapshot,
+    [components, pageMeta, designDraft, savedSnapshot]
   );
   const isDirtyRef = useRef(false);
   isDirtyRef.current = isDirty;
@@ -916,29 +919,13 @@ const BlogBuilder = () => {
   }, [handleDeleteComponent]);
 
   useEffect(() => {
-    if (showPreview) {
-      const previewElement = document.getElementById("full-screen-preview");
-      const currentTheme = themes.find((t) => t.id === selectedTheme);
-      if (previewElement && currentTheme) {
-        setTimeout(() => applyThemeToElement(previewElement, currentTheme, themeOverrides), 0);
-      }
-      const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.key === "Escape") setShowPreview(false);
-      };
-      window.addEventListener("keydown", handleKeyDown);
-      return () => window.removeEventListener("keydown", handleKeyDown);
-    }
-  }, [showPreview, selectedTheme, themeOverrides]);
-
-  // Re-apply the selected theme to the canvas on load and whenever the theme or
-  // the rendered components change (the canvas node is remounted with content).
-  useEffect(() => {
-    const canvasElement = document.getElementById("blog-builder-canvas");
-    const currentTheme = themes.find((t) => t.id === selectedTheme);
-    if (canvasElement && currentTheme) {
-      setTimeout(() => applyThemeToElement(canvasElement, currentTheme, themeOverrides), 0);
-    }
-  }, [selectedTheme, components, themeOverrides]);
+    if (!showPreview) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowPreview(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [showPreview]);
 
   const handleSelectTemplate = (templateComponents: BlogComponent[], templateId?: string) => {
     if (
@@ -952,15 +939,6 @@ const BlogBuilder = () => {
     setComponents(templateComponents.map((c) => linkToLibrary(c)));
     setCurrentTemplateId(templateId || null);
     setShowTemplates(false);
-  };
-
-  const handleThemeChange = (theme: Theme) => {
-    setSelectedTheme(theme.id);
-    const canvasElement = document.getElementById("blog-builder-canvas");
-    if (canvasElement) applyThemeToElement(canvasElement, theme, themeOverrides);
-    const previewElement = document.getElementById("full-screen-preview");
-    if (previewElement) applyThemeToElement(previewElement, theme, themeOverrides);
-    toast.success(`Theme "${theme.name}" applied`);
   };
 
   // ----- Save / Publish to backend -------------------------------------------------
@@ -1016,17 +994,19 @@ const BlogBuilder = () => {
       // "" (not undefined) on update so a cleared category is actually cleared.
       category: currentPageId ? pageMeta.category.trim() : pageMeta.category.trim() || undefined,
       content: components,
-      theme: selectedTheme,
       status,
     };
 
     const snapshotAtSave = JSON.stringify({
       components,
       meta: pageMeta,
-      theme: selectedTheme,
     });
 
     try {
+      if (designDraft) {
+        await updateSettings.mutateAsync({ design: designDraft });
+        setDesignDraft(null);
+      }
       if (currentPageId) {
         const result = await updatePage.mutateAsync({
           id: currentPageId,
@@ -1087,7 +1067,6 @@ const BlogBuilder = () => {
       if (existing) {
         templateStore.update(currentTemplateId, {
           components: [...components],
-          theme: selectedTheme,
         });
         toast.success(`Template "${existing.name}" updated`);
         return;
@@ -1106,7 +1085,6 @@ const BlogBuilder = () => {
       name: saveForm.name,
       description: saveForm.description,
       components: [...components],
-      theme: selectedTheme,
     });
     setCurrentTemplateId(newTemplate.id);
     setShowSaveDialog(false);
@@ -1128,9 +1106,8 @@ const BlogBuilder = () => {
     setCurrentPageId(null);
     setCurrentTemplateId(null);
     setPageMeta(EMPTY_META);
-    setSelectedTheme("default");
     setSavedSnapshot(
-      JSON.stringify({ components: [], meta: EMPTY_META, theme: "default" })
+      JSON.stringify({ components: [], meta: EMPTY_META })
     );
     navigate("/blog-builder", { replace: true });
     setShowTemplates(true);
@@ -1166,30 +1143,15 @@ const BlogBuilder = () => {
           />
         </div>
       </div>
-      <Tabs defaultValue="components" className="flex-1 flex flex-col min-h-0">
-        <TabsList className="mx-3 mt-2 flex-shrink-0 h-11 lg:h-10">
-          <TabsTrigger value="components" className="flex-1">Components</TabsTrigger>
-          <TabsTrigger value="theme" className="flex-1">Theme</TabsTrigger>
-        </TabsList>
-        <TabsContent value="components" className="flex-1 m-0 overflow-hidden">
-          <ScrollArea className="h-full">
-            <div className="p-3">
-              <ComponentPalette
-                searchQuery={searchQuery}
-                onAdd={handleAddComponent}
-                onAddShared={(b) => handleCopyBlock(b, { replace: false, linked: true })}
-              />
-            </div>
-          </ScrollArea>
-        </TabsContent>
-        <TabsContent value="theme" className="flex-1 m-0 overflow-hidden">
-          <ScrollArea className="h-full">
-            <div className="p-3">
-              <ThemeSelector selectedTheme={selectedTheme} onSelect={handleThemeChange} />
-            </div>
-          </ScrollArea>
-        </TabsContent>
-      </Tabs>
+      <ScrollArea className="flex-1 min-h-0">
+        <div className="p-3">
+          <ComponentPalette
+            searchQuery={searchQuery}
+            onAdd={handleAddComponent}
+            onAddShared={(b) => handleCopyBlock(b, { replace: false, linked: true })}
+          />
+        </div>
+      </ScrollArea>
     </div>
   );
 
@@ -1220,11 +1182,9 @@ const BlogBuilder = () => {
     <div
       id="blog-builder-canvas"
       className="mx-auto transition-colors duration-300"
-      style={{
-        backgroundColor: "hsl(var(--background))",
-        color: "hsl(var(--foreground))",
-      }}
+      style={pageStyle(design)}
     >
+      <style>{compileStyles(design, collectStyledBlocks(components), screen)}</style>
       {isLoadingExisting ? (
         <div className="space-y-3 p-6">
           <Skeleton className="h-8 w-1/2" />
@@ -1722,7 +1682,7 @@ const BlogBuilder = () => {
             </div>
             <div className="text-sm text-muted-foreground">
               This template will include {components.length} component
-              {components.length !== 1 ? "s" : ""} and the "{selectedTheme}" theme.
+              {components.length !== 1 ? "s" : ""}.
             </div>
           </div>
           <DialogFooter>
@@ -1773,11 +1733,9 @@ const BlogBuilder = () => {
             <div
               id="full-screen-preview"
               className="min-h-full max-w-[1920px] mx-auto"
-              style={{
-                backgroundColor: "hsl(var(--background))",
-                color: "hsl(var(--foreground))",
-              }}
+              style={pageStyle(design)}
             >
+              <style>{compileStyles(design, collectStyledBlocks(components))}</style>
               {components.length === 0 ? (
                 <div className="flex items-center justify-center h-full">
                   <div className="text-center p-8">
@@ -1795,7 +1753,7 @@ const BlogBuilder = () => {
                   {components
                     .filter(
                       (component) =>
-                        !(component.props?.style as { hidden?: boolean } | undefined)?.hidden
+                        component.props?.hidden !== true
                     )
                     .map((component) => (
                       <div key={component.id}>

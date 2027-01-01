@@ -1,30 +1,28 @@
 /**
  * Pure planning and database helpers for scripts/apply-look.mjs: apply a "look"
- * file (theme overrides and block prop changes) to one tenant.
+ * file (blog design and block prop changes) to one tenant.
  *
  * Look file:
  *   {
- *     "theme":  { "colors": { "primary": "10 20% 30%" }, "fonts": { "heading": "serif", "bodyWeight": 300 } },
- *     "blocks": [ { "type": "header", "on": "any", "set": { "sticky": true, "style": { "padding": 8 } } } ]
+ *     "design": { "preset": "editorial", "colors": { "primary": "10 20% 30%" },
+ *                 "parts": { "title": { "base": { "fontSize": 24 } } },
+ *                 "types": { "category-tags": { "chip": { "base": { "fontSize": 18 } } } } },
+ *     "blocks": [ { "type": "header", "on": "any", "set": { "sticky": true, "styles": { "title": { "base": { "color": "primary" } } } } } ]
  *   }
- * A null theme value removes that override. `on` is "any" (default), "entry"
+ * A null design value removes that setting. `on` is "any" (default), "entry"
  * (the single template page of each collection) or "archive" (the list template).
- * "style" is the universal style object; a block's own look (pills, dashed,
- * numbers, ...) is "variant".
+ * "styles" holds the look per named part; "variant" is a block's own layout choice.
+ * The rules are the app's own, so run the script with --import tsx.
  */
+import settingsTypes from "../../src/types/settings.ts";
+import styleModule from "../../src/render/style/index.ts";
 
-export const LOOK_KEYS = ["theme", "blocks"];
+const { designSchema } = settingsTypes;
+const { blockParts, stylesError } = styleModule;
+
+export const LOOK_KEYS = ["design", "blocks"];
 export const BLOCK_KEYS = ["type", "on", "set"];
 export const ON_VALUES = ["any", "entry", "archive"];
-
-// Keep in step with backend/src/render/themes.ts (a test checks this).
-export const THEME_COLOR_KEYS = ["primary", "secondary", "background", "text", "accent"];
-export const THEME_FONT_KEYS = ["serif", "sans-serif", "literata", "jost", "playfair"];
-export const THEME_FONT_SLOTS = ["heading", "body", "ui"];
-export const THEME_BODY_WEIGHTS = [100, 200, 300, 400, 500, 600, 700, 800, 900];
-
-const NUM = "\\d{1,3}(?:\\.\\d{1,2})?";
-const HSL = new RegExp(`^(${NUM}) (${NUM})% (${NUM})%$`);
 
 const isPlain = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
@@ -46,48 +44,31 @@ export const parseArgs = (argv) => {
   return out;
 };
 
-const checkHsl = (value, where) => {
-  const m = typeof value === "string" ? HSL.exec(value) : null;
-  if (!m || Number(m[1]) > 360 || Number(m[2]) > 100 || Number(m[3]) > 100) {
-    throw new Error(`${where}: colours must look like "H S% L%" (hue 0-360, percentages 0-100), got ${JSON.stringify(value)}`);
-  }
-};
-
 const rejectUnknown = (obj, allowed, where) => {
   for (const key of Object.keys(obj)) {
     if (!allowed.includes(key)) throw new Error(`${where}: unknown key "${key}" (allowed: ${allowed.join(", ")})`);
   }
 };
 
-/** Validates the theme part of a look file; null values mean "remove this override". */
-export const validateTheme = (theme) => {
-  if (!isPlain(theme)) throw new Error("theme must be an object");
-  rejectUnknown(theme, ["colors", "fonts"], "theme");
-  if (theme.colors !== undefined) {
-    if (!isPlain(theme.colors)) throw new Error("theme.colors must be an object");
-    rejectUnknown(theme.colors, THEME_COLOR_KEYS, "theme.colors");
-    for (const [k, v] of Object.entries(theme.colors)) if (v !== null) checkHsl(v, `theme.colors.${k}`);
+/** A copy without null values (which mean "remove"), for validation. */
+const withoutNulls = (v) =>
+  isPlain(v) ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== null).map(([k, x]) => [k, withoutNulls(x)])) : v;
+
+export const validateDesign = (design) => {
+  if (!isPlain(design)) throw new Error("design must be an object");
+  const parsed = designSchema.safeParse(withoutNulls(design));
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    throw new Error(`design.${issue.path.join(".")}: ${issue.message}`);
   }
-  if (theme.fonts !== undefined) {
-    if (!isPlain(theme.fonts)) throw new Error("theme.fonts must be an object");
-    rejectUnknown(theme.fonts, [...THEME_FONT_SLOTS, "bodyWeight"], "theme.fonts");
-    for (const [k, v] of Object.entries(theme.fonts)) {
-      if (v === null) continue;
-      if (k === "bodyWeight") {
-        if (!THEME_BODY_WEIGHTS.includes(v)) throw new Error(`theme.fonts.bodyWeight must be one of ${THEME_BODY_WEIGHTS.join(", ")}`);
-      } else if (!THEME_FONT_KEYS.includes(v)) {
-        throw new Error(`theme.fonts.${k} must be one of ${THEME_FONT_KEYS.join(", ")}`);
-      }
-    }
-  }
-  return theme;
+  return design;
 };
 
 /** Validates a parsed look file and fills in defaults. Unknown keys are errors. */
 export const validateLook = (look) => {
   if (!isPlain(look)) throw new Error("The look file must be a JSON object");
   rejectUnknown(look, LOOK_KEYS, "look file");
-  const theme = look.theme === undefined ? null : validateTheme(look.theme);
+  const design = look.design === undefined ? null : validateDesign(look.design);
   const blocksIn = look.blocks ?? [];
   if (!Array.isArray(blocksIn)) throw new Error("blocks must be an array");
   const blocks = blocksIn.map((b, i) => {
@@ -98,40 +79,51 @@ export const validateLook = (look) => {
     const on = b.on ?? "any";
     if (!ON_VALUES.includes(on)) throw new Error(`${where}.on must be one of ${ON_VALUES.join(", ")}`);
     if (!isPlain(b.set) || Object.keys(b.set).length === 0) throw new Error(`${where}.set must be a non-empty object of props`);
-    if (b.set.style !== undefined && !isPlain(b.set.style)) {
-      throw new Error(`${where}.set.style must be an object; to pick a block's look use "variant"`);
+    if (b.set.style !== undefined) throw new Error(`${where}.set.style no longer exists; use "styles" with named parts`);
+    if (b.set.styles !== undefined) {
+      const message = stylesError(blockParts(b.type), withoutNulls(b.set.styles));
+      if (message) throw new Error(`${where}.set.styles: ${message}`);
     }
     return { type: b.type, on, set: b.set };
   });
-  if (!theme && blocks.length === 0) throw new Error("The look file changes nothing (no theme, no blocks)");
-  return { theme, blocks };
+  if (!design && blocks.length === 0) throw new Error("The look file changes nothing (no design, no blocks)");
+  return { design, blocks };
 };
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
- * Merges `set` into `props`. Plain objects under "style" are merged key by key
- * (recursively); every other value replaces the old one. Returns the new props
- * and the changed leaf paths as { path, from, to }.
+ * Deep merge of plain objects; null removes a key and emptied objects are
+ * dropped. Records the changed leaf paths as { path, from, to }.
  */
+const mergeDeep = (old, next, prefix, changes) => {
+  const out = { ...old };
+  for (const [k, v] of Object.entries(next)) {
+    const path = prefix ? `${prefix}.${k}` : k;
+    if (isPlain(v) && (out[k] === undefined || isPlain(out[k]))) {
+      const merged = mergeDeep(out[k] ?? {}, v, path, changes);
+      if (Object.keys(merged).length) out[k] = merged;
+      else delete out[k];
+    } else if (v === null) {
+      if (out[k] !== undefined) changes.push({ path, from: out[k], to: undefined });
+      delete out[k];
+    } else {
+      if (!same(out[k], v)) changes.push({ path, from: out[k], to: v });
+      out[k] = v;
+    }
+  }
+  return out;
+};
+
+/** Merges `set` into `props`: "styles" key by key, every other value replaces the old one. */
 export const mergeProps = (props, set) => {
   const changes = [];
-  const mergeStyle = (oldObj, newObj, prefix) => {
-    const out = { ...oldObj };
-    for (const [k, v] of Object.entries(newObj)) {
-      const path = `${prefix}.${k}`;
-      if (isPlain(v) && isPlain(out[k])) out[k] = mergeStyle(out[k], v, path);
-      else {
-        if (!same(out[k], v)) changes.push({ path, from: out[k], to: v });
-        out[k] = v;
-      }
-    }
-    return out;
-  };
   const out = { ...props };
   for (const [k, v] of Object.entries(set)) {
-    if (k === "style" && isPlain(v) && (out.style === undefined || isPlain(out.style))) {
-      out.style = mergeStyle(out.style ?? {}, v, "style");
+    if (k === "styles" && isPlain(v)) {
+      const merged = mergeDeep(isPlain(out.styles) ? out.styles : {}, v, "styles", changes);
+      if (Object.keys(merged).length) out.styles = merged;
+      else delete out.styles;
     } else {
       if (!same(out[k], v)) changes.push({ path: k, from: out[k], to: v });
       out[k] = v;
@@ -160,7 +152,7 @@ const label = (c) => `${c.type}${c.id ? `#${c.id}` : ""}`;
 /**
  * Plans every change for a tenant without touching the database.
  * state: { pages: [{id,slug,status,content}], shared: [{id,name,type,props}],
- *          entryTemplateIds: [], archiveTemplateIds: [], themeOverrides }
+ *          entryTemplateIds: [], archiveTemplateIds: [], design }
  */
 export const planLook = (look, state) => {
   const entry = new Set(state.entryTemplateIds);
@@ -204,24 +196,15 @@ export const planLook = (look, state) => {
     if (changes.length) shared.push({ id: row.id, name: row.name, type: row.type, before: row.props, after: props, changes });
   }
 
-  let theme = null;
-  if (look.theme) {
-    const before = state.themeOverrides ?? null;
-    const after = { colors: { ...(before?.colors ?? {}) }, fonts: { ...(before?.fonts ?? {}) } };
+  let design = null;
+  if (look.design) {
+    const before = state.design ?? null;
     const changes = [];
-    for (const group of ["colors", "fonts"]) {
-      for (const [k, v] of Object.entries(look.theme[group] ?? {})) {
-        const old = after[group][k];
-        if (v === null) delete after[group][k];
-        else after[group][k] = v;
-        if (!same(old, v ?? undefined)) changes.push({ path: `${group}.${k}`, from: old, to: v === null ? undefined : v });
-      }
-      if (Object.keys(after[group]).length === 0) delete after[group];
-    }
-    if (changes.length) theme = { before, after: Object.keys(after).length ? after : null, changes };
+    const after = mergeDeep(before ?? {}, look.design, "", changes);
+    if (changes.length) design = { before, after: Object.keys(after).length ? after : null, changes };
   }
 
-  return { pages, shared, theme };
+  return { pages, shared, design };
 };
 
 const show = (v) => (v === undefined ? "(unset)" : JSON.stringify(v));
@@ -229,9 +212,9 @@ const show = (v) => (v === undefined ? "(unset)" : JSON.stringify(v));
 /** Human-readable plan: each page and the changed props, old -> new. */
 export const formatPlan = (plan) => {
   const lines = [];
-  if (plan.theme) {
-    lines.push("Theme overrides");
-    for (const c of plan.theme.changes) lines.push(`  ${c.path}: ${show(c.from)} -> ${show(c.to)}`);
+  if (plan.design) {
+    lines.push("Blog design");
+    for (const c of plan.design.changes) lines.push(`  ${c.path}: ${show(c.from)} -> ${show(c.to)}`);
   }
   for (const p of plan.pages) {
     lines.push(`Page /${p.slug} (${p.status})`);
@@ -257,7 +240,7 @@ export const loadState = async (client, clientGuid) => {
     shared,
     entryTemplateIds: collections.map((c) => c.single_template_page_id).filter(Boolean),
     archiveTemplateIds: collections.map((c) => c.archive_template_page_id).filter(Boolean),
-    themeOverrides: settings[0]?.theme_overrides ?? null,
+    design: settings[0]?.theme_overrides ?? null,
   };
 };
 
@@ -267,7 +250,7 @@ export const buildBackup = (clientGuid, plan, now = new Date()) => ({
   createdAt: now.toISOString(),
   pages: plan.pages.map((p) => ({ id: p.id, slug: p.slug, status: p.status, content: p.before })),
   sharedBlocks: plan.shared.map((s) => ({ id: s.id, name: s.name, props: s.before })),
-  themeOverrides: plan.theme ? { previous: plan.theme.before } : undefined,
+  design: plan.design ? { previous: plan.design.before } : undefined,
 });
 
 /** Writes the plan in one transaction; every statement is scoped to the tenant. */
@@ -286,11 +269,11 @@ export const applyPlan = async (client, clientGuid, plan) => {
         [s.id, clientGuid, JSON.stringify(s.after)]
       );
     }
-    if (plan.theme) {
+    if (plan.design) {
       await client.query(
         `insert into settings (client_guid, theme_overrides, updated_at) values ($1, $2::jsonb, now())
          on conflict (client_guid) do update set theme_overrides = excluded.theme_overrides, updated_at = now()`,
-        [clientGuid, plan.theme.after === null ? null : JSON.stringify(plan.theme.after)]
+        [clientGuid, plan.design.after === null ? null : JSON.stringify(plan.design.after)]
       );
     }
     await client.query("commit");

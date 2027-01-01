@@ -156,7 +156,6 @@ export const pageRepository = {
                     description: fullRecord.description,
                     category: fullRecord.category,
                     content: fullRecord.content,
-                    theme: fullRecord.theme,
                     editedOn: fullRecord.editedOn,
                     publishedOn: fullRecord.publishedOn,
                 },

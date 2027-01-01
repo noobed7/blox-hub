@@ -13,17 +13,18 @@ interface Props {
     notesTitle?: string;
     showTimes?: boolean;
     i18n?: PublicI18n;
+    /** data-bf attributes of the block. */
+    root?: Record<string, string>;
 }
 
-const HEADING_STYLE = { fontFamily: "var(--font-heading, serif)", color: "hsl(var(--foreground))" } as const;
-const BODY_STYLE = { color: "hsl(var(--foreground) / 0.85)" } as const;
+const HEADING = "font-heading text-foreground";
 
 const Heading = ({ children }: { children: React.ReactNode }) => (
-    <h2 className="mb-4 text-2xl font-bold" style={HEADING_STYLE}>{children}</h2>
+    <h2 data-bf-part="title" className={cn("mb-4 text-2xl font-bold", HEADING)}>{children}</h2>
 );
 
 const SubHeading = ({ children }: { children: React.ReactNode }) => (
-    <h3 className="mb-2 mt-6 text-lg font-semibold" style={HEADING_STYLE}>{children}</h3>
+    <h3 data-bf-part="title" className={cn("mb-2 mt-6 text-lg font-semibold", HEADING)}>{children}</h3>
 );
 
 /** The author's own heading; the site language is only used when none is set. */
@@ -44,10 +45,9 @@ const Ingredients = ({ groups, title }: { groups: { title: string; items: string
                                 <label className="flex min-h-[44px] cursor-pointer items-center gap-3 py-1">
                                     <input
                                         type="checkbox"
-                                        className="peer h-6 w-6 flex-shrink-0 cursor-pointer"
-                                        style={{ accentColor: "hsl(var(--primary))" }}
+                                        className="peer h-6 w-6 flex-shrink-0 cursor-pointer accent-[hsl(var(--primary))]"
                                     />
-                                    <span className="peer-checked:line-through peer-checked:opacity-60" style={BODY_STYLE}>
+                                    <span data-bf-part="text" className="text-foreground/85 peer-checked:line-through peer-checked:opacity-60">
                                         <RecipeText text={item} />
                                     </span>
                                 </label>
@@ -73,15 +73,12 @@ const Steps = ({ groups, title }: { groups: Recipe["stepGroups"]; title: string 
                             const img = safeImageUrl(s.image);
                             return (
                                 <li key={i} className="flex gap-3">
-                                    <span
-                                        className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-sm font-bold"
-                                        style={{ backgroundColor: "hsl(var(--primary))", color: "hsl(var(--primary-foreground, 0 0% 100%))" }}
-                                    >
+                                    <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-sm font-bold bg-primary text-primary-foreground">
                                         {i + 1}
                                     </span>
                                     <div className="min-w-0 flex-1 pt-1">
-                                        {s.text && <p className="m-0 whitespace-pre-line leading-relaxed" style={BODY_STYLE}><RecipeText text={s.text} /></p>}
-                                        {img && <img src={img} alt="" loading="lazy" className="mt-3 h-auto w-full rounded-lg" />}
+                                        {s.text && <p data-bf-part="text" className="m-0 whitespace-pre-line leading-relaxed text-foreground/85"><RecipeText text={s.text} /></p>}
+                                        {img && <img data-bf-part="image" src={img} alt="" loading="lazy" className="mt-3 h-auto w-full rounded-lg" />}
                                     </div>
                                 </li>
                             );
@@ -99,7 +96,7 @@ const Photos = ({ urls }: { urls: string[] }) => {
     return (
         <section className={cn("mb-8 grid gap-3", safe.length > 1 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1")}>
             {safe.map((src, i) => (
-                <img key={i} src={src} alt="" loading="lazy" className="h-auto w-full rounded-lg" />
+                <img data-bf-part="image" key={i} src={src} alt="" loading="lazy" className="h-auto w-full rounded-lg" />
             ))}
         </section>
     );
@@ -109,8 +106,8 @@ const Meta = ({ icon, label, value }: { icon: React.ReactNode; label: string; va
     <div className="flex items-center gap-2">
         {icon}
         <div>
-            <div className="text-xs uppercase tracking-wide opacity-60">{label}</div>
-            <div className="font-semibold">{value}</div>
+            <div data-bf-part="meta" className="text-xs uppercase tracking-wide opacity-60">{label}</div>
+            <div data-bf-part="meta" className="font-semibold">{value}</div>
         </div>
     </div>
 );
@@ -122,28 +119,25 @@ export const RecipeDetails = ({
     notesTitle,
     showTimes = true,
     i18n,
+    root,
 }: Props) => {
     const hLabel = t(i18n, "recipeHours");
     const mLabel = t(i18n, "recipeMinutes");
     const time = (m: number | null) => (m ? formatMinutes(m, hLabel, mLabel) : "");
-    const iconCls = "h-5 w-5 flex-shrink-0";
-    const iconStyle = { color: "hsl(var(--primary))" };
-
+    const iconCls = "h-5 w-5 flex-shrink-0 text-primary";
+    
     const metas: { icon: React.ReactNode; label: string; value: string }[] = [];
     const servings = recipe?.servings ?? "";
     if (showTimes && recipe) {
         const total = totalMinutes(recipe);
-        if (recipe.prepMinutes) metas.push({ icon: <Clock className={iconCls} style={iconStyle} />, label: t(i18n, "recipePrep"), value: time(recipe.prepMinutes) });
-        if (recipe.cookMinutes) metas.push({ icon: <Clock className={iconCls} style={iconStyle} />, label: t(i18n, "recipeCook"), value: time(recipe.cookMinutes) });
-        if (total && recipe.prepMinutes && recipe.cookMinutes) metas.push({ icon: <Clock className={iconCls} style={iconStyle} />, label: t(i18n, "recipeTotal"), value: time(total) });
+        if (recipe.prepMinutes) metas.push({ icon: <Clock className={iconCls} />, label: t(i18n, "recipePrep"), value: time(recipe.prepMinutes) });
+        if (recipe.cookMinutes) metas.push({ icon: <Clock className={iconCls} />, label: t(i18n, "recipeCook"), value: time(recipe.cookMinutes) });
+        if (total && recipe.prepMinutes && recipe.cookMinutes) metas.push({ icon: <Clock className={iconCls} />, label: t(i18n, "recipeTotal"), value: time(total) });
     }
-    if (showTimes && servings) metas.push({ icon: <Users className={iconCls} style={iconStyle} />, label: t(i18n, "recipeServings"), value: servings });
+    if (showTimes && servings) metas.push({ icon: <Users className={iconCls} />, label: t(i18n, "recipeServings"), value: servings });
 
     const strip = metas.length > 0 && (
-        <div
-            className="mb-6 grid grid-cols-2 gap-4 rounded-lg p-4 sm:flex sm:flex-wrap sm:gap-8"
-            style={{ backgroundColor: "hsl(var(--muted, 0 0% 96%))", color: "hsl(var(--foreground))" }}
-        >
+        <div data-bf-part="card" className="mb-6 grid grid-cols-2 gap-4 rounded-lg p-4 sm:flex sm:flex-wrap sm:gap-8 bg-muted text-foreground">
             {metas.map((m, i) => <Meta key={i} {...m} />)}
         </div>
     );
@@ -156,9 +150,9 @@ export const RecipeDetails = ({
     const videoHref = safeLinkUrl(recipe.videoUrl);
 
     return (
-        <div className={cn("max-w-none p-4")}>
+        <div {...root} className="max-w-none p-4">
             {recipe.intro && (
-                <p className="mb-6 whitespace-pre-line text-lg leading-relaxed" style={BODY_STYLE}><RecipeText text={recipe.intro} /></p>
+                <p data-bf-part="text" className="mb-6 whitespace-pre-line text-lg leading-relaxed text-foreground/85"><RecipeText text={recipe.intro} /></p>
             )}
             <Photos urls={recipe.introPhotos} />
             {strip}
@@ -168,7 +162,7 @@ export const RecipeDetails = ({
             {recipe.notes && (
                 <section className="mb-8">
                     <Heading>{pickTitle(notesTitle, "recipeNotes", i18n)}</Heading>
-                    <p className="m-0 whitespace-pre-line leading-relaxed" style={BODY_STYLE}><RecipeText text={recipe.notes} /></p>
+                    <p data-bf-part="text" className="m-0 whitespace-pre-line leading-relaxed text-foreground/85"><RecipeText text={recipe.notes} /></p>
                 </section>
             )}
             {video && (
@@ -188,11 +182,11 @@ export const RecipeDetails = ({
                         </div>
                     ) : (
                         <a
+                            data-bf-part="link"
                             href={videoHref}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex min-h-[44px] items-center underline"
-                            style={{ color: "hsl(var(--primary))" }}
+                            className="inline-flex min-h-[44px] items-center underline text-primary"
                         >
                             {t(i18n, "recipeWatchVideo")}
                         </a>
@@ -205,9 +199,9 @@ export const RecipeDetails = ({
                     {recipe.tags.map((tag) => (
                         <li key={tag}>
                             <a
+                                data-bf-part="chip"
                                 href={`/search?q=${encodeURIComponent(tag)}`}
-                                className="inline-flex min-h-[44px] items-center rounded-full px-4 text-sm"
-                                style={{ backgroundColor: "hsl(var(--muted, 0 0% 96%))", color: "hsl(var(--foreground))" }}
+                                className="inline-flex min-h-[44px] items-center rounded-full px-4 text-sm bg-muted text-foreground"
                             >
                                 #{tag}
                             </a>

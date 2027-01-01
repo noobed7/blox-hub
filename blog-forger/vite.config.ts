@@ -8,6 +8,7 @@ export default defineConfig(({ mode }) => ({
   server: {
     host: "::",
     port: 8080,
+    fs: { allow: [__dirname, path.resolve(__dirname, "../backend/src/render/style")] },
     hmr: {
       overlay: false,
     },
@@ -16,6 +17,8 @@ export default defineConfig(({ mode }) => ({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+      // Styling engine shared with the public renderer, so the two cannot drift.
+      "@style": path.resolve(__dirname, "../backend/src/render/style"),
     },
   },
 }));

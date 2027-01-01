@@ -121,12 +121,12 @@ export const buildPageComponents = ({ kind, page, media, frame = [] }) => {
     if (media?.src) {
       push("cover", "image-block", { src: media.src, alt: media.alt || title, caption: "", size: "large", alignment: "center" });
     }
-    if (hasVisibleText(page.html)) push("text", "text-block", { content: page.html, fontSize: "medium", maxWidth: "full" });
+    if (hasVisibleText(page.html)) push("text", "text-block", { content: page.html });
   }
 
   if (kind === "contacts") {
-    if (hasVisibleText(page.html)) push("text", "text-block", { content: page.html, fontSize: "medium", maxWidth: "full" });
-    push("form", "contact-form", { title: "", subtitle: "", buttonText: "", showSubject: false, backgroundColor: "" });
+    if (hasVisibleText(page.html)) push("text", "text-block", { content: page.html });
+    push("form", "contact-form", { title: "", subtitle: "", buttonText: "", showSubject: false });
   }
 
   const body = items.map(([id, type, props]) => block(`${kind}-${id}`, 0, type, props));
@@ -159,11 +159,11 @@ const escapeHtml = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace
 export const buildRecipesIntro = ({ page, media }) => {
   const out = [];
   if (media?.src) {
-    out.push({ id: RECIPES_COVER_ID, type: "image-block", order: 0, props: { src: media.src, alt: media.alt || page.title, caption: "", size: "large", alignment: "center", style: { hideOnCategory: true } } });
+    out.push({ id: RECIPES_COVER_ID, type: "image-block", order: 0, props: { src: media.src, alt: media.alt || page.title, caption: "", size: "large", alignment: "center", hideOnCategory: true } });
   }
   if (hasVisibleText(page.html)) {
     const heading = page.title ? `<h2>${escapeHtml(page.title)}</h2>` : "";
-    out.push({ id: RECIPES_INTRO_ID, type: "text-block", order: 0, props: { content: heading + page.html, fontSize: "medium", maxWidth: "full", style: { hideOnCategory: true } } });
+    out.push({ id: RECIPES_INTRO_ID, type: "text-block", order: 0, props: { content: heading + page.html, hideOnCategory: true } });
   }
   return out;
 };

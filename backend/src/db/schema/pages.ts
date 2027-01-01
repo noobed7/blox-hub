@@ -28,6 +28,7 @@ export const pagesTable = pgTable(
         title: varchar("title", { length: 255 }).notNull(),
         description: varchar("description", { length: 1024 }),
         content: jsonb("content").$type<Component[]>(),
+        /** No longer used: the look is blog-wide (settings.design). Read only by the data migration. */
         theme: varchar("theme", { length: 64 }),
         status: pageStatusEnum("status").notNull().default(PAGE_STATUS.DRAFT),
         createdOn: timestamp("created_on").defaultNow().notNull(),

@@ -10,6 +10,8 @@ import { safeHref } from "./links";
 interface PublicHeaderProps {
     props: Record<string, unknown>;
     i18n?: PublicI18n;
+    /** data-bf attributes of the block, for the compiled styles. */
+    root: Record<string, string>;
 }
 
 /**
@@ -17,7 +19,7 @@ interface PublicHeaderProps {
  * otherwise server-rendered ComponentPreview so only this small piece ships to
  * the browser as a client component.
  */
-export const PublicHeader = ({ props, i18n }: PublicHeaderProps) => {
+export const PublicHeader = ({ props, i18n, root }: PublicHeaderProps) => {
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
@@ -40,39 +42,18 @@ export const PublicHeader = ({ props, i18n }: PublicHeaderProps) => {
         return () => document.removeEventListener('keydown', handleEscape);
     }, [searchOpen]);
 
-    const titleSize = (props.titleSize as string) || 'xl';
-    const titleFont = (props.titleFont as string) || 'heading';
-    const titleColor = (props.titleColor as string) || 'hsl(var(--foreground))';
     const titleAlign = (props.titleAlign as string) || 'left';
+    const titleWrap = (props.titleWrap as boolean) === true;
     // Where the logo and title link to; unset or unsafe values mean the home page.
     const titleLink = safeHref(props.titleLink);
     const logoSize = (props.logoSize as string) || 'md';
-    const bgColor = (props.backgroundColor as string) || 'hsl(var(--background))';
     const showMenu = (props.showMenu as boolean) ?? true;
     const showSearch = (props.showSearch as boolean) ?? true;
     const sticky = (props.sticky as boolean) ?? false;
-    const titleItalic = props.titleStyle === 'italic';
-    const titleWrap = (props.titleWrap as boolean) === true;
-    const titleWeightClass = props.titleWeight === 'light' ? 'font-light' : props.titleWeight === 'normal' ? 'font-normal' : 'font-bold';
     const navItems = (props.navItems as { label: string; link: string }[]) || [];
     const hasMenu = showMenu && navItems.length > 0;
     // Keep equal-width side slots when the title is centred so it stays centred.
     const reserveSides = titleAlign === 'center';
-
-    const sizeClasses: Record<string, string> = {
-        'sm': 'text-sm',
-        'base': 'text-base',
-        'lg': 'text-lg',
-        'xl': 'text-xl',
-        '2xl': 'text-2xl',
-        '3xl': 'text-3xl',
-    };
-
-    const fontFamilies: Record<string, string> = {
-        'heading': 'var(--font-heading, serif)',
-        'body': 'var(--font-body, sans-serif)',
-        'mono': 'var(--font-mono, monospace)',
-    };
 
     const logoSizes: Record<string, string> = {
         'sm': 'h-6',
@@ -87,14 +68,14 @@ export const PublicHeader = ({ props, i18n }: PublicHeaderProps) => {
         'right': 'justify-end',
     };
 
+    // Overlays are outside <header>; this carries the block's scope to them.
+    const scope = { "data-bf-type": root["data-bf-type"], "data-bf-id": root["data-bf-id"], className: "contents" };
+
     return (
         <>
             <header
-                className={cn("flex items-center gap-2 px-2 py-2 min-h-14 border-b relative", sticky && "sticky top-0 z-30")}
-                style={{
-                    backgroundColor: bgColor,
-                    borderColor: 'hsl(var(--border, var(--foreground) / 0.1))',
-                }}
+                {...root}
+                className={cn("flex items-center gap-2 px-2 py-2 min-h-14 border-b border-border bg-background relative", sticky && "sticky top-0 z-30")}
             >
                 {(hasMenu || reserveSides) && (
                 <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center">
@@ -104,7 +85,7 @@ export const PublicHeader = ({ props, i18n }: PublicHeaderProps) => {
                             className="flex h-11 w-11 cursor-pointer items-center justify-center hover:opacity-70 transition-opacity"
                             aria-label={t(i18n, "openMenu")}
                         >
-                            <Menu className="h-5 w-5" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
+                            <Menu data-bf-part="icon" className="h-5 w-5 text-foreground/60" />
                         </button>
                     )}
                 </div>
@@ -124,24 +105,15 @@ export const PublicHeader = ({ props, i18n }: PublicHeaderProps) => {
                     )}
                     {!!props.title && (
                         <a
+                            data-bf-part="title"
                             href={titleLink}
-                            className={cn("min-w-0", sizeClasses[titleSize], titleWeightClass, titleWrap ? "break-words" : "truncate", titleWrap && titleAlign === 'center' && "text-center")}
-                            style={{
-                                fontFamily: fontFamilies[titleFont],
-                                color: titleColor,
-                                fontStyle: titleItalic ? 'italic' : undefined,
-                            }}
+                            className={cn("min-w-0 text-xl font-bold font-heading text-foreground", titleWrap ? "break-words" : "truncate", titleWrap && titleAlign === 'center' && "text-center")}
                         >
                             {props.title as string}
                         </a>
                     )}
                     {!props.logo && !props.title && (
-                        <span
-                            className={`${sizeClasses[titleSize]} font-bold text-muted-foreground`}
-                            style={{
-                                fontFamily: fontFamilies[titleFont],
-                            }}
-                        >
+                        <span data-bf-part="title" className="text-xl font-bold font-heading text-muted-foreground">
                             Blog Title
                         </span>
                     )}
@@ -155,7 +127,7 @@ export const PublicHeader = ({ props, i18n }: PublicHeaderProps) => {
                             className="flex h-11 w-11 cursor-pointer items-center justify-center hover:opacity-70 transition-opacity"
                             aria-label={t(i18n, "openSearch")}
                         >
-                            <Search className="h-5 w-5" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
+                            <Search data-bf-part="icon" className="h-5 w-5 text-foreground/60" />
                         </button>
                     )}
                 </div>
@@ -164,9 +136,10 @@ export const PublicHeader = ({ props, i18n }: PublicHeaderProps) => {
 
             {mobileMenuOpen && navItems.length > 0 && (
                 // Full-screen menu with large serif links, as on the real blog's phone menu.
+                <div {...scope}>
                 <div
-                    className="fixed inset-0 z-50 flex flex-col overflow-y-auto"
-                    style={{ backgroundColor: bgColor }}
+                    data-bf-part="menu"
+                    className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-background"
                     role="dialog"
                     aria-modal="true"
                     aria-label={t(i18n, "menu")}
@@ -177,7 +150,7 @@ export const PublicHeader = ({ props, i18n }: PublicHeaderProps) => {
                             className="flex h-11 w-11 cursor-pointer items-center justify-center hover:opacity-70 transition-opacity"
                             aria-label={t(i18n, "closeMenu")}
                         >
-                            <X className="h-6 w-6" style={{ color: 'hsl(var(--foreground))' }} />
+                            <X data-bf-part="icon" className="h-6 w-6 text-foreground" />
                         </button>
                     </div>
                     <nav className="px-6 pb-10 pt-4">
@@ -185,12 +158,9 @@ export const PublicHeader = ({ props, i18n }: PublicHeaderProps) => {
                             {navItems.map((item, index) => (
                                 <li key={index}>
                                     <a
+                                        data-bf-part="link"
                                         href={item.link}
-                                        className="flex min-h-12 items-center py-2 text-4xl leading-tight hover:opacity-70 transition-opacity"
-                                        style={{
-                                            fontFamily: fontFamilies['heading'],
-                                            color: 'hsl(var(--foreground))',
-                                        }}
+                                        className="flex min-h-12 items-center py-2 text-4xl leading-tight font-heading text-foreground hover:opacity-70 transition-opacity"
                                         onClick={() => setMobileMenuOpen(false)}
                                     >
                                         {item.label}
@@ -199,6 +169,7 @@ export const PublicHeader = ({ props, i18n }: PublicHeaderProps) => {
                             ))}
                         </ul>
                     </nav>
+                </div>
                 </div>
             )}
 
@@ -210,15 +181,13 @@ export const PublicHeader = ({ props, i18n }: PublicHeaderProps) => {
                     <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
 
                     <div
-                        className="relative w-full max-w-2xl mx-3 shadow-2xl rounded-lg overflow-hidden animate-in fade-in zoom-in-95 duration-200"
-                        style={{ backgroundColor: bgColor }}
+                        className="relative w-full max-w-2xl mx-3 shadow-2xl rounded-lg overflow-hidden bg-background animate-in fade-in zoom-in-95 duration-200"
                         onClick={(e) => e.stopPropagation()}
                     >
                         <form action="/search" method="get" role="search"
-                            className="flex items-center gap-3 p-4 border-b"
-                            style={{ borderColor: 'hsl(var(--border, var(--foreground) / 0.1))' }}
+                            className="flex items-center gap-3 p-4 border-b border-border"
                         >
-                            <Search className="h-5 w-5 flex-shrink-0" style={{ color: 'hsl(var(--foreground) / 0.4)' }} />
+                            <Search className="h-5 w-5 flex-shrink-0 text-foreground/40" />
                             <input
                                 type="search"
                                 name="q"
@@ -228,8 +197,7 @@ export const PublicHeader = ({ props, i18n }: PublicHeaderProps) => {
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                                 autoFocus
-                                className="flex-1 bg-transparent border-none outline-none text-base"
-                                style={{ fontFamily: fontFamilies['body'], color: 'hsl(var(--foreground))' }}
+                                className="flex-1 bg-transparent border-none outline-none text-base font-body text-foreground"
                             />
                             <button
                                 type="button"
@@ -237,7 +205,7 @@ export const PublicHeader = ({ props, i18n }: PublicHeaderProps) => {
                                 className="flex h-11 w-11 cursor-pointer items-center justify-center hover:bg-accent rounded-full transition-all flex-shrink-0"
                                 aria-label={t(i18n, "closeSearch")}
                             >
-                                <X className="h-5 w-5" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
+                                <X className="h-5 w-5 text-foreground/60" />
                             </button>
                         </form>
 

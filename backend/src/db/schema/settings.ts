@@ -9,7 +9,7 @@ import {
     varchar,
 } from "drizzle-orm/pg-core";
 import { tenantsTable } from "./tenants";
-import type { ThemeOverrides } from "@/render/themes";
+import type { Design } from "@/render/style";
 
 export const settingsTable = pgTable(
     "settings",
@@ -43,8 +43,8 @@ export const settingsTable = pgTable(
         youtubeUrl: varchar("youtube_url", { length: 512 }),
         metaDescription: varchar("meta_description", { length: 1024 }),
         keywords: varchar("keywords", { length: 512 }),
-        // Per-blog colours and fonts layered over whichever theme preset a page uses.
-        themeOverrides: jsonb("theme_overrides").$type<ThemeOverrides>(),
+        // The blog's look: preset, colours, fonts and part styles. The column keeps its first name.
+        design: jsonb("theme_overrides").$type<Design>(),
     },
     (table) => [
         uniqueIndex("settings_client_guid_unique_idx").on(table.clientGuid),

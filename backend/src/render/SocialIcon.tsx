@@ -9,16 +9,18 @@ const TIKTOK =
 const X_LOGO =
     "M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z";
 
+type IconProps = { className?: string; "data-bf-part"?: string };
+
 const brand = (d: string) => {
-    const Icon = ({ className }: { className?: string }) => (
-        <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+    const Icon = ({ className, ...rest }: IconProps) => (
+        <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true" {...rest}>
             <path d={d} />
         </svg>
     );
     return Icon;
 };
 
-const ICONS: Record<string, ComponentType<{ className?: string }>> = {
+const ICONS: Record<string, ComponentType<IconProps>> = {
     Facebook,
     Instagram,
     Twitter,
@@ -32,7 +34,7 @@ const ICONS: Record<string, ComponentType<{ className?: string }>> = {
 };
 
 /** Icon for a social platform name (falls back to a generic link icon). */
-export const SocialIcon = ({ platform, className }: { platform: string; className?: string }) => {
+export const SocialIcon = ({ platform, ...rest }: { platform: string } & IconProps) => {
     const Icon = ICONS[platform] || Link2;
-    return <Icon className={className} />;
+    return <Icon {...rest} />;
 };
