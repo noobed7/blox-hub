@@ -3,7 +3,6 @@ import { sanitizeContent } from "./sanitize";
 import { BlogComponent } from "./types";
 import { cn } from "./cn";
 import {
-    Search,
     Facebook,
     Instagram,
     Twitter,
@@ -20,7 +19,6 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "./ui";
-import { Input } from "./ui";
 import { Badge } from "./ui";
 
 /**
@@ -132,15 +130,8 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                 {(props.subtitle as string) || 'Discover amazing content and stories'}
                             </p>
                             {(props.showSearch as boolean) !== false && (
-                                <div className={cn("mt-6 max-w-md", heroBlockAlign)}>
-                                    <div className="relative">
-                                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
-                                        <Input
-                                            placeholder="Search..."
-                                            className="pl-10 backdrop-blur"
-                                            style={{ backgroundColor: 'hsl(var(--background) / 0.8)', borderColor: 'hsl(var(--border, var(--foreground) / 0.2))' }}
-                                        />
-                                    </div>
+                                <div className="mt-6">
+                                    <SearchBar i18n={dataContext?.i18n} />
                                 </div>
                             )}
                         </div>

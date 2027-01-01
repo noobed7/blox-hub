@@ -6,8 +6,6 @@ import {
   MessageSquare,
   Image,
   Settings,
-  Puzzle,
-  BarChart3,
   Mail,
   ChevronLeft,
   ChevronRight,
@@ -22,16 +20,14 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 const menuItems = [
-  { icon: LayoutDashboard, label: "Dashboard", path: "/" },
+  { icon: LayoutDashboard, label: "Home", path: "/" },
   { icon: Wand2, label: "Blog Builder", path: "/blog-builder" },
   { icon: Files, label: "Pages", path: "/pages" },
   { icon: Database, label: "Collections", path: "/collections" },
   { icon: Tag, label: "Categories", path: "/categories" },
   { icon: MessageSquare, label: "Comments", path: "/comments" },
   { icon: Image, label: "Media", path: "/media" },
-  { icon: BarChart3, label: "Stats", path: "/stats" },
   { icon: Mail, label: "Feedback", path: "/feedback" },
-  { icon: Puzzle, label: "Plugins", path: "/plugins" },
   { icon: Settings, label: "Settings", path: "/settings" },
 ];
 

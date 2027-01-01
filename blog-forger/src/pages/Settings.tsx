@@ -100,10 +100,8 @@ const Settings = () => {
         <Tabs defaultValue="general" className="space-y-6">
           <TabsList>
             <TabsTrigger value="general">General</TabsTrigger>
-            <TabsTrigger value="appearance">Appearance</TabsTrigger>
-            <TabsTrigger value="notifications">Notifications</TabsTrigger>
+            <TabsTrigger value="comments">Comments</TabsTrigger>
             <TabsTrigger value="domains">Domains</TabsTrigger>
-            <TabsTrigger value="advanced">Advanced</TabsTrigger>
           </TabsList>
 
           <TabsContent value="general" className="space-y-6">
@@ -271,23 +269,6 @@ const Settings = () => {
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="results">Posts Per Page</Label>
-                    <Select
-                      value={String(form.postsPerPage)}
-                      onValueChange={(v) => handleChange("postsPerPage", Number(v))}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select number" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="5">5</SelectItem>
-                        <SelectItem value="10">10</SelectItem>
-                        <SelectItem value="20">20</SelectItem>
-                        <SelectItem value="50">50</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -340,93 +321,14 @@ const Settings = () => {
             </Card>
           </TabsContent>
 
-          <TabsContent value="appearance" className="space-y-6">
+          <TabsContent value="comments" className="space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>Theme Settings</CardTitle>
-                <CardDescription>Customize the look and feel of your blog</CardDescription>
+                <CardTitle>Comment Moderation</CardTitle>
+                <CardDescription>Control which comments appear on your site</CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="space-y-4">
-                  <Label>Color Scheme</Label>
-                  <div className="flex gap-4">
-                    <div className="flex items-center space-x-2">
-                      <input type="radio" id="light" name="theme" className="h-4 w-4" defaultChecked />
-                      <Label htmlFor="light">Light</Label>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <input type="radio" id="dark" name="theme" className="h-4 w-4" />
-                      <Label htmlFor="dark">Dark</Label>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <input type="radio" id="system" name="theme" className="h-4 w-4" />
-                      <Label htmlFor="system">System</Label>
-                    </div>
-                  </div>
-                </div>
-
-                <Separator />
-
-                <div className="space-y-2">
-                  <Label htmlFor="custom-css">Custom CSS</Label>
-                  <Textarea
-                    id="custom-css"
-                    placeholder="/* Add your custom styles here */"
-                    className="font-mono text-sm"
-                    rows={6}
-                  />
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="notifications" className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Email Notifications</CardTitle>
-                <CardDescription>Choose when to receive email alerts</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label>New Comment</Label>
-                      <p className="text-sm text-muted-foreground">
-                        Email me when anyone posts a comment
-                      </p>
-                    </div>
-                    <Switch
-                      checked={form.emailOnComment}
-                      onCheckedChange={(val) => handleChange("emailOnComment", val)}
-                    />
-                  </div>
-                  <Separator />
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label>Spam Detected</Label>
-                      <p className="text-sm text-muted-foreground">
-                        Email me when a comment is marked as spam
-                      </p>
-                    </div>
-                    <Switch
-                      checked={form.emailOnSpam}
-                      onCheckedChange={(val) => handleChange("emailOnSpam", val)}
-                    />
-                  </div>
-                  <Separator />
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label>New Like</Label>
-                      <p className="text-sm text-muted-foreground">
-                        Email me when someone likes a post
-                      </p>
-                    </div>
-                    <Switch
-                      checked={form.emailOnLike}
-                      onCheckedChange={(val) => handleChange("emailOnLike", val)}
-                    />
-                  </div>
-                  <Separator />
                   <div className="flex items-center justify-between">
                     <div>
                       <Label>Manual Approval Required</Label>
@@ -459,48 +361,6 @@ const Settings = () => {
 
           <TabsContent value="domains" className="space-y-6">
             <DomainsManager />
-          </TabsContent>
-
-          <TabsContent value="advanced" className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Advanced Settings</CardTitle>
-                <CardDescription>Developer and advanced configuration options</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label>Enable Debug Mode</Label>
-                      <p className="text-sm text-muted-foreground">
-                        Show detailed error messages and logs
-                      </p>
-                    </div>
-                    <Switch />
-                  </div>
-                  <Separator />
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label>Enable Caching</Label>
-                      <p className="text-sm text-muted-foreground">
-                        Cache pages for better performance
-                      </p>
-                    </div>
-                    <Switch defaultChecked />
-                  </div>
-                  <Separator />
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label>Maintenance Mode</Label>
-                      <p className="text-sm text-muted-foreground">
-                        Temporarily disable public access to your blog
-                      </p>
-                    </div>
-                    <Switch />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
           </TabsContent>
         </Tabs>
 

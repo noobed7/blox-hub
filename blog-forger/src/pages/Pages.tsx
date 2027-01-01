@@ -1,10 +1,9 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AdminLayout } from "@/components/layout/AdminLayout";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   AlertDialog,
@@ -19,8 +18,6 @@ import {
 import {
   Plus,
   FileText,
-  MapPin,
-  Calendar,
   Settings as SettingsIcon,
   Trash2,
   Loader2,
@@ -29,46 +26,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useDeletePage, usePagesList } from "@/hooks/usePages";
-import { useDomainsList } from "@/hooks/useDomains";
+import { useSiteUrl } from "@/hooks/useSiteUrl";
 import { useCollectionsList } from "@/hooks/useCollections";
 import { useEntriesList } from "@/hooks/useEntries";
 import { ApiError } from "@/lib/api";
-import { API_BASE_URL } from "@/lib/api/client";
-
-const pageTypes = [
-  {
-    id: "contacts",
-    icon: MapPin,
-    title: "Contact Page",
-    description: "Offices, stores, and contact information with Google Maps integration",
-    fields: ["Company Name", "Address", "Phone", "Email", "Map Coordinates", "Business Hours"],
-    status: "configured",
-  },
-  {
-    id: "events",
-    icon: Calendar,
-    title: "Events Page",
-    description: "Upcoming events with search and list functionality",
-    fields: ["Event Title", "Date & Time", "Location", "Description", "Registration Link", "Capacity"],
-    status: "configured",
-  },
-  {
-    id: "blogs",
-    icon: FileText,
-    title: "Blog Index",
-    description: "Main blog listing page with categories and filters",
-    fields: ["Posts Per Page", "Featured Posts", "Category Filters", "Archive Layout"],
-    status: "pending",
-  },
-  {
-    id: "custom",
-    icon: SettingsIcon,
-    title: "Custom Page",
-    description: "Build a custom page with drag-and-drop components",
-    fields: ["Page Title", "URL Slug", "Template", "Components"],
-    status: "pending",
-  },
-];
 
 const formatDate = (value: string | null) =>
   value ? new Date(value).toLocaleDateString() : "—";
@@ -135,7 +96,6 @@ const Pages = () => {
   const navigate = useNavigate();
   const { data, isLoading, error } = usePagesList({ page: 1, limit: 50 });
   const deletePage = useDeletePage();
-  const domainsQuery = useDomainsList();
   const collectionsQuery = useCollectionsList();
   const [pendingDelete, setPendingDelete] = useState<{ id: string; title: string } | null>(null);
 
@@ -166,21 +126,7 @@ const Pages = () => {
     return map;
   }, [collectionsQuery.data]);
 
-  // Public pages are served from the backend origin; if the tenant has a
-  // (verified) custom domain, prefer that as the public base URL.
-  const publicBase = useMemo(() => {
-    const domains = domainsQuery.data ?? [];
-    const pick =
-      domains.find((d) => d.isPrimary && d.status === "verified") ??
-      domains.find((d) => d.status === "verified") ??
-      domains.find((d) => d.isPrimary) ??
-      domains[0];
-    if (pick) {
-      const scheme = pick.domain.startsWith("localhost") ? "http" : "https";
-      return `${scheme}://${pick.domain}`;
-    }
-    return API_BASE_URL;
-  }, [domainsQuery.data]);
+  const { siteUrl: publicBase } = useSiteUrl();
 
   const handleEdit = (id: string) => navigate(`/blog-builder?id=${id}`);
   const handleNew = () => navigate("/blog-builder");
@@ -211,13 +157,7 @@ const Pages = () => {
   return (
     <AdminLayout title="Pages" subtitle="Create and manage your site pages">
       <div className="space-y-6">
-        <Tabs defaultValue="existing" className="space-y-6">
-          <TabsList>
-            <TabsTrigger value="existing">Existing Pages</TabsTrigger>
-            <TabsTrigger value="types">Page Types</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="existing">
+        <div>
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle>All Pages</CardTitle>
@@ -332,54 +272,7 @@ const Pages = () => {
                 )}
               </CardContent>
             </Card>
-          </TabsContent>
-
-          <TabsContent value="types" className="space-y-6">
-            <div className="grid gap-4 md:grid-cols-2">
-              {pageTypes.map((type) => {
-                const Icon = type.icon;
-                return (
-                  <Card key={type.id} className="relative overflow-hidden">
-                    <CardHeader>
-                      <div className="flex items-start justify-between">
-                        <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
-                            <Icon className="h-5 w-5 text-primary" />
-                          </div>
-                          <div>
-                            <CardTitle className="text-lg">{type.title}</CardTitle>
-                            <CardDescription>{type.description}</CardDescription>
-                          </div>
-                        </div>
-                        <Badge variant={type.status === "configured" ? "default" : "secondary"}>
-                          {type.status}
-                        </Badge>
-                      </div>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="mb-4">
-                        <p className="text-sm font-medium text-muted-foreground mb-2">
-                          Available Fields:
-                        </p>
-                        <div className="flex flex-wrap gap-2">
-                          {type.fields.map((field) => (
-                            <Badge key={field} variant="outline" className="text-xs">
-                              {field}
-                            </Badge>
-                          ))}
-                        </div>
-                      </div>
-                      <Button className="w-full" onClick={handleNew}>
-                        <Plus className="mr-2 h-4 w-4" />
-                        Create {type.title}
-                      </Button>
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
-          </TabsContent>
-        </Tabs>
+        </div>
       </div>
 
       <AlertDialog
