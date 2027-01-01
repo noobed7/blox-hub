@@ -9,9 +9,16 @@
  * Idempotent: entries/categories are upserted on their (tenant, collection,
  * slug) unique index, so running it again refreshes content in place.
  *
- * Usage (from backend/):  node --env-file=.env --import tsx scripts/import-healthywithdeni.mjs <clientGuid>
+ * With --new-only, posts that already exist here (matched by slug) are left
+ * completely alone, as are existing categories; only missing recipes are added.
+ * With --dry-run, everything is rolled back at the end.
+ *
+ * Usage (from backend/):
+ *   node --env-file=.env --import tsx scripts/import-healthywithdeni.mjs <clientGuid> [--new-only] [--dry-run]
  */
 import pg from "pg";
+import { pathToFileURL } from "node:url";
+import { fetchWpJson } from "./lib/wp-fetch.mjs";
 import recipeFormat from "../src/data-migrations/recipe-format.ts";
 
 const API = "https://healthywithdeni.com/wp-json/wp/v2";
@@ -162,34 +169,9 @@ const stripExtracted = (html, picture, paragraphs) => {
   return body;
 };
 
-const fetchJson = async (url, tries = 3) => {
-  for (let attempt = 1; attempt <= tries; attempt++) {
-    try {
-      const r = await fetch(url, { headers: { accept: "application/json" } });
-      if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
-      return { data: await r.json(), headers: r.headers };
-    } catch (err) {
-      if (attempt === tries) throw new Error(`GET ${url} failed: ${err.message}`);
-      await new Promise((res) => setTimeout(res, 500 * attempt));
-    }
-  }
-};
-
 // ------------------------------------------------------------------- main ---
 
-const main = async () => {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL is not set");
-  const local = url.includes("localhost") || url.includes("127.0.0.1");
-  const client = new pg.Client({
-    connectionString: url,
-    ssl: local ? false : { rejectUnauthorized: false },
-  });
-  await client.connect();
-
-  const tenant = process.argv[2];
-  if (!tenant) throw new Error("Usage: import-healthywithdeni.mjs <clientGuid>");
-
+export const importRecipes = async ({ client, tenant, newOnly = false, fetchJson = fetchWpJson }) => {
   const col = (
     await client.query(
       "select id, client_guid from collections where slug = $1 and client_guid = $2 limit 1",
@@ -200,33 +182,6 @@ const main = async () => {
   const collectionId = col.id;
   const clientGuid = col.client_guid;
   console.log(`Target collection ${collectionId} (tenant ${clientGuid})`);
-
-  // 1) Categories -----------------------------------------------------------
-  const { data: wpCats } = await fetchJson(
-    `${API}/categories?per_page=100&_fields=id,name,slug,count,description`
-  );
-  const catMap = new Map(); // wpId -> { uuid, slug }
-  const usedCatSlugs = new Set();
-  let catCount = 0;
-  for (const c of wpCats) {
-    if (!c.count) continue; // skip empty terms (e.g. the "За мен" page term)
-    const name = decodeEntities(c.name).trim().slice(0, 255);
-    const slug = uniqueSlug(slugify(decodeURIComponent(c.slug) || name), usedCatSlugs);
-    const description = c.description
-      ? decodeEntities(stripTags(c.description)).slice(0, 1024)
-      : null;
-    const res = await client.query(
-      `insert into categories (client_guid, collection_id, name, slug, description)
-       values ($1, $2, $3, $4, $5)
-       on conflict (client_guid, collection_id, slug)
-         do update set name = excluded.name, description = excluded.description
-       returning id`,
-      [clientGuid, collectionId, name, slug, description]
-    );
-    catMap.set(c.id, { uuid: res.rows[0].id, slug });
-    catCount++;
-  }
-  console.log(`Categories upserted: ${catCount}`);
 
   // 1b) Tags -> names, stored in each recipe's tags ------------------------
   const tagNames = new Map(); // wpId -> name
@@ -253,8 +208,59 @@ const main = async () => {
   } while (page <= totalPages);
   console.log(`Posts fetched: ${posts.length}`);
 
+  // Slugs are assigned over all posts, so they match those of earlier runs.
+  const usedEntrySlugs = new Set();
+  const slugged = posts.map((p) => {
+    const title = (decodeEntities(p.title?.rendered).trim() || "Untitled").slice(0, 255);
+    const slugBase = slugify(decodeURIComponent(p.slug || "") || title) || "recipe";
+    return { p, title, slug: uniqueSlug(slugBase, usedEntrySlugs) };
+  });
+  let selected = slugged;
+  if (newOnly) {
+    const { rows } = await client.query(
+      "select slug from collection_entries where client_guid = $1 and collection_id = $2",
+      [clientGuid, collectionId]
+    );
+    const existing = new Set(rows.map((r) => r.slug));
+    selected = slugged.filter((x) => !existing.has(x.slug));
+    console.log(`New posts: ${selected.length}`);
+    for (const x of selected) console.log(`  + ${x.slug}`);
+  }
+  const neededCats = new Set(selected.flatMap((x) => x.p.categories || []));
+
+  // 1) Categories -----------------------------------------------------------
+  const { data: wpCats } = await fetchJson(
+    `${API}/categories?per_page=100&_fields=id,name,slug,count,description`
+  );
+  const catMap = new Map(); // wpId -> { uuid, slug }
+  const usedCatSlugs = new Set();
+  let catCount = 0;
+  const keepExisting = newOnly
+    ? "name = categories.name" // no change, but still returns the id
+    : "name = excluded.name, description = excluded.description";
+  for (const c of wpCats) {
+    if (!c.count) continue; // skip empty terms (e.g. the "За мен" page term)
+    const name = decodeEntities(c.name).trim().slice(0, 255);
+    const slug = uniqueSlug(slugify(decodeURIComponent(c.slug) || name), usedCatSlugs);
+    if (newOnly && !neededCats.has(c.id)) continue;
+    const description = c.description
+      ? decodeEntities(stripTags(c.description)).slice(0, 1024)
+      : null;
+    const res = await client.query(
+      `insert into categories (client_guid, collection_id, name, slug, description)
+       values ($1, $2, $3, $4, $5)
+       on conflict (client_guid, collection_id, slug)
+         do update set ${keepExisting}
+       returning id`,
+      [clientGuid, collectionId, name, slug, description]
+    );
+    catMap.set(c.id, { uuid: res.rows[0].id, slug });
+    catCount++;
+  }
+  console.log(`Categories upserted: ${catCount}`);
+
   // 3) Featured media -------------------------------------------------------
-  const mediaIds = [...new Set(posts.map((p) => p.featured_media).filter(Boolean))];
+  const mediaIds = [...new Set(selected.map(({ p }) => p.featured_media).filter(Boolean))];
   const mediaMap = new Map();
   for (let i = 0; i < mediaIds.length; i += 100) {
     const chunk = mediaIds.slice(i, i + 100);
@@ -266,16 +272,12 @@ const main = async () => {
   console.log(`Featured images resolved: ${mediaMap.size}`);
 
   // 4) Entries + links ------------------------------------------------------
-  const usedEntrySlugs = new Set();
   const catFirstImage = new Map();
   let entryCount = 0;
   let withImage = 0;
   let withIngredients = 0;
 
-  for (const p of posts) {
-    const title = (decodeEntities(p.title?.rendered).trim() || "Untitled").slice(0, 255);
-    const slugBase = slugify(decodeURIComponent(p.slug || "") || title) || "recipe";
-    const slug = uniqueSlug(slugBase, usedEntrySlugs);
+  for (const { p, title, slug } of selected) {
     const excerpt =
       decodeEntities(stripTags(p.excerpt?.rendered)).trim().slice(0, 1000) || null;
     const contentHtml = p.content?.rendered || "";
@@ -326,7 +328,7 @@ const main = async () => {
       if (picture && !catFirstImage.has(cat.uuid)) catFirstImage.set(cat.uuid, picture);
     }
     entryCount++;
-    if (entryCount % 50 === 0) console.log(`  ...${entryCount}/${posts.length}`);
+    if (entryCount % 50 === 0) console.log(`  ...${entryCount}/${selected.length}`);
   }
 
   // 5) Give each category a cover image (first recipe found in it) -----------
@@ -339,17 +341,47 @@ const main = async () => {
     catImages += r.rowCount || 0;
   }
 
-  await client.end();
-
-  console.log("\n=== Import complete ===");
+  console.log("\n=== Import summary ===");
   console.log(`Categories:        ${catCount}`);
   console.log(`Category covers:   ${catImages}`);
   console.log(`Entries:           ${entryCount}`);
   console.log(`  with image:      ${withImage}`);
   console.log(`  with ingredients:${withIngredients}`);
+  return { entries: entryCount, categories: catCount };
 };
 
-main().catch((err) => {
-  console.error("Import failed:", err);
-  process.exit(1);
-});
+const main = async () => {
+  const args = process.argv.slice(2);
+  const unknown = args.filter((a) => a.startsWith("--") && !["--new-only", "--dry-run"].includes(a));
+  const tenant = args.find((a) => !a.startsWith("--"));
+  if (!tenant || unknown.length) {
+    throw new Error("Usage: import-healthywithdeni.mjs <clientGuid> [--new-only] [--dry-run]");
+  }
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL is not set");
+  const local = url.includes("localhost") || url.includes("127.0.0.1");
+  const client = new pg.Client({
+    connectionString: url,
+    ssl: local ? false : { rejectUnauthorized: false },
+  });
+  await client.connect();
+  const dryRun = args.includes("--dry-run");
+  try {
+    await client.query("begin");
+    await importRecipes({ client, tenant, newOnly: args.includes("--new-only") });
+    await client.query(dryRun ? "rollback" : "commit");
+    console.log(dryRun ? "\nDry run: nothing was written." : "\nDone.");
+  } catch (err) {
+    await client.query("rollback");
+    throw err;
+  } finally {
+    await client.end();
+  }
+};
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  main().catch((err) => {
+    console.error("Import failed:", err.message || err);
+    process.exit(1);
+  });
+}

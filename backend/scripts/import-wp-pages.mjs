@@ -23,6 +23,7 @@
  */
 import pg from "pg";
 import { randomUUID } from "node:crypto";
+import { fetchWpJson } from "./lib/wp-fetch.mjs";
 import { PAGE_KINDS, RECIPES_INTRO_WP_SLUG, buildPageComponents, buildRecipesIntro, parseArgs, planImport, planRecipesIntro, readWpMedia, readWpPage } from "./lib/wp-pages.mjs";
 
 const API = process.env.WP_API_BASE || "https://healthywithdeni.com/wp-json/wp/v2";
@@ -30,11 +31,7 @@ const HOME_SLUG = "home";
 
 const USAGE = `Usage: node --env-file=.env scripts/import-wp-pages.mjs <clientGuid> [--apply] [--publish] [--overwrite]`;
 
-const fetchJson = async (url) => {
-  const res = await fetch(url, { headers: { accept: "application/json" } });
-  if (!res.ok) throw new Error(`GET ${url} -> ${res.status}`);
-  return res.json();
-};
+const fetchJson = async (url) => (await fetchWpJson(url)).data;
 
 const fetchPage = async (wpSlug) => {
   const list = await fetchJson(`${API}/pages?slug=${encodeURIComponent(wpSlug)}&_fields=id,slug,title,content,featured_media,status`);

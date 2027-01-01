@@ -1,3 +1,4 @@
+import { retryWaitMs } from "../../lib/wp-fetch.mjs";
 import { isAllowedHost } from "./urls.mjs";
 
 export class MigrationError extends Error {
@@ -73,7 +74,10 @@ export const fetchAllowlisted = async (url, opts) => {
     }
     if (!res.ok) {
       res.body?.cancel?.().catch?.(() => {});
-      throw new MigrationError("http_status", `HTTP ${res.status} for ${current}`);
+      const error = new MigrationError("http_status", `HTTP ${res.status} for ${current}`);
+      error.status = res.status;
+      error.retryAfter = res.headers.get("retry-after");
+      throw error;
     }
     return { response: res, finalUrl: current };
   }
@@ -128,6 +132,7 @@ export const fetchJson = async (url, opts) => {
   const limits = { ...DEFAULT_LIMITS, maxBytes: 25 * 1024 * 1024, ...opts };
   const retries = opts.retries ?? 3;
   let lastErr;
+  let busy = 0;
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
       const { response } = await fetchAllowlisted(url, { ...limits, headers: { accept: "application/json" } });
@@ -137,6 +142,13 @@ export const fetchJson = async (url, opts) => {
       return { data: JSON.parse(buf.toString("utf8")), headers: response.headers };
     } catch (err) {
       lastErr = err;
+      // Rate limited: wait much longer, and do not spend one of the ordinary attempts.
+      if (err.status === 429 && busy < 5) {
+        busy++;
+        attempt--;
+        await new Promise((r) => setTimeout(r, retryWaitMs(busy, err.retryAfter, (opts.retryDelayMs ?? 500) * 10)));
+        continue;
+      }
       const fatal = err instanceof MigrationError && ["host_not_allowed", "bad_scheme", "bad_content_type"].includes(err.code);
       if (fatal || attempt === retries) break;
       await new Promise((r) => setTimeout(r, (opts.retryDelayMs ?? 500) * attempt));
