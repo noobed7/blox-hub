@@ -9,6 +9,7 @@ export const COMPONENT_DEFAULTS: Record<ComponentType, Record<string, unknown>> 
     header: {
         title: "My Blog",
         logo: "",
+        titleLink: "/",
         titleSize: "xl",
         titleFont: "heading",
         titleColor: "#111111",

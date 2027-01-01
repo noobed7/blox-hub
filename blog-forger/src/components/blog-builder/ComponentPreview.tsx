@@ -34,6 +34,7 @@ import { mergeWithDefaults, applyBinding, type StyleProps, type DataContext } fr
 import { Youtube, Linkedin, Link2, Megaphone, Calendar } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Image as ImageIcon } from "lucide-react";
+import { safeHref } from "@/lib/links";
 
 /** Picks dark or light text so copy stays readable on an author-chosen background colour. */
 const readableOn = (bg?: string): { fg: string; soft: string } | null => {
@@ -271,6 +272,8 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
           const titleFont = (props.titleFont as string) || 'heading';
           const titleColor = (props.titleColor as string) || 'hsl(var(--foreground))';
           const titleAlign = (props.titleAlign as string) || 'left';
+          // Where the logo and title link to; unset or unsafe values mean the home page.
+          const titleLink = safeHref(props.titleLink);
           const logoSize = (props.logoSize as string) || 'md';
           const bgColor = (props.backgroundColor as string) || 'hsl(var(--background))';
           const showMenu = (props.showMenu as boolean) ?? true;
@@ -341,15 +344,19 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                   className={`flex flex-1 items-center gap-3 min-w-0 px-2 ${alignClasses[titleAlign]}`}
                 >
                   {props.logo && (
-                    <img 
-                      src={props.logo as string} 
-                      alt={(props.title as string) || 'Logo'}
-                      className={`${logoSizes[logoSize]} w-auto object-contain flex-shrink-0`}
-                    />
+                    <a href={titleLink} onClick={(e) => e.preventDefault()} className="flex flex-shrink-0 items-center" aria-label={(props.title as string) || 'Logo'}>
+                      <img 
+                        src={props.logo as string} 
+                        alt={(props.title as string) || 'Logo'}
+                        className={`${logoSizes[logoSize]} w-auto object-contain flex-shrink-0`}
+                      />
+                    </a>
                   )}
                   {props.title && (
-                    <span 
-                      className={cn(sizeClasses[titleSize], titleWeightClass, titleWrap ? "break-words" : "truncate", titleWrap && titleAlign === 'center' && "text-center")}
+                    <a 
+                      href={titleLink}
+                      onClick={(e) => e.preventDefault()}
+                      className={cn("min-w-0", sizeClasses[titleSize], titleWeightClass, titleWrap ? "break-words" : "truncate", titleWrap && titleAlign === 'center' && "text-center")}
                       style={{ 
                         fontFamily: fontFamilies[titleFont],
                         color: titleColor,
@@ -357,7 +364,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                       }}
                     >
                       {props.title as string}
-                    </span>
+                    </a>
                   )}
                   {!props.logo && !props.title && (
                     <span 

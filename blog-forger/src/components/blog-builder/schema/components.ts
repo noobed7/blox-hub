@@ -67,6 +67,7 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
     defaults: {
       title: "My Blog",
       logo: "",
+      titleLink: "/",
       titleSize: "xl",
       titleFont: "heading",
       titleColor: "#111111",
@@ -93,6 +94,7 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
     fields: [
       { key: "title", label: "Blog name", control: "text" },
       { key: "logo", label: "Logo", control: "image" },
+      { key: "titleLink", label: "Logo and name link to", control: "text", placeholder: "/ or https://..." },
       { key: "titleSize", label: "Title size", control: "select", options: TITLE_SIZE },
       { key: "titleFont", label: "Title font", control: "select", options: FONT_FAMILY },
       { key: "titleColor", label: "Title color", control: "color" },
