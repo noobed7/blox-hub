@@ -97,15 +97,43 @@ export type PublicRoute =
  * Resolves a set of URL segments against the tenant's static pages and
  * collections. Order: static page > archive base > category archive > entry.
  */
+const safeDecode = (s: string): string => {
+    try {
+        return decodeURIComponent(s);
+    } catch {
+        return s;
+    }
+};
+
+/** Candidate spellings of a URL segment: decoded first, then percent-encoded,
+ *  so legacy slugs stored either as Unicode or as "%D0%..." keep resolving. */
+const slugCandidates = (segment: string): string[] => {
+    const decoded = safeDecode(segment);
+    return [...new Set([decoded, encodeURIComponent(decoded), segment])];
+};
+
+const firstMatch = async <T>(
+    segment: string,
+    lookup: (slug: string) => Promise<T | undefined | null>
+): Promise<T | undefined> => {
+    for (const candidate of slugCandidates(segment)) {
+        const hit = await lookup(candidate);
+        if (hit) return hit;
+    }
+    return undefined;
+};
+
 export const resolvePublicRoute = cache(
-    async (segments: string[], pageNum: number): Promise<PublicRoute> => {
+    async (rawSegments: string[], pageNum: number): Promise<PublicRoute> => {
         const { clientGuid } = await resolveHostClient();
         if (!clientGuid) return { kind: "notfound" };
 
-        const fullSlug = segments.join("/");
+        const segments = rawSegments.map(safeDecode);
 
         // 1. Static published page by exact slug.
-        const staticPage = await pageRepository.getPublicBySlug(fullSlug, clientGuid);
+        const staticPage = await firstMatch(rawSegments.join("/"), (slug) =>
+            pageRepository.getPublicBySlug(slug, clientGuid)
+        );
         if (staticPage) {
             return { kind: "page", pageId: staticPage.id };
         }
@@ -133,10 +161,8 @@ export const resolvePublicRoute = cache(
             collection.hasCategories &&
             segments[1] === collection.categoryBasePath
         ) {
-            const category = await categoryRepository.getBySlug(
-                segments[2],
-                clientGuid,
-                collection.id
+            const category = await firstMatch(rawSegments[2], (slug) =>
+                categoryRepository.getBySlug(slug, clientGuid, collection.id)
             );
             if (!category) return { kind: "notfound" };
             return {
@@ -150,11 +176,8 @@ export const resolvePublicRoute = cache(
 
         // /basePath/slug -> single entry
         if (segments.length === 2) {
-            const entry = await entryRepository.getBySlug(
-                collection.id,
-                segments[1],
-                clientGuid,
-                ENTRY_STATUS.PUBLISHED
+            const entry = await firstMatch(rawSegments[1], (slug) =>
+                entryRepository.getBySlug(collection.id, slug, clientGuid, ENTRY_STATUS.PUBLISHED)
             );
             if (!entry) return { kind: "notfound" };
             return {

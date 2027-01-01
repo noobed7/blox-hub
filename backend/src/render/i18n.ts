@@ -1,0 +1,133 @@
+/**
+ * Public-site localisation: language resolution, built-in UI strings (English
+ * and Bulgarian) and settings-driven date formatting. Pure and serialisable so
+ * it can be used by server and client components alike.
+ */
+
+export type PublicLanguage = "en" | "bg";
+
+export interface PublicI18n {
+    language: PublicLanguage;
+    timezone: string;
+    dateFormat: string;
+}
+
+export const DEFAULT_DATE_FORMAT = "MMMM d, yyyy";
+
+export const normalizeLanguage = (value?: string | null): PublicLanguage => {
+    const base = (value ?? "").trim().toLowerCase().split(/[-_]/)[0];
+    return base === "bg" ? "bg" : "en";
+};
+
+export const isValidTimeZone = (tz?: string | null): tz is string => {
+    if (!tz) return false;
+    try {
+        new Intl.DateTimeFormat("en", { timeZone: tz });
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+export const resolveI18n = (
+    settings?: { language?: string | null; timezone?: string | null; dateFormat?: string | null } | null
+): PublicI18n => ({
+    language: normalizeLanguage(settings?.language),
+    timezone: isValidTimeZone(settings?.timezone) ? settings!.timezone! : "UTC",
+    dateFormat: settings?.dateFormat?.trim() || DEFAULT_DATE_FORMAT,
+});
+
+export const DEFAULT_I18N: PublicI18n = resolveI18n(null);
+
+const STRINGS = {
+    en: {
+        previous: "Previous",
+        nextPage: "Next Page",
+        loadMore: "Load More",
+        yes: "Yes",
+        no: "No",
+        comments: "Comments",
+        loadingComments: "Loading comments…",
+        beFirstToComment: "Be the first to comment.",
+        leaveComment: "Leave a comment",
+        name: "Name",
+        email: "Email",
+        yourComment: "Your comment",
+        postComment: "Post comment",
+        fillAll: "Please fill in your name, email and comment.",
+        commentThanks: "Thanks! Your comment was submitted and is awaiting moderation.",
+        commentError: "Something went wrong. Please try again.",
+        searchShort: "Type at least 2 characters...",
+        searchStart: "Start typing to search...",
+        searching: "Searching...",
+        searchError: "Search is unavailable right now. Please try again.",
+        searchEmpty: "No results found for",
+        searchPlaceholder: "Search...",
+    },
+    bg: {
+        previous: "Назад",
+        nextPage: "Следваща страница",
+        loadMore: "Зареди още",
+        yes: "Да",
+        no: "Не",
+        comments: "Коментари",
+        loadingComments: "Зареждане на коментари…",
+        beFirstToComment: "Бъдете първият, който коментира.",
+        leaveComment: "Оставете коментар",
+        name: "Име",
+        email: "Имейл",
+        yourComment: "Вашият коментар",
+        postComment: "Публикувай коментар",
+        fillAll: "Моля, попълнете име, имейл и коментар.",
+        commentThanks: "Благодарим! Коментарът ви е изпратен и очаква одобрение.",
+        commentError: "Възникна грешка. Моля, опитайте отново.",
+        searchShort: "Въведете поне 2 символа...",
+        searchStart: "Започнете да пишете, за да търсите...",
+        searching: "Търсене...",
+        searchError: "Търсенето не е достъпно в момента. Моля, опитайте отново.",
+        searchEmpty: "Няма намерени резултати за",
+        searchPlaceholder: "Търсене...",
+    },
+} as const;
+
+export type StringKey = keyof (typeof STRINGS)["en"];
+
+export const t = (i18n: PublicI18n | undefined, key: StringKey): string =>
+    (STRINGS[i18n?.language ?? "en"] ?? STRINGS.en)[key] ?? STRINGS.en[key];
+
+const TOKEN = /'([^']*)'|yyyy|yy|MMMM|MMM|MM|M|dd|d/g;
+
+/**
+ * Format a date using the tenant's pattern (date-fns style tokens: yyyy, yy,
+ * MMMM, MMM, MM, M, dd, d; 'quoted' literals) in the tenant's timezone and
+ * language. Returns "" for invalid input.
+ */
+export const formatDate = (iso: string | Date | null | undefined, i18n: PublicI18n = DEFAULT_I18N): string => {
+    if (!iso) return "";
+    const d = iso instanceof Date ? iso : new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    const locale = i18n.language === "bg" ? "bg-BG" : "en-US";
+    const part = (opts: Intl.DateTimeFormatOptions, type: Intl.DateTimeFormatPartTypes) =>
+        new Intl.DateTimeFormat(locale, { timeZone: i18n.timezone, ...opts })
+            .formatToParts(d)
+            .find((p) => p.type === type)?.value ?? "";
+    const render = (pattern: string) =>
+        pattern.replace(TOKEN, (m, literal?: string) => {
+            if (literal !== undefined) return literal || "'";
+            switch (m) {
+                case "yyyy": return part({ year: "numeric" }, "year");
+                case "yy": return part({ year: "2-digit" }, "year");
+                case "MMMM": return part({ month: "long", day: "numeric" }, "month");
+                case "MMM": return part({ month: "short", day: "numeric" }, "month");
+                case "MM": return part({ month: "2-digit" }, "month");
+                case "M": return part({ month: "numeric" }, "month");
+                case "dd": return part({ day: "2-digit" }, "day");
+                default: return part({ day: "numeric" }, "day");
+            }
+        });
+    try {
+        return render(i18n.dateFormat);
+    } catch {
+        return render(DEFAULT_DATE_FORMAT);
+    }
+};

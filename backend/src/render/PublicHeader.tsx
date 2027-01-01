@@ -3,9 +3,12 @@
 import { useState, useEffect } from "react";
 import { Menu, Search, X } from "lucide-react";
 import { cn } from "./cn";
+import { SearchResults, useSiteSearch } from "./useSiteSearch";
+import { t, type PublicI18n } from "./i18n";
 
 interface PublicHeaderProps {
     props: Record<string, unknown>;
+    i18n?: PublicI18n;
 }
 
 /**
@@ -13,10 +16,11 @@ interface PublicHeaderProps {
  * otherwise server-rendered ComponentPreview so only this small piece ships to
  * the browser as a client component.
  */
-export const PublicHeader = ({ props }: PublicHeaderProps) => {
+export const PublicHeader = ({ props, i18n }: PublicHeaderProps) => {
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
+    const search = useSiteSearch(searchOpen ? searchQuery : '');
 
     useEffect(() => {
         const handleEscape = (e: KeyboardEvent) => {
@@ -232,7 +236,7 @@ export const PublicHeader = ({ props }: PublicHeaderProps) => {
                             <Search className="h-5 w-5 flex-shrink-0" style={{ color: 'hsl(var(--foreground) / 0.4)' }} />
                             <input
                                 type="text"
-                                placeholder="Search blog posts, recipes, articles..."
+                                placeholder={t(i18n, "searchPlaceholder")}
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                                 autoFocus
@@ -249,20 +253,13 @@ export const PublicHeader = ({ props }: PublicHeaderProps) => {
                         </div>
 
                         <div className="p-4 max-h-96 overflow-y-auto">
-                            {searchQuery.trim() === '' ? (
-                                <div className="text-center py-12">
-                                    <Search className="h-12 w-12 mx-auto mb-4 opacity-20" style={{ color: 'hsl(var(--foreground))' }} />
-                                    <p className="text-sm" style={{ color: 'hsl(var(--foreground) / 0.5)' }}>
-                                        Start typing to search...
-                                    </p>
-                                </div>
-                            ) : (
-                                <div className="text-center py-12">
-                                    <p className="text-sm" style={{ color: 'hsl(var(--foreground) / 0.5)' }}>
-                                        No results found for &quot;{searchQuery}&quot;
-                                    </p>
-                                </div>
-                            )}
+                            <SearchResults
+                                results={search.results}
+                                state={search.state}
+                                term={search.term}
+                                onNavigate={() => setSearchOpen(false)}
+                                i18n={i18n}
+                            />
                         </div>
                     </div>
                 </div>

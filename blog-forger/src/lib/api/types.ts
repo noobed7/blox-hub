@@ -128,6 +128,8 @@ export type CommentStatus = "approved" | "pending" | "spam";
 export interface CommentRecord {
   id: string;
   pageId: string;
+  /** Set when the comment belongs to a collection entry; postTitle is then the entry title. */
+  entryId?: string | null;
   postTitle: string;
   author: string;
   email: string;

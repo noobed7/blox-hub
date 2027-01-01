@@ -1,4 +1,5 @@
 import type { ComponentType } from "../types";
+import { formatDate, t, type PublicI18n } from "../i18n";
 
 /**
  * Data-binding model (mirror of the admin builder's schema/binding.ts). A
@@ -154,21 +155,15 @@ export interface DataContext {
     };
     page?: number;
     results?: Record<string, QueryResultView>;
+    /** Tenant language/timezone/date format for localised output. */
+    i18n?: PublicI18n;
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
     typeof v === "object" && v !== null && !Array.isArray(v);
 
-export const formatEntryDate = (iso: string | null): string => {
-    if (!iso) return "";
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return "";
-    return new Intl.DateTimeFormat("en-US", {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-    }).format(d);
-};
+export const formatEntryDate = (iso: string | null, i18n?: PublicI18n): string =>
+    formatDate(iso, i18n);
 
 const fieldValue = (entry: DataEntryView, field?: string): unknown => {
     if (!field) return undefined;
@@ -191,7 +186,7 @@ const entryImage = (entry: DataEntryView, imageField: string): string => {
     return "";
 };
 
-const entryToRecipe = (entry: DataEntryView, imageField: string) => ({
+const entryToRecipe = (entry: DataEntryView, imageField: string, i18n?: PublicI18n) => ({
     id: entry.id,
     title: entry.title,
     excerpt: entry.excerpt ?? "",
@@ -200,7 +195,7 @@ const entryToRecipe = (entry: DataEntryView, imageField: string) => ({
     prepTime: (entry.data.prepTime as string) ?? "",
     cookTime: (entry.data.cookTime as string) ?? "",
     servings: (entry.data.servings as string) ?? "",
-    date: formatEntryDate(entry.publishedOn),
+    date: formatEntryDate(entry.publishedOn, i18n),
     link: entry.url,
 });
 
@@ -216,8 +211,8 @@ const categoryToTag = (cat: DataCategoryView) => ({
     link: cat.url,
 });
 
-const coerceScalar = (v: unknown): string =>
-    typeof v === "boolean" ? (v ? "Yes" : "No") : String(v);
+const coerceScalar = (v: unknown, i18n?: PublicI18n): string =>
+    typeof v === "boolean" ? t(i18n, v ? "yes" : "no") : String(v);
 
 const toListItems = (v: unknown): { text: string }[] | undefined =>
     Array.isArray(v)
@@ -271,21 +266,21 @@ export function applyBinding(
             } else if (t.accepts === "image") {
                 setDeep(props, t.prop, typeof v === "string" ? v : String(v));
             } else {
-                setDeep(props, t.prop, coerceScalar(v));
+                setDeep(props, t.prop, coerceScalar(v, ctx.i18n));
             }
         }
         if (component.type === "image-block" && map.src && !props.alt) {
             props.alt = entry.title;
         }
         if (component.type === "post-meta") {
-            if (entry.publishedOn) props.date = formatEntryDate(entry.publishedOn);
+            if (entry.publishedOn) props.date = formatEntryDate(entry.publishedOn, ctx.i18n);
             if (entry.categories[0]) props.category = entry.categories[0].name;
         }
         return props;
     }
 
     if (component.type === "post-meta" && ctx.entry) {
-        if (ctx.entry.publishedOn) props.date = formatEntryDate(ctx.entry.publishedOn);
+        if (ctx.entry.publishedOn) props.date = formatEntryDate(ctx.entry.publishedOn, ctx.i18n);
         if (ctx.entry.categories[0]) props.category = ctx.entry.categories[0].name;
         return props;
     }
@@ -298,10 +293,10 @@ export function applyBinding(
         switch (component.type) {
             case "recipe-grid":
             case "recipe-list":
-                props.recipes = result.entries.map((e) => entryToRecipe(e, imageField));
+                props.recipes = result.entries.map((e) => entryToRecipe(e, imageField, ctx.i18n));
                 break;
             case "blog-list":
-                props.posts = result.entries.map((e) => entryToRecipe(e, imageField));
+                props.posts = result.entries.map((e) => entryToRecipe(e, imageField, ctx.i18n));
                 break;
             case "popular-recipes":
                 props.recipes = result.entries.map((e) => ({

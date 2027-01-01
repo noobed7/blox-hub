@@ -1,6 +1,8 @@
 import { BadRequestError, NotFoundError } from "../lib/errors";
 import { logger } from "../lib/logger";
 import { commentRepository } from "../repository/commentRepository";
+import { entryRepository } from "../repository/entryRepository";
+import { ENTRY_STATUS } from "../constants/entryStatus";
 import { pageRepository } from "../repository/pageRepository";
 import { settingsRepository } from "../repository/settingsRepository";
 import { CreateCommentInput, CreateReplyInput } from "../types/comment";
@@ -44,6 +46,16 @@ export const commentService = {
             throw new NotFoundError("Page not found");
         }
 
+        const entryId = input.entryId ?? null;
+        let title = page.title;
+        if (entryId) {
+            const entry = await entryRepository.getById(entryId, clientGuid);
+            if (!entry || entry.status !== ENTRY_STATUS.PUBLISHED) {
+                throw new NotFoundError("Entry not found");
+            }
+            title = entry.title;
+        }
+
         if (input.parentId) {
             const parent = await commentRepository.getById(input.parentId, clientGuid);
             if (!parent) {
@@ -55,6 +67,9 @@ export const commentService = {
             if (parent.pageId !== input.pageId) {
                 throw new BadRequestError("Parent comment belongs to a different page");
             }
+            if ((parent.entryId ?? null) !== entryId) {
+                throw new BadRequestError("Parent comment belongs to a different thread");
+            }
         }
 
         const status = await resolveInitialCommentStatus(input.email, clientGuid);
@@ -62,6 +77,7 @@ export const commentService = {
         const comment = await commentRepository.insert({
             clientGuid,
             pageId: input.pageId,
+            entryId,
             author: input.author,
             email: input.email,
             content: input.content,
@@ -73,7 +89,7 @@ export const commentService = {
             { clientGuid, commentId: comment.id, pageId: input.pageId, status },
             "Comment created"
         );
-        return toCommentDetail(comment, page.title);
+        return toCommentDetail(comment, title);
     },
 
     createAdminReply: async (parentId: string, input: CreateReplyInput, clientGuid: string) => {
@@ -90,9 +106,16 @@ export const commentService = {
             throw new NotFoundError("Page not found");
         }
 
+        let title = page.title;
+        if (parent.entryId) {
+            const entry = await entryRepository.getById(parent.entryId, clientGuid);
+            if (entry) title = entry.title;
+        }
+
         const reply = await commentRepository.insert({
             clientGuid,
             pageId: parent.pageId,
+            entryId: parent.entryId,
             author: "Admin",
             email: "",
             content: input.content,
@@ -101,7 +124,7 @@ export const commentService = {
         });
 
         logger.info({ clientGuid, replyId: reply.id, parentId }, "Admin reply created");
-        return toCommentDetail(reply, page.title);
+        return toCommentDetail(reply, title);
     },
 
     listComments: async (
@@ -119,12 +142,25 @@ export const commentService = {
         const pageIds = [...new Set([...rows, ...replies].map(r => r.pageId))];
         const pageTitles = await pageRepository.getTitlesByIds(pageIds, clientGuid);
 
+        const entryIds = [
+            ...new Set(
+                [...rows, ...replies]
+                    .map(r => r.entryId)
+                    .filter((id): id is string => Boolean(id))
+            ),
+        ];
+        const entryTitles = await entryRepository.getTitlesByIds(entryIds, clientGuid);
+        const titleFor = (r: { pageId: string; entryId: string | null }) =>
+            (r.entryId ? entryTitles.get(r.entryId) : undefined) ??
+            pageTitles.get(r.pageId) ??
+            "Unknown";
+
         const comments = rows.map(row => {
             const childReplies = replies
                 .filter(r => r.parentId === row.id)
-                .map(r => toCommentDetail(r, pageTitles.get(r.pageId) ?? "Unknown"));
+                .map(r => toCommentDetail(r, titleFor(r)));
 
-            return toCommentDetail(row, pageTitles.get(row.pageId) ?? "Unknown", childReplies);
+            return toCommentDetail(row, titleFor(row), childReplies);
         });
 
         const counts = await commentRepository.countByStatus(clientGuid);
@@ -183,16 +219,23 @@ export const commentService = {
         return deleted;
     },
 
-    listPublicComments: async (pageId: string, clientGuid: string) => {
+    listPublicComments: async (pageId: string, clientGuid: string, entryId?: string) => {
         const page = await pageRepository.getById(pageId, clientGuid);
         if (!page) {
             throw new NotFoundError("Page not found");
         }
 
-        const rows = await commentRepository.listApprovedByPage(pageId, clientGuid);
+        if (entryId) {
+            const entry = await entryRepository.getById(entryId, clientGuid);
+            if (!entry || entry.status !== ENTRY_STATUS.PUBLISHED) {
+                throw new NotFoundError("Entry not found");
+            }
+        }
+
+        const rows = await commentRepository.listApprovedByPage(pageId, clientGuid, entryId);
         const tree = buildPublicCommentTree(rows);
 
-        logger.info({ clientGuid, pageId, count: rows.length }, "Public comments listed");
+        logger.info({ clientGuid, pageId, entryId, count: rows.length }, "Public comments listed");
         return tree;
     },
 };

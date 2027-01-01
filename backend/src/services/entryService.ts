@@ -1,3 +1,4 @@
+import { commentRepository } from "@/repository/commentRepository";
 import { entryRepository } from "@/repository/entryRepository";
 import { collectionRepository } from "@/repository/collectionRepository";
 import { categoryRepository } from "@/repository/categoryRepository";
@@ -202,10 +203,13 @@ export const entryService = {
     },
 
     deleteEntry: async (id: string, clientGuid: string) => {
-        const deleted = await entryRepository.delete(id, clientGuid);
-        if (!deleted) {
-            throw new NotFoundError("Entry not found");
-        }
+        await withTransaction(async (tx) => {
+            await commentRepository.deleteByEntryId(id, clientGuid, tx);
+            const deleted = await entryRepository.delete(id, clientGuid, tx);
+            if (!deleted) {
+                throw new NotFoundError("Entry not found");
+            }
+        });
         logger.info({ clientGuid, entryId: id }, "Entry deleted");
     },
 

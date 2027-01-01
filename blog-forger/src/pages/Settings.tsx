@@ -231,6 +231,7 @@ const Settings = () => {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="en">English</SelectItem>
+                        <SelectItem value="bg">Bulgarian (Български)</SelectItem>
                         <SelectItem value="es">Spanish</SelectItem>
                         <SelectItem value="fr">French</SelectItem>
                         <SelectItem value="de">German</SelectItem>
@@ -249,6 +250,7 @@ const Settings = () => {
                         <SelectItem value="America/Los_Angeles">Pacific Time (PST)</SelectItem>
                         <SelectItem value="America/New_York">Eastern Time (EST)</SelectItem>
                         <SelectItem value="Europe/Paris">Central European (CET)</SelectItem>
+                        <SelectItem value="Europe/Sofia">Eastern European - Sofia (EET)</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>

@@ -150,7 +150,10 @@ export default async function PublicSlugPage({ params, searchParams }: PageParam
         <PublicPage
             components={components}
             theme={template.theme}
-            pageId={template.id}
+            // Only entry pages get a comment thread (keyed per entry); archive
+            // and category pages must not share one.
+            pageId={route.kind === "entry" ? template.id : undefined}
+            entryId={route.kind === "entry" ? route.entry?.id : undefined}
             dataContext={dataContext}
         />
     );

@@ -95,6 +95,7 @@ export const commentRepository = {
     listApprovedByPage: async (
         pageId: string,
         clientGuid: string,
+        entryId?: string | null,
         tx?: DbOrTx
     ): Promise<CommentRow[]> => {
         const client = tx ?? db;
@@ -103,6 +104,9 @@ export const commentRepository = {
             .where(and(
                 eq(commentsTable.clientGuid, clientGuid),
                 eq(commentsTable.pageId, pageId),
+                entryId
+                    ? eq(commentsTable.entryId, entryId)
+                    : isNull(commentsTable.entryId),
                 eq(commentsTable.status, "approved")
             ))
             .orderBy(commentsTable.createdOn)
@@ -158,6 +162,20 @@ export const commentRepository = {
             ))
             .returning();
         return deleted ?? null;
+    },
+
+    deleteByEntryId: async (
+        entryId: string,
+        clientGuid: string,
+        tx?: DbOrTx
+    ): Promise<void> => {
+        const client = tx ?? db;
+        await client
+            .delete(commentsTable)
+            .where(and(
+                eq(commentsTable.entryId, entryId),
+                eq(commentsTable.clientGuid, clientGuid)
+            ));
     },
 
     countByStatus: async (clientGuid: string, tx?: DbOrTx): Promise<Record<string, number>> => {

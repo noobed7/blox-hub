@@ -48,7 +48,9 @@ const SafeImage = ({
 };
 import { StyledBlock } from "./StyledBlock";
 import { PublicComments } from "./PublicComments";
+import { t } from "./i18n";
 import { PublicHeader } from "./PublicHeader";
+import { SearchBar } from "./SearchBar";
 import { mergeWithDefaults, applyBinding, type StyleProps, type DataContext } from "./schema";
 
 const SOCIAL_ICON_MAP: Record<string, LucideIcon> = {
@@ -78,6 +80,8 @@ interface ComponentPreviewProps {
     component: BlogComponent;
     /** When set, a comments-section renders live comments for this page. */
     pageId?: string;
+    /** Collection entry id; scopes live comments to that entry. */
+    entryId?: string;
     /** Data-binding context (current entry/category + prefetched query results). */
     dataContext?: DataContext;
 }
@@ -87,7 +91,7 @@ interface ComponentPreviewProps {
  * ComponentPreview (minus the drag-and-drop editing chrome) so a published page
  * looks identical to its preview.
  */
-export const ComponentPreview = ({ component, pageId, dataContext }: ComponentPreviewProps) => {
+export const ComponentPreview = ({ component, pageId, entryId, dataContext }: ComponentPreviewProps) => {
     const { type } = component;
     const merged = mergeWithDefaults(type, component.props);
     const props = applyBinding({ id: component.id, type, props: merged }, dataContext);
@@ -95,7 +99,7 @@ export const ComponentPreview = ({ component, pageId, dataContext }: ComponentPr
     const renderComponent = () => {
         switch (type) {
             case 'header':
-                return <PublicHeader props={props} />;
+                return <PublicHeader props={props} i18n={dataContext?.i18n} />;
 
             case 'hero': {
                 const heroAlign = (props.alignment as string) || 'center';
@@ -454,19 +458,11 @@ export const ComponentPreview = ({ component, pageId, dataContext }: ComponentPr
 
             case 'search-bar':
                 return (
-                    <div className="p-4 max-w-md mx-auto">
-                        <div className="relative">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input
-                                placeholder={(props.placeholder as string) || 'Search...'}
-                                className={cn(
-                                    "pl-10",
-                                    props.style === 'rounded' && "rounded-full",
-                                    props.style === 'boxed' && "rounded-none"
-                                )}
-                            />
-                        </div>
-                    </div>
+                    <SearchBar
+                        i18n={dataContext?.i18n}
+                        placeholder={props.placeholder as string | undefined}
+                        style={props.style as string | undefined}
+                    />
                 );
 
             case 'social-links': {
@@ -494,35 +490,12 @@ export const ComponentPreview = ({ component, pageId, dataContext }: ComponentPr
             }
 
             case 'comments-section': {
-                const commentTitle = (props.title as string) || 'Comments';
+                // Only real threads are shown publicly; category and archive
+                // templates have no target, so the block is omitted there.
+                if (!pageId) return null;
+                const commentTitle = (props.title as string) || t(dataContext?.i18n, 'comments');
                 const showAvatar = (props.showAvatar as boolean) ?? true;
-                const commentItems = (props.comments as { author: string; timeAgo: string; content: string }[]) || [];
-                if (pageId) {
-                    return <PublicComments pageId={pageId} title={commentTitle} showAvatar={showAvatar} />;
-                }
-                return (
-                    <div className="p-4 space-y-4">
-                        <h4 className="font-semibold text-foreground">{commentTitle} ({commentItems.length})</h4>
-                        <div className="space-y-3">
-                            {commentItems.map((comment, i) => (
-                                <div key={i} className="flex gap-3 p-3 bg-muted/30 rounded-lg">
-                                    {showAvatar && (
-                                        <div className="w-8 h-8 rounded-full bg-muted flex-shrink-0 flex items-center justify-center">
-                                            <User className="h-4 w-4 text-muted-foreground" />
-                                        </div>
-                                    )}
-                                    <div className="flex-1">
-                                        <div className="flex items-center gap-2">
-                                            <span className="text-sm font-medium">{comment.author}</span>
-                                            <span className="text-xs text-muted-foreground">{comment.timeAgo}</span>
-                                        </div>
-                                        <p className="text-sm text-muted-foreground mt-1">{comment.content}</p>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                );
+                return <PublicComments pageId={pageId} entryId={entryId} title={commentTitle} showAvatar={showAvatar} i18n={dataContext?.i18n} />;
             }
 
             case 'divider':
@@ -810,20 +783,20 @@ export const ComponentPreview = ({ component, pageId, dataContext }: ComponentPr
                                 href={prevDisabled ? undefined : pageHref(currentPage - 1)}
                                 className={cn("px-4 py-2 rounded hover:bg-muted", prevDisabled && "pointer-events-none opacity-50")}
                             >
-                                Previous
+                                {t(dataContext?.i18n, 'previous')}
                             </a>
                         )}
                         {paginationStyle === 'numbers' && showPageNums && renderPageNumbers()}
                         {paginationStyle === 'load-more' ? (
                             <a href={nextDisabled ? undefined : pageHref(currentPage + 1)}>
-                                <Button variant="outline" disabled={nextDisabled}>Load More</Button>
+                                <Button variant="outline" disabled={nextDisabled}>{t(dataContext?.i18n, 'loadMore')}</Button>
                             </a>
                         ) : (
                             <a
                                 href={nextDisabled ? undefined : pageHref(currentPage + 1)}
                                 className={cn("px-4 py-2 rounded hover:bg-muted", nextDisabled && "pointer-events-none opacity-50")}
                             >
-                                Next Page
+                                {t(dataContext?.i18n, 'nextPage')}
                             </a>
                         )}
                     </div>
@@ -851,7 +824,7 @@ export const ComponentPreview = ({ component, pageId, dataContext }: ComponentPr
                             {leftContent.length > 0 && (
                                 <div className="space-y-2">
                                     {leftContent.map((nested) => (
-                                        <ComponentPreview key={nested.id} component={nested} pageId={pageId} dataContext={dataContext} />
+                                        <ComponentPreview key={nested.id} component={nested} pageId={pageId} entryId={entryId} dataContext={dataContext} />
                                     ))}
                                 </div>
                             )}
@@ -860,7 +833,7 @@ export const ComponentPreview = ({ component, pageId, dataContext }: ComponentPr
                             {rightContent.length > 0 && (
                                 <div className="space-y-2">
                                     {rightContent.map((nested) => (
-                                        <ComponentPreview key={nested.id} component={nested} pageId={pageId} dataContext={dataContext} />
+                                        <ComponentPreview key={nested.id} component={nested} pageId={pageId} entryId={entryId} dataContext={dataContext} />
                                     ))}
                                 </div>
                             )}

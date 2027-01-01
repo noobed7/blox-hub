@@ -28,8 +28,13 @@ export const GET = publicTenantApiHandler(async (
         throw new BadRequestError('pageId must be a valid UUID');
     }
 
-    requestLogger.info({ pageId }, 'Listing public comments');
-    const comments = await commentService.listPublicComments(pageId, clientGuid);
+    const entryId = searchParams.get('entryId') ?? undefined;
+    if (entryId && !isUuid(entryId)) {
+        throw new BadRequestError('entryId must be a valid UUID');
+    }
+
+    requestLogger.info({ pageId, entryId }, 'Listing public comments');
+    const comments = await commentService.listPublicComments(pageId, clientGuid, entryId);
 
     return NextResponse.json({ comments });
 });
@@ -55,7 +60,7 @@ export const POST = publicTenantApiHandler(async (
         throw new BadRequestError('Invalid request body');
     }
 
-    requestLogger.info({ pageId: parseResult.data.pageId }, 'Creating public comment');
+    requestLogger.info({ pageId: parseResult.data.pageId, entryId: parseResult.data.entryId }, 'Creating public comment');
     const comment = await commentService.submitPublicComment(parseResult.data, clientGuid);
 
     return NextResponse.json(comment, { status: 201 });

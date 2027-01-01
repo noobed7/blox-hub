@@ -3,6 +3,7 @@ import type { CommentDetail, PublicCommentDetail } from "@/types/comment";
 type CommentRow = {
     id: string;
     pageId: string;
+    entryId?: string | null;
     author: string;
     email: string;
     content: string;
@@ -19,6 +20,7 @@ export const toCommentDetail = (
 ): CommentDetail => ({
     id: row.id,
     pageId: row.pageId,
+    entryId: row.entryId ?? null,
     postTitle,
     author: row.author,
     email: row.email,

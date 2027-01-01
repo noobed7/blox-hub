@@ -3,6 +3,7 @@ import { COMMENT_STATUS } from "@/constants/commentStatus";
 
 export const createCommentSchema = z.object({
     pageId: z.uuid(),
+    entryId: z.uuid().optional(),
     author: z.string().min(1).max(255),
     email: z.email().max(255),
     content: z.string().min(1).max(1000),
@@ -24,6 +25,7 @@ export type CreateReplyInput = z.infer<typeof createReplySchema>;
 export type CommentDetail = {
     id: string;
     pageId: string;
+    entryId: string | null;
     postTitle: string;
     author: string;
     email: string;

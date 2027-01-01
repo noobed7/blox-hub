@@ -1,4 +1,5 @@
-import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, ilike, or } from "drizzle-orm";
+import { collectionsTable } from "@/db/index";
 import db, { DbOrTx } from "@/db";
 import { collectionEntriesTable, entryCategoriesTable } from "@/db/index";
 import { EntryStatus } from "@/constants/entryStatus";
@@ -26,7 +27,45 @@ const orderColumn = (key: ListEntriesOptions["orderBy"]) => {
     }
 };
 
+/** Escapes LIKE/ILIKE wildcards so user input is matched literally. */
+const escapeLike = (value: string) => value.replace(/[\\%_]/g, (c) => `\\${c}`);
+
 export const entryRepository = {
+    searchPublished: async (clientGuid: string, term: string, limit: number) => {
+        // ILIKE only folds ASCII when the database uses the C/POSIX locale, so
+        // also match lower/upper/capitalised variants built in JS (Cyrillic).
+        const lower = term.toLocaleLowerCase("bg");
+        const upper = term.toLocaleUpperCase("bg");
+        const [first = "", ...rest] = [...lower];
+        const capitalised = first.toLocaleUpperCase("bg") + rest.join("");
+        const patterns = [...new Set([term, lower, upper, capitalised])].map(
+            (v) => `%${escapeLike(v)}%`
+        );
+        const textMatch = patterns.flatMap((pattern) => [
+            ilike(collectionEntriesTable.title, pattern),
+            ilike(collectionEntriesTable.excerpt, pattern),
+        ]);
+        return await db
+            .select({
+                id: collectionEntriesTable.id,
+                slug: collectionEntriesTable.slug,
+                title: collectionEntriesTable.title,
+                excerpt: collectionEntriesTable.excerpt,
+                basePath: collectionsTable.basePath,
+            })
+            .from(collectionEntriesTable)
+            .innerJoin(collectionsTable, eq(collectionsTable.id, collectionEntriesTable.collectionId))
+            .where(
+                and(
+                    eq(collectionEntriesTable.clientGuid, clientGuid),
+                    eq(collectionEntriesTable.status, "published"),
+                    or(...textMatch)
+                )
+            )
+            .orderBy(desc(collectionEntriesTable.publishedOn))
+            .limit(limit);
+    },
+
     listByCollection: async (
         clientGuid: string,
         collectionId: string,
@@ -93,6 +132,21 @@ export const entryRepository = {
         return await db.query.collectionEntriesTable.findFirst({
             where: and(...conditions),
         });
+    },
+
+    getTitlesByIds: async (
+        ids: string[],
+        clientGuid: string
+    ): Promise<Map<string, string>> => {
+        if (!ids.length) return new Map();
+        const rows = await db
+            .select({ id: collectionEntriesTable.id, title: collectionEntriesTable.title })
+            .from(collectionEntriesTable)
+            .where(and(
+                eq(collectionEntriesTable.clientGuid, clientGuid),
+                inArray(collectionEntriesTable.id, ids)
+            ));
+        return new Map(rows.map(r => [r.id, r.title]));
     },
 
     create: async (data: NewEntry, tx?: DbOrTx): Promise<EntryRow> => {
