@@ -8,27 +8,31 @@ import { collectionsApi, entriesApi } from "@/lib/api";
 import type {
   CreateEntryInput,
   EntryRecord,
+  ListEntriesParams,
   ListEntriesResponse,
   UpdateEntryInput,
 } from "@/lib/api/types";
 
 export const ENTRIES_QUERY_KEYS = {
   all: ["entries"] as const,
-  list: (collectionId: string, params: { page: number; limit: number }) =>
+  list: (collectionId: string, params: ListEntriesParams) =>
     [...ENTRIES_QUERY_KEYS.all, "list", collectionId, params] as const,
   detail: (id: string) => [...ENTRIES_QUERY_KEYS.all, "detail", id] as const,
 };
 
 export const useEntriesList = (
   collectionId: string | null | undefined,
-  params: { page?: number; limit?: number } = {},
+  params: ListEntriesParams = {},
   options?: Omit<UseQueryOptions<ListEntriesResponse>, "queryKey" | "queryFn" | "enabled">
 ) => {
-  const page = params.page ?? 1;
-  const limit = params.limit ?? 50;
+  const query: ListEntriesParams = {
+    ...params,
+    page: params.page ?? 1,
+    limit: params.limit ?? 50,
+  };
   return useQuery<ListEntriesResponse>({
-    queryKey: ENTRIES_QUERY_KEYS.list(collectionId ?? "__none__", { page, limit }),
-    queryFn: () => collectionsApi.listEntries(collectionId as string, { page, limit }),
+    queryKey: ENTRIES_QUERY_KEYS.list(collectionId ?? "__none__", query),
+    queryFn: () => collectionsApi.listEntries(collectionId as string, query),
     enabled: Boolean(collectionId),
     ...options,
   });
@@ -49,7 +53,8 @@ export const useCreateEntry = (collectionId: string) => {
   const qc = useQueryClient();
   return useMutation<EntryRecord, Error, CreateEntryInput>({
     mutationFn: (input) => collectionsApi.createEntry(collectionId, input),
-    onSuccess: () => {
+    onSuccess: (data) => {
+      qc.setQueryData(ENTRIES_QUERY_KEYS.detail(data.id), data);
       qc.invalidateQueries({ queryKey: ENTRIES_QUERY_KEYS.all });
       qc.invalidateQueries({ queryKey: ["collections"] });
     },

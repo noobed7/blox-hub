@@ -16,6 +16,7 @@ type ListParams = {
     limit: number;
     status?: EntryStatus;
     categoryId?: string;
+    search?: string;
     orderBy?: "publishedOn" | "title" | "createdOn";
     order?: "asc" | "desc";
 };
@@ -70,6 +71,7 @@ export const entryService = {
         const { rows, total } = await entryRepository.listByCollection(clientGuid, collectionId, {
             status: params.status,
             categoryId: params.categoryId,
+            search: params.search,
             limit: params.limit,
             offset,
             orderBy: params.orderBy,

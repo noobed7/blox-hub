@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,6 +24,8 @@ import {
   ChevronUp,
   ChevronDown,
   Save,
+  ExternalLink,
+  EyeOff,
 } from "lucide-react";
 import { toast } from "sonner";
 import { RichTextEditor } from "@/components/blog-builder/RichTextEditor";
@@ -31,6 +33,7 @@ import { MediaPicker } from "@/components/media/MediaPicker";
 import { useCollection } from "@/hooks/useCollections";
 import { useCreateEntry, useEntry, useUpdateEntry } from "@/hooks/useEntries";
 import { useCategoriesList } from "@/hooks/useCategories";
+import { usePublicBase } from "@/hooks/usePublicBase";
 import { ApiError } from "@/lib/api";
 import type {
   CollectionField,
@@ -45,6 +48,16 @@ const buildListItem = (field: CollectionField): Record<string, unknown> => {
   }
   return { text: "" };
 };
+
+const snapshotOf = (v: {
+  title: string;
+  excerpt: string;
+  status: EntryStatus;
+  data: Record<string, unknown>;
+  categoryIds: string[];
+}) => JSON.stringify([v.title, v.excerpt, v.status, v.data, [...v.categoryIds].sort()]);
+
+const LEAVE_MESSAGE = "You have unsaved changes. Leave this page and lose them?";
 
 const EntryEditor = () => {
   const { collectionId, entryId } = useParams<{ collectionId: string; entryId: string }>();
@@ -65,6 +78,12 @@ const EntryEditor = () => {
   const [data, setData] = useState<Record<string, unknown>>({});
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
 
+  // Snapshot of the last saved/loaded state, used to detect unsaved changes.
+  const [savedSnapshot, setSavedSnapshot] = useState(() =>
+    snapshotOf({ title: "", excerpt: "", status: "draft", data: {}, categoryIds: [] })
+  );
+  const publicBase = usePublicBase();
+
   const [mediaOpen, setMediaOpen] = useState(false);
   const [mediaTarget, setMediaTarget] = useState<((url: string) => void) | null>(null);
 
@@ -76,6 +95,15 @@ const EntryEditor = () => {
     setStatus(e.status);
     setData(e.data ?? {});
     setCategoryIds(e.categoryIds ?? []);
+    setSavedSnapshot(
+      snapshotOf({
+        title: e.title,
+        excerpt: e.excerpt ?? "",
+        status: e.status,
+        data: e.data ?? {},
+        categoryIds: e.categoryIds ?? [],
+      })
+    );
   }, [isEdit, entryQuery.data]);
 
   const setField = (key: string, value: unknown) =>
@@ -91,32 +119,82 @@ const EntryEditor = () => {
       ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]
     );
 
-  const save = async (publish?: boolean) => {
+  const isDirty =
+    snapshotOf({ title, excerpt, status, data, categoryIds }) !== savedSnapshot;
+
+  // Ask before leaving with unsaved changes: browser close/reload, and clicks on
+  // in-app links (the app uses BrowserRouter, so useBlocker is not available).
+  useEffect(() => {
+    if (!isDirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey) return;
+      const anchor = (e.target as HTMLElement | null)?.closest?.("a[href]");
+      if (!anchor || anchor.getAttribute("target") === "_blank") return;
+      const href = anchor.getAttribute("href") ?? "";
+      if (!href.startsWith("/")) return;
+      if (!window.confirm(LEAVE_MESSAGE)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, [isDirty]);
+
+  const goBack = useCallback(() => {
+    if (isDirty && !window.confirm(LEAVE_MESSAGE)) return;
+    navigate(`/collections/${collectionId}/entries`);
+  }, [isDirty, navigate, collectionId]);
+
+  const save = async (nextStatus: EntryStatus, message: string) => {
     if (!title.trim()) {
       toast.error("Title is required");
       return;
     }
-    const finalStatus: EntryStatus = publish ? "published" : status;
     const payload = {
       title: title.trim(),
       excerpt: excerpt.trim() || null,
-      status: finalStatus,
+      status: nextStatus,
       data,
       categoryIds,
     };
     try {
       if (isEdit && entryId) {
         await updateEntry.mutateAsync({ id: entryId, input: payload });
-        toast.success("Entry saved");
+        setStatus(nextStatus);
+        setSavedSnapshot(
+          snapshotOf({ title: payload.title, excerpt: payload.excerpt ?? "", status: nextStatus, data, categoryIds })
+        );
+        // Reflect the trimmed values that were actually saved.
+        setTitle(payload.title);
+        setExcerpt(payload.excerpt ?? "");
+        toast.success(message);
       } else {
-        await createEntry.mutateAsync(payload);
-        toast.success("Entry created");
+        const created = await createEntry.mutateAsync(payload);
+        toast.success(message);
+        // Stay in the editor: move to the edit URL of the new entry.
+        setSavedSnapshot(
+          snapshotOf({ title, excerpt, status: nextStatus, data, categoryIds })
+        );
+        navigate(`/collections/${collectionId}/entries/${created.id}`, { replace: true });
       }
-      navigate(`/collections/${collectionId}/entries`);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to save entry");
     }
   };
+
+  const viewUrl =
+    isEdit && status === "published" && collection && entryQuery.data
+      ? `${publicBase}/${collection.basePath}/${entryQuery.data.slug}`
+      : null;
 
   const saving = createEntry.isPending || updateEntry.isPending;
   const loading =
@@ -143,23 +221,60 @@ const EntryEditor = () => {
     >
       <div className="space-y-6">
         <div className="flex items-center justify-between">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => navigate(`/collections/${collectionId}/entries`)}
-          >
+          <Button variant="ghost" size="sm" onClick={goBack}>
             <ArrowLeft className="mr-2 h-4 w-4" />
             Back
           </Button>
           <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={() => save(false)} disabled={saving}>
-              {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              <Save className="mr-2 h-4 w-4" />
-              Save {status === "draft" ? "draft" : ""}
-            </Button>
-            <Button onClick={() => save(true)} disabled={saving}>
-              Publish
-            </Button>
+            {isDirty && (
+              <span className="text-sm text-muted-foreground">Unsaved changes</span>
+            )}
+            {viewUrl && (
+              <Button variant="outline" asChild>
+                <a href={viewUrl} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink className="mr-2 h-4 w-4" />
+                  View on site
+                </a>
+              </Button>
+            )}
+            {status === "published" ? (
+              <>
+                <Button
+                  variant="outline"
+                  onClick={() => save("draft", "Entry unpublished")}
+                  disabled={saving}
+                >
+                  <EyeOff className="mr-2 h-4 w-4" />
+                  Unpublish
+                </Button>
+                <Button onClick={() => save("published", "Entry updated")} disabled={saving}>
+                  {saving ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Save className="mr-2 h-4 w-4" />
+                  )}
+                  Update
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  variant="outline"
+                  onClick={() => save("draft", "Draft saved")}
+                  disabled={saving}
+                >
+                  {saving ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Save className="mr-2 h-4 w-4" />
+                  )}
+                  Save draft
+                </Button>
+                <Button onClick={() => save("published", "Entry published")} disabled={saving}>
+                  Publish
+                </Button>
+              </>
+            )}
           </div>
         </div>
 
@@ -215,16 +330,15 @@ const EntryEditor = () => {
               <CardHeader>
                 <CardTitle>Status</CardTitle>
               </CardHeader>
-              <CardContent>
-                <Select value={status} onValueChange={(v) => setStatus(v as EntryStatus)}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="draft">Draft</SelectItem>
-                    <SelectItem value="published">Published</SelectItem>
-                  </SelectContent>
-                </Select>
+              <CardContent className="space-y-2">
+                <Badge variant={status === "published" ? "default" : "secondary"}>
+                  {status === "published" ? "Published" : "Draft"}
+                </Badge>
+                <p className="text-sm text-muted-foreground">
+                  {status === "published"
+                    ? "Visible on your site. Use Update to save changes, or Unpublish to hide it."
+                    : "Not visible on your site yet. Use Publish when it is ready."}
+                </p>
               </CardContent>
             </Card>
 

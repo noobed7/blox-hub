@@ -10,6 +10,7 @@ type NewEntry = typeof collectionEntriesTable.$inferInsert;
 type ListEntriesOptions = {
     status?: EntryStatus;
     categoryId?: string;
+    search?: string;
     limit: number;
     offset: number;
     orderBy?: "publishedOn" | "title" | "createdOn";
@@ -30,17 +31,23 @@ const orderColumn = (key: ListEntriesOptions["orderBy"]) => {
 /** Escapes LIKE/ILIKE wildcards so user input is matched literally. */
 const escapeLike = (value: string) => value.replace(/[\\%_]/g, (c) => `\\${c}`);
 
+/**
+ * ILIKE only folds ASCII when the database uses the C/POSIX locale, so also
+ * match lower/upper/capitalised variants built in JS (Cyrillic).
+ */
+const caseVariantPatterns = (term: string): string[] => {
+    const lower = term.toLocaleLowerCase("bg");
+    const upper = term.toLocaleUpperCase("bg");
+    const [first = "", ...rest] = [...lower];
+    const capitalised = first.toLocaleUpperCase("bg") + rest.join("");
+    return [...new Set([term, lower, upper, capitalised])].map(
+        (v) => `%${escapeLike(v)}%`
+    );
+};
+
 export const entryRepository = {
     searchPublished: async (clientGuid: string, term: string, limit: number) => {
-        // ILIKE only folds ASCII when the database uses the C/POSIX locale, so
-        // also match lower/upper/capitalised variants built in JS (Cyrillic).
-        const lower = term.toLocaleLowerCase("bg");
-        const upper = term.toLocaleUpperCase("bg");
-        const [first = "", ...rest] = [...lower];
-        const capitalised = first.toLocaleUpperCase("bg") + rest.join("");
-        const patterns = [...new Set([term, lower, upper, capitalised])].map(
-            (v) => `%${escapeLike(v)}%`
-        );
+        const patterns = caseVariantPatterns(term);
         const textMatch = patterns.flatMap((pattern) => [
             ilike(collectionEntriesTable.title, pattern),
             ilike(collectionEntriesTable.excerpt, pattern),
@@ -80,6 +87,17 @@ export const entryRepository = {
             conditions.push(eq(collectionEntriesTable.status, options.status));
         }
 
+        const search = options.search?.trim();
+        if (search) {
+            conditions.push(
+                or(
+                    ...caseVariantPatterns(search).map((p) =>
+                        ilike(collectionEntriesTable.title, p)
+                    )
+                )!
+            );
+        }
+
         if (options.categoryId) {
             const entryIds = db
                 .select({ id: entryCategoriesTable.entryId })
@@ -97,7 +115,7 @@ export const entryRepository = {
                 .select()
                 .from(collectionEntriesTable)
                 .where(where)
-                .orderBy(direction)
+                .orderBy(direction, desc(collectionEntriesTable.id))
                 .limit(options.limit)
                 .offset(options.offset),
             db.select({ total: count() }).from(collectionEntriesTable).where(where),

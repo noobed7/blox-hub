@@ -4,6 +4,7 @@ import type {
   CreateCollectionInput,
   CreateEntryInput,
   EntryRecord,
+  ListEntriesParams,
   ListEntriesResponse,
   UpdateCollectionInput,
 } from "./types";

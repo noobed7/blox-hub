@@ -31,12 +31,23 @@ export const GET = apiHandler(async (
             : undefined;
     const categoryId = searchParams.get("categoryId") || undefined;
 
+    const q = searchParams.get("q")?.trim().slice(0, 200) || undefined;
+    const orderByParam = searchParams.get("orderBy");
+    const orderBy =
+        orderByParam === "title" || orderByParam === "publishedOn" || orderByParam === "createdOn"
+            ? orderByParam
+            : undefined;
+    const order = searchParams.get("order") === "asc" ? "asc" : "desc";
+
     requestLogger.info("Listing entries");
     const result = await entryService.listEntries(id, clientGuid, {
         page,
         limit,
         status,
         categoryId,
+        search: q,
+        orderBy,
+        order,
     });
     return NextResponse.json(result);
 });
