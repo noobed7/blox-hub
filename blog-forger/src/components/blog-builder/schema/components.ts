@@ -78,10 +78,6 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       titleWrap: false,
       titleAlign: "left",
       logoSize: "md",
-      logoSpacing: "normal",
-      leftWidth: 20,
-      centerWidth: 60,
-      rightWidth: 20,
       showMenu: true,
       showSearch: true,
       sticky: false,
@@ -264,7 +260,7 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       ],
     },
     fields: [
-      { key: "columns", label: "Columns", control: "select", options: COLUMNS_2_4 },
+      { key: "columns", label: "Columns", control: "select", options: [{ label: "1 column", value: 1 }, ...COLUMNS_2_4] },
       {
         key: "categories", label: "Categories", control: "list", addLabel: "Add category",
         newItem: () => ({ name: "New category", image: "", link: "#", description: "" }),
@@ -389,7 +385,7 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
   },
 
   "popular-recipes": {
-    label: "Popular Recipes",
+    label: "Latest Recipes",
     group: "Sidebar",
     defaults: {
       title: "Popular Recipes",
@@ -591,7 +587,6 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
     group: "Content",
     defaults: {
       title: "",
-      showAvatar: true,
       allowReplies: true,
       comments: [
         { author: "User 1", timeAgo: "2 hours ago", content: "Great article! Thanks for sharing." },
@@ -601,7 +596,7 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
     },
     fields: [
       { key: "title", label: "Heading", control: "text", placeholder: DEFAULT_TEXT },
-      { key: "showAvatar", label: "Show avatar", control: "switch" },
+      { key: "allowReplies", label: "Let visitors reply to comments", control: "switch" },
     ],
   },
 
@@ -743,7 +738,6 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
     label: "Recipe List",
     group: "Content",
     defaults: {
-      layout: "list",
       showImage: true,
       showExcerpt: true,
       showCategory: true,
@@ -758,9 +752,6 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       ],
     },
     fields: [
-      { key: "layout", label: "Layout", control: "select", options: [
-        { label: "List", value: "list" }, { label: "Grid", value: "grid" },
-      ] },
       { key: "imagePosition", label: "Image position", control: "select", options: [
         { label: "Left", value: "left" }, { label: "Top", value: "top" },
       ] },
@@ -792,7 +783,7 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
     defaults: { currentPage: 1, totalPages: 10, variant: "numbers", showPageNumbers: true, maxVisiblePages: 5 },
     fields: [
       { key: "variant", label: "Style", control: "select", options: [
-        { label: "Page numbers", value: "numbers" }, { label: "Previous / Next", value: "prev-next" }, { label: "Load more", value: "load-more" },
+        { label: "Page numbers", value: "numbers" }, { label: "Previous / Next", value: "prev-next" },
       ] },
     ],
   },

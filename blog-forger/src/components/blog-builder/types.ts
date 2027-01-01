@@ -48,15 +48,11 @@ export interface BlogComponent {
 export interface HeaderProps {
   logo: string;
   logoSize: 'sm' | 'md' | 'lg' | 'xl';
-  logoSpacing: 'tight' | 'normal' | 'relaxed' | 'loose';
   title: string;
   titleSize: 'sm' | 'base' | 'lg' | 'xl' | '2xl' | '3xl';
   titleFont: 'heading' | 'body' | 'mono';
   titleColor: string;
   titleAlign: 'left' | 'center' | 'right';
-  leftWidth: number;
-  centerWidth: number;
-  rightWidth: number;
   navItems: { label: string; link: string }[];
   showMenu: boolean;
   showSearch: boolean;
@@ -175,7 +171,6 @@ export interface SocialLinksProps {
 
 export interface CommentsSectionProps {
   allowReplies: boolean;
-  showAvatar: boolean;
   requireApproval: boolean;
 }
 
@@ -259,7 +254,6 @@ export interface CategoryTagsProps {
 }
 
 export interface RecipeListProps {
-  layout: 'list' | 'grid';
   showImage: boolean;
   showExcerpt: boolean;
   showCategory: boolean;
@@ -281,7 +275,7 @@ export interface RecipeListProps {
 export interface PaginationProps {
   currentPage: number;
   totalPages: number;
-  variant: 'numbers' | 'prev-next' | 'load-more';
+  variant: 'numbers' | 'prev-next';
   showPageNumbers: boolean;
   maxVisiblePages: number;
 }

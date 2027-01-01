@@ -122,7 +122,7 @@ const components: ComponentItemProps[] = [
   { type: 'recipe-list', label: 'Recipe List', icon: <ChefHat className="h-4 w-4" />, description: 'Recipe posts with images' },
   { type: 'recipe-card', label: 'Recipe Card', icon: <ChefHat className="h-4 w-4" />, description: 'Single recipe card' },
   { type: 'recipe-grid', label: 'Recipe Grid', icon: <LayoutGrid className="h-4 w-4" />, description: 'Grid of recipes' },
-  { type: 'popular-recipes', label: 'Popular Recipes', icon: <Star className="h-4 w-4" />, description: 'Popular recipes sidebar' },
+  { type: 'popular-recipes', label: 'Latest Recipes', icon: <Star className="h-4 w-4" />, description: 'Newest recipes sidebar' },
   { type: 'pagination', label: 'Pagination', icon: <Hash className="h-4 w-4" />, description: 'Page numbers' },
   
   // Sidebar & Widgets

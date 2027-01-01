@@ -66,3 +66,20 @@ test("old default texts are removed only on an exact match", async () => {
     ]);
     assert.equal(transformContent(out), null);
 });
+
+test("removed settings move to the closest remaining one", async () => {
+    const { transformContent } = await import("@/data-migrations/stored-blocks");
+    const out = transformContent([
+        c("recipe-list", { layout: "grid", imagePosition: "left" }),
+        c("recipe-list", { layout: "list", showImage: false }),
+        c("pagination", { style: "load-more" }),
+        c("comments-section", { showAvatar: false, allowReplies: false }),
+    ]) as ReturnType<typeof c>[];
+    assert.deepEqual(out.map((x) => x.props), [
+        { imagePosition: "top" },
+        { showImage: false },
+        { variant: "prev-next" },
+        { allowReplies: false },
+    ]);
+    assert.equal(transformContent(out), null);
+});

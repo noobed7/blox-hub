@@ -18,7 +18,6 @@ interface PublicCommentsProps {
     pageId: string;
     entryId?: string;
     title?: string;
-    showAvatar?: boolean;
     /** Lets visitors reply to a comment (one level deep). */
     allowReplies?: boolean;
     i18n?: PublicI18n;
@@ -26,13 +25,11 @@ interface PublicCommentsProps {
 
 const CommentItem = ({
     comment,
-    showAvatar,
     i18n,
     onReply,
     replying,
 }: {
     comment: PublicComment;
-    showAvatar: boolean;
     i18n: PublicI18n;
     /** Set on top-level comments only when replies are allowed. */
     onReply?: (id: string) => void;
@@ -40,11 +37,9 @@ const CommentItem = ({
 }) => (
     <div className="space-y-3">
         <div className="flex gap-3 p-3 bg-muted/30 rounded-lg">
-            {showAvatar && (
-                <div className="w-8 h-8 rounded-full bg-muted flex-shrink-0 flex items-center justify-center">
-                    <User className="h-4 w-4 text-muted-foreground" />
-                </div>
-            )}
+            <div className="w-8 h-8 rounded-full bg-muted flex-shrink-0 flex items-center justify-center">
+                <User className="h-4 w-4 text-muted-foreground" />
+            </div>
             <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2">
                     {comment.website ? (
@@ -79,7 +74,7 @@ const CommentItem = ({
         {comment.replies?.length > 0 && (
             <div className="ml-4 sm:ml-8 space-y-3">
                 {comment.replies.map((reply) => (
-                    <CommentItem key={reply.id} comment={reply} showAvatar={showAvatar} i18n={i18n} />
+                    <CommentItem key={reply.id} comment={reply} i18n={i18n} />
                 ))}
             </div>
         )}
@@ -91,7 +86,7 @@ const CommentItem = ({
  * API (same-origin, so the tenant is resolved from the request host) and lets
  * visitors submit a new comment for moderation.
  */
-export const PublicComments = ({ pageId, entryId, title, showAvatar = true, allowReplies = true, i18n = DEFAULT_I18N }: PublicCommentsProps) => {
+export const PublicComments = ({ pageId, entryId, title, allowReplies = true, i18n = DEFAULT_I18N }: PublicCommentsProps) => {
     const [comments, setComments] = useState<PublicComment[]>([]);
     const [loading, setLoading] = useState(true);
     const [form, setForm] = useState({ author: "", email: "", website: "", content: "" });
@@ -175,7 +170,7 @@ export const PublicComments = ({ pageId, entryId, title, showAvatar = true, allo
                         <CommentItem
                             key={comment.id}
                             comment={comment}
-                            showAvatar={showAvatar}
+                           
                             i18n={i18n}
                             onReply={allowReplies ? startReply : undefined}
                             replying={replyTo === comment.id}

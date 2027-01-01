@@ -70,7 +70,6 @@ const STRINGS = {
     en: {
         previous: "Previous",
         nextPage: "Next Page",
-        loadMore: "Load More",
         yes: "Yes",
         no: "No",
         comments: "Comments",
@@ -160,7 +159,6 @@ const STRINGS = {
     bg: {
         previous: "Назад",
         nextPage: "Следваща страница",
-        loadMore: "Зареди още",
         yes: "Да",
         no: "Не",
         comments: "Коментари",

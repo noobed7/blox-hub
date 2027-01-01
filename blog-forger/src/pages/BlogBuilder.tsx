@@ -284,6 +284,7 @@ const BlogBuilder = () => {
       // components should target a concrete collection by default.
       currentCollectionSlug:
         templateRole === "archive" ? templateCollection?.slug : undefined,
+      hasEntry: templateRole === "single",
       paginatable,
     }),
     [templateCollection, templateRole, collectionsQuery.data, paginatable]

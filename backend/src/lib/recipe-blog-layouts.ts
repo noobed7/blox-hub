@@ -281,7 +281,7 @@ export const entryLayout = (siteTitle: string, styled?: StyledBlocks): BlogCompo
                 ["recipe", "recipe-details", recipeDetailsProps()],
                 ["share", "share-buttons", shareProps()],
                 ["like", "like-button", likeProps()],
-                ["comments", "comments-section", { title: "", showAvatar: true }],
+                ["comments", "comments-section", { title: "" }],
             ],
             [popularItem(), aboutItem(siteTitle)]
         ),

@@ -43,6 +43,8 @@ export interface BindingContext {
   /** Set only on an archive template, where "current collection" is meaningful.
    *  Elsewhere, dynamic components default to a concrete collection. */
   currentCollectionSlug?: string;
+  /** True on a single-entry template: blocks can take values from the post. */
+  hasEntry?: boolean;
   /** List/grid components on this page that a pagination control can drive. */
   paginatable: { id: string; label: string }[];
   /** Categories of the preview collection, for the "one chosen category" picker. */
@@ -426,6 +428,9 @@ export const PropertyPanel = ({
 
     // Field binding UI (values from the current entry) for non-query components.
     if (!query) {
+      // Without a post being shown there is nothing to take values from (a
+      // block already linked keeps the selector, so it can be unlinked).
+      if (!bindingContext.hasEntry && binding?.mode !== "field") return null;
       if (type === "recipe-details") {
         return (
           <div className="space-y-2">
@@ -442,23 +447,14 @@ export const PropertyPanel = ({
           <div className="space-y-2">
             <SectionLabel label="Data source" />
             <p className="text-xs text-muted-foreground">
-              Auto-filled from the current entry (date and all categories) when this page
-              renders a single entry. The author name comes from Settings.
+              Categories and date come from the post being shown, the author
+              name from Settings.
             </p>
           </div>
         );
       }
 
-      if (targets.length === 0) {
-        return (
-          <div className="space-y-2">
-            <SectionLabel label="Data source" />
-            <p className="text-xs text-muted-foreground">
-              This component has no dynamic fields.
-            </p>
-          </div>
-        );
-      }
+      if (targets.length === 0) return null;
 
       const fieldMode = binding?.mode === "field" ? "field" : "static";
       const fieldsMap: Record<string, string> =
@@ -775,9 +771,14 @@ export const PropertyPanel = ({
   const contentFields = schema?.fields ?? [];
   // In automatic mode the hand-typed item lists are replaced by live data, so
   // hide them rather than show settings that do nothing.
-  const visibleContentFields = isAutomatic
-    ? contentFields.filter((f) => !["tags", "categories", "recipes", "posts"].includes(f.key))
-    : contentFields;
+  // Likewise for post details that the post being shown overwrites.
+  const filledFromEntry =
+    component.type === "post-meta" && bindingContext?.hasEntry && binding?.mode !== "static";
+  const replaced = [
+    ...(isAutomatic ? ["tags", "categories", "recipes", "posts"] : []),
+    ...(filledFromEntry ? ["category", "author", "date"] : []),
+  ];
+  const visibleContentFields = contentFields.filter((f) => !replaced.includes(f.key));
   const allFields: FieldDef[] = [...visibleContentFields, ...STYLE_FIELDS];
 
   // Preserve first-seen group order.

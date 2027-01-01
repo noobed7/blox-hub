@@ -18,10 +18,6 @@ export const COMPONENT_DEFAULTS: Record<ComponentType, Record<string, unknown>> 
         titleWrap: false,
         titleAlign: "left",
         logoSize: "md",
-        logoSpacing: "normal",
-        leftWidth: 20,
-        centerWidth: 60,
-        rightWidth: 20,
         showMenu: true,
         showSearch: true,
         sticky: false,
@@ -187,7 +183,6 @@ export const COMPONENT_DEFAULTS: Record<ComponentType, Record<string, unknown>> 
     },
     "comments-section": {
         title: "",
-        showAvatar: true,
         allowReplies: true,
         comments: [
             { author: "User 1", timeAgo: "2 hours ago", content: "Great article! Thanks for sharing." },
@@ -234,7 +229,6 @@ export const COMPONENT_DEFAULTS: Record<ComponentType, Record<string, unknown>> 
         spacing: "normal",
     },
     "recipe-list": {
-        layout: "list",
         showImage: true,
         showExcerpt: true,
         showCategory: true,

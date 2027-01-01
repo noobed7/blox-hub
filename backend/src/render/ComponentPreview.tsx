@@ -23,7 +23,6 @@ import type { LucideIcon } from "lucide-react";
 import { RecipeDetails } from "./RecipeDetails";
 import type { Recipe } from "@/types/recipe";
 import { SocialIcon } from "./SocialIcon";
-import { Button } from "./ui";
 import { Badge } from "./ui";
 
 /** Picks dark or light text so copy stays readable on an author-chosen background colour. */
@@ -599,8 +598,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 // templates have no target, so the block is omitted there.
                 if (!pageId) return null;
                 const commentTitle = (props.title as string) || t(dataContext?.i18n, 'comments');
-                const showAvatar = (props.showAvatar as boolean) ?? true;
-                return <PublicComments pageId={pageId} entryId={entryId} title={commentTitle} showAvatar={showAvatar} allowReplies={(props.allowReplies as boolean) !== false} i18n={dataContext?.i18n} />;
+                return <PublicComments pageId={pageId} entryId={entryId} title={commentTitle} allowReplies={(props.allowReplies as boolean) !== false} i18n={dataContext?.i18n} />;
             }
 
             case 'divider':
@@ -812,7 +810,6 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
 
             case 'recipe-list': {
                 const recipeListRecipes = (props.recipes as RecipeItem[]) || [];
-                const recipeLayout = (props.layout as string) || 'list';
                 const showRecipeImage = (props.showImage as boolean) !== false;
                 const showRecipeExcerpt = (props.showExcerpt as boolean) !== false;
                 const showRecipeCategory = (props.showCategory as boolean) !== false;
@@ -827,15 +824,14 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                 key={i}
                                 className={cn(
                                     "flex gap-6",
-                                    recipeLayout === 'list' && imagePos === 'left' && "flex-col sm:flex-row",
-                                    recipeLayout === 'grid' && "flex-col",
+                                    imagePos === 'left' && "flex-col sm:flex-row",
                                     imagePos === 'top' && "flex-col"
                                 )}
                             >
                                 {showRecipeImage && (
                                     <div className={cn(
                                         "flex-shrink-0 overflow-hidden rounded-lg",
-                                        recipeLayout === 'list' && imagePos === 'left' && (listSquare ? "w-full aspect-square sm:w-48 sm:h-48" : "w-full h-56 sm:w-48 sm:h-48"),
+                                        imagePos === 'left' && (listSquare ? "w-full aspect-square sm:w-48 sm:h-48" : "w-full h-56 sm:w-48 sm:h-48"),
                                         imagePos === 'top' && (listSquare ? "w-full aspect-square" : "w-full aspect-[4/3]")
                                     )}>
                                         <MaybeLink href={recipe.link} className="block w-full h-full">
@@ -910,7 +906,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
 
                 return (
                     <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-2 py-6 sm:py-8 px-2">
-                        {paginationStyle !== 'load-more' && !prevDisabled && (
+                        {!prevDisabled && (
                             <a
                                 href={pageHref(currentPage - 1)}
                                 className="inline-flex items-center min-h-[44px] px-3 sm:px-4 rounded hover:bg-muted"
@@ -919,18 +915,12 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                             </a>
                         )}
                         {paginationStyle === 'numbers' && showPageNums && renderPageNumbers()}
-                        {paginationStyle === 'load-more' ? (
-                            <a href={nextDisabled ? undefined : pageHref(currentPage + 1)}>
-                                <Button variant="outline" disabled={nextDisabled}>{t(dataContext?.i18n, 'loadMore')}</Button>
-                            </a>
-                        ) : (
-                            <a
-                                href={nextDisabled ? undefined : pageHref(currentPage + 1)}
-                                className={cn("inline-flex items-center min-h-[44px] px-3 sm:px-4 rounded hover:bg-muted", nextDisabled && "pointer-events-none opacity-50")}
-                            >
-                                {t(dataContext?.i18n, 'nextPage')}
-                            </a>
-                        )}
+                        <a
+                            href={nextDisabled ? undefined : pageHref(currentPage + 1)}
+                            className={cn("inline-flex items-center min-h-[44px] px-3 sm:px-4 rounded hover:bg-muted", nextDisabled && "pointer-events-none opacity-50")}
+                        >
+                            {t(dataContext?.i18n, 'nextPage')}
+                        </a>
                     </div>
                 );
             }

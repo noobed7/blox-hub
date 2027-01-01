@@ -1153,7 +1153,6 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
 
       case 'comments-section': {
         const commentTitle = (props.title as string) || strings.comments;
-        const showAvatar = (props.showAvatar as boolean) ?? true;
         const commentItems = (props.comments as { author: string; timeAgo: string; content: string }[]) || [];
         return (
           <div className="p-4 space-y-4">
@@ -1164,11 +1163,9 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
             <div className="space-y-3">
               {commentItems.map((comment, i) => (
                 <div key={i} className="flex gap-3 p-3 bg-muted/30 rounded-lg">
-                  {showAvatar && (
-                    <div className="w-8 h-8 rounded-full bg-muted flex-shrink-0 flex items-center justify-center">
-                      <User className="h-4 w-4 text-muted-foreground" />
-                    </div>
-                  )}
+                  <div className="w-8 h-8 rounded-full bg-muted flex-shrink-0 flex items-center justify-center">
+                    <User className="h-4 w-4 text-muted-foreground" />
+                  </div>
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-medium">{comment.author}</span>
@@ -1525,7 +1522,6 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
             date: '2026-01-17',
           },
         ];
-        const recipeLayout = (props.layout as string) || 'list';
         const showRecipeImage = (props.showImage as boolean) !== false;
         const showRecipeExcerpt = (props.showExcerpt as boolean) !== false;
         const showRecipeCategory = (props.showCategory as boolean) !== false;
@@ -1540,15 +1536,14 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                 key={i}
                 className={cn(
                   "flex gap-6",
-                  recipeLayout === 'list' && imagePos === 'left' && "flex-col sm:flex-row",
-                  recipeLayout === 'grid' && "flex-col",
+                  imagePos === 'left' && "flex-col sm:flex-row",
                   imagePos === 'top' && "flex-col"
                 )}
               >
                 {showRecipeImage && (
                   <div className={cn(
                     "flex-shrink-0 overflow-hidden rounded-lg",
-                    recipeLayout === 'list' && imagePos === 'left' && (listSquare ? "w-full aspect-square sm:w-48 sm:h-48" : "w-full h-56 sm:w-48 sm:h-48"),
+                    imagePos === 'left' && (listSquare ? "w-full aspect-square sm:w-48 sm:h-48" : "w-full h-56 sm:w-48 sm:h-48"),
                     imagePos === 'top' && (listSquare ? "w-full aspect-square" : "w-full aspect-[4/3]")
                   )}>
                     <img
@@ -1657,19 +1652,15 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
 
         return (
           <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-2 py-6 sm:py-8 px-2">
-            {paginationStyle !== 'load-more' && currentPage > 1 && (
+            {currentPage > 1 && (
               <button className="min-h-[44px] px-3 sm:px-4 rounded hover:bg-muted">
                 Previous
               </button>
             )}
             {paginationStyle === 'numbers' && showPageNums && renderPageNumbers()}
-            {paginationStyle === 'load-more' ? (
-              <Button variant="outline">Load More</Button>
-            ) : (
-              <button className="min-h-[44px] px-3 sm:px-4 rounded hover:bg-muted disabled:opacity-50" disabled={currentPage === totalPages}>
-                Next Page
-              </button>
-            )}
+            <button className="min-h-[44px] px-3 sm:px-4 rounded hover:bg-muted disabled:opacity-50" disabled={currentPage === totalPages}>
+              Next Page
+            </button>
           </div>
         );
       }
