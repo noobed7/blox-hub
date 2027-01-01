@@ -274,10 +274,24 @@ const Collections = () => {
 
   const saving = createCollection.isPending || updateCollection.isPending;
 
-  const pageOptions = useMemo(
-    () => [{ id: NONE, title: "None" }, ...pages.map((p) => ({ id: p.id, title: `${p.title} (/${p.slug})` }))],
-    [pages]
-  );
+  // A published page is stored as a draft and a published record with the same
+  // slug: offer it once, keeping whichever record is already assigned.
+  const pageOptions = useMemo(() => {
+    const assigned = new Set(
+      (collections ?? []).flatMap((c) => [c.singleTemplatePageId, c.archiveTemplatePageId])
+    );
+    const rank = (p: (typeof pages)[number]) =>
+      (assigned.has(p.id) ? 2 : 0) + (p.status === "draft" ? 1 : 0);
+    const bySlug = new Map<string, (typeof pages)[number]>();
+    for (const p of pages) {
+      const seen = bySlug.get(p.slug);
+      if (!seen || rank(p) > rank(seen)) bySlug.set(p.slug, p);
+    }
+    return [
+      { id: NONE, title: "None" },
+      ...[...bySlug.values()].map((p) => ({ id: p.id, title: `${p.title} (/${p.slug})` })),
+    ];
+  }, [pages, collections]);
 
   return (
     <AdminLayout
