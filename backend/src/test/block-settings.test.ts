@@ -81,6 +81,12 @@ for (const [type, key] of cards.filter(([t]) => t !== "recipe-list")) {
     });
 }
 
+test("category tags: text size defaults to base and can be larger or smaller", () => {
+    const tags = [{ label: "A", link: "/a" }];
+    assert.match(render("category-tags", { tags }), /text-base/);
+    for (const size of ["sm", "lg", "xl"]) assert.match(render("category-tags", { tags, textSize: size }), new RegExp(`text-${size}`));
+});
+
 test("category tags: font, size, underline and colour are configurable", () => {
     const tags = [{ label: "One", link: "/one" }];
     const base = render("category-tags", { tags });

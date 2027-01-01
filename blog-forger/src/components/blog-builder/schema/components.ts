@@ -700,7 +700,7 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
         { label: "Snacks", link: "#" },
       ],
       font: "heading",
-      textSize: "sm",
+      textSize: "base",
       underlined: false,
       color: "foreground",
       variant: "pills",
@@ -719,7 +719,8 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
         { label: "Heading font", value: "heading" }, { label: "Body font", value: "body" }, { label: "Small label font (theme)", value: "ui" },
       ] },
       { key: "textSize", label: "Text size", control: "select", options: [
-        { label: "Small", value: "sm" }, { label: "Extra small", value: "xs" },
+        { label: "Extra small", value: "xs" }, { label: "Small", value: "sm" }, { label: "Medium", value: "base" },
+        { label: "Large", value: "lg" }, { label: "Extra large", value: "xl" },
       ] },
       { key: "underlined", label: "Always underlined", control: "switch" },
       { key: "color", label: "Text colour", control: "select", options: [

@@ -147,6 +147,8 @@ const CardByline = ({ rec, showDate = true }: { rec: RecipeItem; showDate?: bool
 };
 type TagItem = { label: string; link: string };
 
+const TAG_TEXT_SIZE: Record<string, string> = { xs: "text-xs", sm: "text-sm", base: "text-base", lg: "text-lg", xl: "text-xl" };
+
 /** Title size override for post cards; empty keeps each card type's own size. */
 const CARD_TITLE_SIZE: Record<string, string> = { lg: "text-2xl sm:text-3xl", xl: "text-3xl sm:text-4xl" };
 const cardTitleSize = (props: Record<string, unknown>, fallback: string) => CARD_TITLE_SIZE[props.titleSize as string] ?? fallback;
@@ -810,7 +812,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                 key={i}
                                 href={tag.link}
                                 className={cn(
-                                    props.textSize === 'xs' ? "text-xs" : "text-sm",
+                                    TAG_TEXT_SIZE[props.textSize as string] ?? "text-base",
                                     "transition-colors inline-flex items-center min-h-[40px]",
                                     (props.underlined as boolean) === true && "underline underline-offset-4",
                                     tagStyle === 'pills' && "px-4 py-2 rounded-full bg-muted hover:bg-muted/80",

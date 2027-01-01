@@ -18,7 +18,7 @@ test("variants move out of style, corrupted values are rebuilt, everywhere block
     const content = [
         c("divider", { style: "dashed" }),
         c("two-column-layout", {
-            leftContent: [c("category-tags", { style: { ...spread("underline"), backgroundColor: "#000000" } })],
+            leftContent: [c("category-tags", { textSize: "sm", style: { ...spread("underline"), backgroundColor: "#000000" } })],
             rightContent: [c("pagination", { style: spread("prev-next") })],
         }),
         c("search-bar", { style: { paddingX: 4 } }),

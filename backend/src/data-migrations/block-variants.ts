@@ -27,6 +27,10 @@ export const blockVariants: BlockTransform = ({ type, props }) => {
     } else {
         return null;
     }
+    // "sm" was the only and unchosen default of category tags; drop it so the
+    // new, larger default applies. Only blocks in the old format are touched, so
+    // a "sm" picked later stays.
+    if (type === "category-tags" && rest.textSize === "sm") delete rest.textSize;
     return {
         type,
         props: {

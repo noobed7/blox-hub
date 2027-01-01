@@ -226,7 +226,7 @@ export const COMPONENT_DEFAULTS: Record<ComponentType, Record<string, unknown>> 
             { label: "Snacks", link: "#" },
         ],
         font: "heading",
-        textSize: "sm",
+        textSize: "base",
         underlined: false,
         color: "foreground",
         variant: "pills",
