@@ -1,7 +1,7 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import setup from "../../src/test/setup.ts";
-import { importRecipes } from "../import-healthywithdeni.mjs";
+import { importRecipes } from "../import-wp-recipes.mjs";
 import { fetchWpJson, retryWaitMs } from "../lib/wp-fetch.mjs";
 
 const { client, closeDb, makeTenant, ready } = setup;
@@ -23,13 +23,13 @@ test("new-only adds missing recipes and leaves existing recipes and categories a
   await client.query("insert into collections (client_guid, name, name_plural, slug, base_path) values ($1, 'Recipe', 'Recipes', 'recipe', '/recipes')", [tenant]);
   const soups = { id: 1, name: "Soups", slug: "soups", count: 1 };
   const cakes = { id: 2, name: "Cakes", slug: "cakes", count: 1 };
-  await importRecipes({ client, tenant, fetchJson: site([post(1, "old", "Old", 1)], [soups, cakes]) });
+  await importRecipes({ client, tenant, wpBase: "https://blog.test/wp-json/wp/v2", fetchJson: site([post(1, "old", "Old", 1)], [soups, cakes]) });
   await client.query("update collection_entries set title = 'Edited by owner' where client_guid = $1", [tenant]);
   await client.query("update categories set name = 'Renamed' where client_guid = $1 and slug = 'soups'", [tenant]);
   await client.query("delete from categories where client_guid = $1 and slug = 'cakes'", [tenant]);
 
   const result = await importRecipes({
-    client, tenant, newOnly: true,
+    client, tenant, wpBase: "https://blog.test/wp-json/wp/v2", newOnly: true,
     fetchJson: site([post(2, "fresh", "Fresh", 1), post(1, "old", "Old", 1)], [soups, cakes]),
   });
 

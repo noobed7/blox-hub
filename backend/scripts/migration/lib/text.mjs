@@ -7,7 +7,7 @@ const BG_MAP = {
   ъ: "a", ь: "y", ю: "yu", я: "ya",
 };
 
-/** Same transliteration as scripts/import-healthywithdeni.mjs (keeps slugs aligned). */
+/** Same transliteration as scripts/import-wp-recipes.mjs (keeps slugs aligned). */
 export const slugify = (input) => {
   const s = (input || "")
     .toLowerCase()

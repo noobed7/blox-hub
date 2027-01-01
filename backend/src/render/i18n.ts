@@ -178,7 +178,7 @@ const STRINGS = {
         contactSubject: "Тема",
         contactMessage: "Вашето съобщение",
         contactSend: "Изпрати съобщението",
-        viewRecipe: "View recipe",
+        viewRecipe: "Виж рецептата",
         contactFillAll: "Моля, попълнете име, имейл и съобщение.",
         contactThanks: "Благодарим! Съобщението ви е изпратено.",
         contactError: "Възникна грешка. Моля, опитайте отново.",

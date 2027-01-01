@@ -1,4 +1,6 @@
-# healthywithdeni.com migration scripts
+# WordPress migration scripts
+
+Set the source blog first: `H=example.com,www.example.com` and `W=https://example.com/wp-json/wp/v2`.
 
 Run all commands from `backend/`. Every script needs `--tenant <client_guid>`
 and is a **dry-run unless `--apply` is passed**. Env comes from your shell or
@@ -6,7 +8,7 @@ and is a **dry-run unless `--apply` is passed**. Env comes from your shell or
 
 | Script | Purpose |
 | --- | --- |
-| `../import-healthywithdeni.mjs` | Existing content import (categories, entries). Hot-links images. |
+| `../import-wp-recipes.mjs` | Existing content import (categories, entries). Hot-links images. |
 | `migrate-images.mjs` | Copy images into R2/MinIO, register in `media`, rewrite entries/categories/pages. |
 | `import-comments.mjs` | Import WP comments (with replies and the commenter's website) into `comments`, attached to entries. Re-run after `db:migrate` to fill websites of comments imported earlier. |
 | `add-tags.mjs` | Add the WP tags to already imported recipes (matched by slug/title). Only adds; never removes or overwrites. Dry-run by default. |
@@ -15,16 +17,16 @@ and is a **dry-run unless `--apply` is passed**. Env comes from your shell or
 
 ```bash
 T=<tenant client_guid>
-node --env-file=.env --import tsx scripts/import-healthywithdeni.mjs $T            # if not already done
-node --env-file=.env scripts/migration/migrate-images.mjs --tenant $T           # dry-run
-node --env-file=.env scripts/migration/migrate-images.mjs --tenant $T --apply
-node --env-file=.env scripts/migration/import-comments.mjs --tenant $T          # dry-run
-node --env-file=.env scripts/migration/import-comments.mjs --tenant $T --apply
-node --env-file=.env scripts/migration/add-tags.mjs --tenant $T          # dry-run
-node --env-file=.env scripts/migration/add-tags.mjs --tenant $T --apply
+node --env-file=.env --import tsx scripts/import-wp-recipes.mjs $T --wp-base=$W  # if not already done
+node --env-file=.env scripts/migration/migrate-images.mjs --tenant $T --source-hosts $H  # dry-run
+node --env-file=.env scripts/migration/migrate-images.mjs --tenant $T --apply --source-hosts $H
+node --env-file=.env scripts/migration/import-comments.mjs --tenant $T --source-hosts $H --wp-base $W  # dry-run
+node --env-file=.env scripts/migration/import-comments.mjs --tenant $T --apply --source-hosts $H --wp-base $W
+node --env-file=.env scripts/migration/add-tags.mjs --tenant $T --source-hosts $H --wp-base $W  # dry-run
+node --env-file=.env scripts/migration/add-tags.mjs --tenant $T --apply --source-hosts $H --wp-base $W
 ```
 
-Re-running `import-healthywithdeni.mjs` overwrites entry `data` with hot-linked
+Re-running `import-wp-recipes.mjs` overwrites entry `data` with hot-linked
 URLs again; just re-run `migrate-images.mjs --apply` afterwards (already
 uploaded images are reused, nothing is re-downloaded).
 
@@ -41,9 +43,9 @@ uploaded images are reused, nothing is re-downloaded).
 
 ## Options
 
-Common: `--collection recipe` (default), `--source-hosts healthywithdeni.com,www.healthywithdeni.com`
+Common: `--collection recipe` (default), `--source-hosts <hosts>`
 (the only hosts any request may hit, including every redirect hop; https only).
-Images: `--max-bytes 15728640`, `--concurrency 4`. Comments: `--wp-base https://healthywithdeni.com/wp-json/wp/v2`.
+Images: `--max-bytes 15728640`, `--concurrency 4`. Comments: `--wp-base <url>`.
 
 ## Images: behaviour
 

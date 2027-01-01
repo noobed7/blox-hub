@@ -7,7 +7,7 @@ import { CONTACT_PAGE_SLUGS, RECIPE_COLLECTION } from "@/lib/recipe-blog-layouts
 import { slugify } from "@/utils/helpers";
 
 /**
- * Resolves URLs of the previous WordPress site (healthywithdeni.com) to their
+ * Resolves URLs of the previous WordPress site to their
  * new equivalents. Matching is by slug only, within the requesting tenant:
  *
  *   /YYYY/MM/<slug>/                -> /<collection>/<slug>          (recipes)
@@ -25,7 +25,7 @@ import { slugify } from "@/utils/helpers";
  * result can never point off-site.
  */
 
-// Transliteration used by scripts/import-healthywithdeni.mjs when it created
+// Transliteration used by scripts/import-wp-recipes.mjs when it created
 // slugs. Kept separate from helpers.slugify because the two differ for a few
 // letters (word-final "ия") and punctuation; both spellings are tried.
 const IMPORT_BG_MAP: Record<string, string> = {

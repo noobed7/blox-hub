@@ -10,7 +10,7 @@ const toIso = (c) => {
   return d && !Number.isNaN(d.getTime()) ? d.toISOString() : null;
 };
 
-/** Resolve WP post id -> entry via the slug rules used by import-healthywithdeni.mjs. */
+/** Resolve WP post id -> entry via the slug rules used by import-wp-recipes.mjs. */
 export const mapPostsToEntries = (posts, entries) => {
   const bySlug = new Map(entries.map((e) => [e.slug, e]));
   const map = new Map();

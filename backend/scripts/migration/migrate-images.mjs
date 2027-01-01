@@ -1,5 +1,5 @@
 /**
- * Copy healthywithdeni.com images into our S3-compatible storage, register
+ * Copy a blog's remote images into our S3-compatible storage, register
  * them in `media`, and rewrite entry data, category images and page content.
  * Dry-run by default. See scripts/migration/README.md.
  *

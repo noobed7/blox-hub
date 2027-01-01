@@ -1,6 +1,6 @@
 /**
  * Re-runnable importer for the static pages of the WordPress blog
- * (healthywithdeni.com): About ("about") and Contacts ("contacts") become pages,
+ * (the blog named by WP_API_BASE): About ("about") and Contacts ("contacts") become pages,
  * and the recipes "my mission" page ("recipes") becomes an intro block at the top
  * of the recipe list template (no separate page at /recipes, which stays the
  * list of all recipes). Reads the public WP REST API (/wp-json/wp/v2/pages and
@@ -15,7 +15,7 @@
  *    template, where only the intro block is added). Recipe entries, settings
  *    and the home page are not touched.
  *
- * Usage (from backend/):
+ * Usage (from backend/, with WP_API_BASE=https://example.com/wp-json/wp/v2):
  *   node --env-file=.env scripts/import-wp-pages.mjs <clientGuid>                 # dry run
  *   node --env-file=.env scripts/import-wp-pages.mjs <clientGuid> --apply         # create drafts
  *   node --env-file=.env scripts/import-wp-pages.mjs <clientGuid> --apply --publish
@@ -26,10 +26,10 @@ import { randomUUID } from "node:crypto";
 import { fetchWpJson } from "./lib/wp-fetch.mjs";
 import { PAGE_KINDS, RECIPES_INTRO_WP_SLUG, buildPageComponents, buildRecipesIntro, parseArgs, planImport, planRecipesIntro, readWpMedia, readWpPage } from "./lib/wp-pages.mjs";
 
-const API = process.env.WP_API_BASE || "https://healthywithdeni.com/wp-json/wp/v2";
+const API = process.env.WP_API_BASE;
 const HOME_SLUG = "home";
 
-const USAGE = `Usage: node --env-file=.env scripts/import-wp-pages.mjs <clientGuid> [--apply] [--publish] [--overwrite]`;
+const USAGE = `Usage: WP_API_BASE=<url> node --env-file=.env scripts/import-wp-pages.mjs <clientGuid> [--apply] [--publish] [--overwrite]`;
 
 const fetchJson = async (url) => (await fetchWpJson(url)).data;
 
@@ -50,7 +50,7 @@ const main = async () => {
     console.log(USAGE);
     return;
   }
-  if (!args.clientGuid) throw new Error(USAGE);
+  if (!args.clientGuid || !API) throw new Error(USAGE);
 
   const fetched = [];
   for (const wpSlug of Object.keys(PAGE_KINDS)) {

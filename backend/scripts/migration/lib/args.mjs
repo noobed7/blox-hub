@@ -2,8 +2,6 @@ import { parseArgs } from "node:util";
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export const DEFAULT_SOURCE_HOSTS = ["healthywithdeni.com", "www.healthywithdeni.com"];
-
 /** Options shared by both scripts. Extra options are merged in by each CLI. */
 export const parseCli = (argv, extra = {}) => {
   const { values } = parseArgs({
@@ -14,7 +12,7 @@ export const parseCli = (argv, extra = {}) => {
       tenant: { type: "string" },
       collection: { type: "string", default: "recipe" },
       apply: { type: "boolean", default: false },
-      "source-hosts": { type: "string", default: DEFAULT_SOURCE_HOSTS.join(",") },
+      "source-hosts": { type: "string", default: "" },
       help: { type: "boolean", short: "h", default: false },
       ...extra,
     },

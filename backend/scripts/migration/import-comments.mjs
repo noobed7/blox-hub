@@ -1,8 +1,8 @@
 /**
- * Import WordPress comments from healthywithdeni.com into `comments`, attached
+ * Import WordPress comments from a WordPress blog into `comments`, attached
  * to the matching collection entry. Dry-run by default.
  *
- * node --env-file=.env scripts/migration/import-comments.mjs --tenant <guid> [--apply]
+ * node --env-file=.env scripts/migration/import-comments.mjs --tenant <guid> --source-hosts <hosts> --wp-base <url> [--apply]
  */
 import { parseCli } from "./lib/args.mjs";
 import { importComments } from "./lib/commentsMigration.mjs";
@@ -10,14 +10,15 @@ import { connectPg } from "./lib/pgStore.mjs";
 import { createWpClient } from "./lib/wp.mjs";
 
 const USAGE = `Usage: import-comments.mjs --tenant <client_guid> [--apply] [--collection recipe]
-  [--source-hosts healthywithdeni.com,www.healthywithdeni.com] [--wp-base https://healthywithdeni.com/wp-json/wp/v2]
+  --source-hosts example.com,www.example.com --wp-base https://example.com/wp-json/wp/v2
 Requires DATABASE_URL.`;
 
 const main = async () => {
   const cli = parseCli(process.argv.slice(2), {
-    "wp-base": { type: "string", default: "https://healthywithdeni.com/wp-json/wp/v2" },
+    "wp-base": { type: "string" },
   });
   if (cli.help) return console.log(USAGE);
+  if (!cli.values["wp-base"]) throw new Error("--wp-base is required");
   console.log(cli.apply ? "MODE: APPLY (writes enabled)" : "MODE: DRY-RUN (no writes; pass --apply)");
   const { client, store } = await connectPg(process.env.DATABASE_URL, { apply: cli.apply });
   try {

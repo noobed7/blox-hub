@@ -1,6 +1,6 @@
 /**
- * One-off / re-runnable importer that mirrors the content of the WordPress blog
- * healthywithdeni.com into the local "Recipe" collection.
+ * One-off / re-runnable importer that mirrors the content of a WordPress blog into the
+ * tenant's "recipe" collection.
  *
  * It reads the site's public WP REST API (no auth needed), maps posts ->
  * collection entries, categories -> categories, and the post<->category links
@@ -14,14 +14,13 @@
  * With --dry-run, everything is rolled back at the end.
  *
  * Usage (from backend/):
- *   node --env-file=.env --import tsx scripts/import-healthywithdeni.mjs <clientGuid> [--new-only] [--dry-run]
+ *   node --env-file=.env --import tsx scripts/import-wp-recipes.mjs <clientGuid> --wp-base=https://example.com/wp-json/wp/v2 [--new-only] [--dry-run]
  */
 import pg from "pg";
 import { pathToFileURL } from "node:url";
 import { fetchWpJson } from "./lib/wp-fetch.mjs";
 import recipeFormat from "../src/data-migrations/recipe-format.ts";
 
-const API = "https://healthywithdeni.com/wp-json/wp/v2";
 const COLLECTION_SLUG = "recipe";
 const { recipeEntryData } = recipeFormat;
 
@@ -171,7 +170,7 @@ const stripExtracted = (html, picture, paragraphs) => {
 
 // ------------------------------------------------------------------- main ---
 
-export const importRecipes = async ({ client, tenant, newOnly = false, fetchJson = fetchWpJson }) => {
+export const importRecipes = async ({ client, tenant, wpBase: API, newOnly = false, fetchJson = fetchWpJson }) => {
   const col = (
     await client.query(
       "select id, client_guid from collections where slug = $1 and client_guid = $2 limit 1",
@@ -352,10 +351,11 @@ export const importRecipes = async ({ client, tenant, newOnly = false, fetchJson
 
 const main = async () => {
   const args = process.argv.slice(2);
-  const unknown = args.filter((a) => a.startsWith("--") && !["--new-only", "--dry-run"].includes(a));
+  const unknown = args.filter((a) => a.startsWith("--") && !["--new-only", "--dry-run"].includes(a) && !a.startsWith("--wp-base="));
+  const wpBase = args.find((a) => a.startsWith("--wp-base="))?.slice("--wp-base=".length);
   const tenant = args.find((a) => !a.startsWith("--"));
-  if (!tenant || unknown.length) {
-    throw new Error("Usage: import-healthywithdeni.mjs <clientGuid> [--new-only] [--dry-run]");
+  if (!tenant || !wpBase || unknown.length) {
+    throw new Error("Usage: import-wp-recipes.mjs <clientGuid> --wp-base=<url> [--new-only] [--dry-run]");
   }
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set");
@@ -368,7 +368,7 @@ const main = async () => {
   const dryRun = args.includes("--dry-run");
   try {
     await client.query("begin");
-    await importRecipes({ client, tenant, newOnly: args.includes("--new-only") });
+    await importRecipes({ client, tenant, wpBase, newOnly: args.includes("--new-only") });
     await client.query(dryRun ? "rollback" : "commit");
     console.log(dryRun ? "\nDry run: nothing was written." : "\nDone.");
   } catch (err) {
