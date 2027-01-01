@@ -373,17 +373,35 @@ export const aboutLayout = (siteTitle: string): BlogComponent[] =>
         footer(siteTitle),
     ]);
 
-export const contactsLayout = (siteTitle: string): BlogComponent[] =>
+/** Wording of the contacts layout; defaults to the seed wording stored with a new blog. */
+export interface ContactsLabels {
+    heading: string;
+    formTitle: string;
+    formSubtitle: string;
+    formButton: string;
+}
+
+const DEFAULT_CONTACTS_LABELS: ContactsLabels = {
+    heading: "Контакти",
+    formTitle: "Пиши ми",
+    formSubtitle: "Имаш въпрос или предложение? Изпрати ми съобщение.",
+    formButton: "Изпрати",
+};
+
+export const contactsLayout = (
+    siteTitle: string,
+    labels: ContactsLabels = DEFAULT_CONTACTS_LABELS
+): BlogComponent[] =>
     sequence([
         header(siteTitle),
-        ["title", "page-header", { title: "Контакти", description: "", align: "center" }],
+        ["title", "page-header", { title: labels.heading, description: "", align: "center" }],
         [
             "form",
             "contact-form",
             {
-                title: "Пиши ми",
-                subtitle: "Имаш въпрос или предложение? Изпрати ми съобщение.",
-                buttonText: "Изпрати",
+                title: labels.formTitle,
+                subtitle: labels.formSubtitle,
+                buttonText: labels.formButton,
                 showSubject: true,
             },
         ],

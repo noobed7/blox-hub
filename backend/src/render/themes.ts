@@ -55,8 +55,15 @@ export const themes: Theme[] = [
     },
 ];
 
+/** Font keys a theme (or a per-blog override) may use. Loaded in globals.css. */
+export const FONT_KEYS = ["serif", "sans-serif", "literata", "jost", "playfair"] as const;
+export type FontKey = (typeof FONT_KEYS)[number];
+
+/** Body weights a theme (or a per-blog override) may use. */
+export const BODY_WEIGHTS = [100, 200, 300, 400, 500, 600, 700, 800, 900] as const;
+
 /** CSS font stack for a theme font key. Keys are loaded in globals.css. */
-export const FONT_STACKS: Record<string, string> = {
+export const FONT_STACKS: Record<FontKey, string> = {
     serif: "Lora, serif",
     "sans-serif": "Inter, sans-serif",
     literata: "Literata, serif",
@@ -64,14 +71,38 @@ export const FONT_STACKS: Record<string, string> = {
     playfair: '"Playfair Display", serif',
 };
 
-export const fontStack = (key: string | undefined): string => FONT_STACKS[key ?? ""] ?? FONT_STACKS["sans-serif"];
+export const fontStack = (key: string | undefined): string =>
+    (FONT_STACKS as Record<string, string>)[key ?? ""] ?? FONT_STACKS["sans-serif"];
+
+/** Per-blog values applied on top of whichever preset a page uses. Validated in types/settings. */
+export interface ThemeOverrides {
+    colors?: Partial<Theme["colors"]>;
+    fonts?: Partial<Theme["fonts"]>;
+}
+
+/** A preset with a blog's overrides on top; unset override values keep the preset's. */
+export function applyThemeOverrides(theme: Theme, overrides?: ThemeOverrides | null): Theme {
+    if (!overrides) return theme;
+    const defined = <T extends object>(o?: T): Partial<T> =>
+        Object.fromEntries(Object.entries(o ?? {}).filter(([, v]) => v !== undefined && v !== null)) as Partial<T>;
+    return {
+        ...theme,
+        colors: { ...theme.colors, ...defined(overrides.colors) },
+        fonts: { ...theme.fonts, ...defined(overrides.fonts) },
+    };
+}
 
 /**
  * Produces the CSS-variable overrides for a theme id, matching how the builder
- * applies a theme to its canvas (applyThemeToElement).
+ * applies a theme to its canvas (applyThemeToElement). The blog's own overrides
+ * are layered on top of the preset.
  */
-export function themeToCssVars(themeId: string | null | undefined): CSSProperties {
-    const theme = themes.find((t) => t.id === (themeId || "default")) ?? themes[0];
+export function themeToCssVars(
+    themeId: string | null | undefined,
+    overrides?: ThemeOverrides | null
+): CSSProperties {
+    const preset = themes.find((t) => t.id === (themeId || "default")) ?? themes[0];
+    const theme = applyThemeOverrides(preset, overrides);
     return {
         ...(theme.fonts.bodyWeight ? { fontWeight: theme.fonts.bodyWeight } : {}),
         "--primary": theme.colors.primary,

@@ -1,4 +1,5 @@
-import type { SettingsResponse, PublicSettingsResponse } from "@/types/settings";
+import { themeOverridesSchema, type SettingsResponse, type PublicSettingsResponse } from "@/types/settings";
+import type { ThemeOverrides } from "@/render/themes";
 
 type SettingsRow = {
     siteTitle: string;
@@ -22,6 +23,13 @@ type SettingsRow = {
     youtubeUrl: string | null;
     metaDescription: string | null;
     keywords: string | null;
+    themeOverrides?: ThemeOverrides | null;
+};
+
+/** Stored values reach CSS, so anything that no longer validates is dropped rather than rendered. */
+const safeOverrides = (value: unknown): ThemeOverrides | null => {
+    const parsed = themeOverridesSchema.safeParse(value ?? {});
+    return parsed.success && value ? parsed.data : null;
 };
 
 export const toSettingsResponse = (settings: SettingsRow): SettingsResponse => ({
@@ -46,6 +54,7 @@ export const toSettingsResponse = (settings: SettingsRow): SettingsResponse => (
     youtubeUrl: settings.youtubeUrl,
     metaDescription: settings.metaDescription,
     keywords: settings.keywords,
+    themeOverrides: safeOverrides(settings.themeOverrides),
 });
 
 export const toPublicSettingsResponse = (settings: SettingsRow): PublicSettingsResponse => ({
@@ -65,4 +74,5 @@ export const toPublicSettingsResponse = (settings: SettingsRow): PublicSettingsR
     youtubeUrl: settings.youtubeUrl,
     metaDescription: settings.metaDescription,
     keywords: settings.keywords,
+    themeOverrides: safeOverrides(settings.themeOverrides),
 });

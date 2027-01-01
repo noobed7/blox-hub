@@ -1,6 +1,7 @@
 import {
     boolean,
     integer,
+    jsonb,
     pgTable,
     timestamp,
     uniqueIndex,
@@ -8,6 +9,7 @@ import {
     varchar,
 } from "drizzle-orm/pg-core";
 import { tenantsTable } from "./tenants";
+import type { ThemeOverrides } from "@/render/themes";
 
 export const settingsTable = pgTable(
     "settings",
@@ -41,6 +43,8 @@ export const settingsTable = pgTable(
         youtubeUrl: varchar("youtube_url", { length: 512 }),
         metaDescription: varchar("meta_description", { length: 1024 }),
         keywords: varchar("keywords", { length: 512 }),
+        // Per-blog colours and fonts layered over whichever theme preset a page uses.
+        themeOverrides: jsonb("theme_overrides").$type<ThemeOverrides>(),
     },
     (table) => [
         uniqueIndex("settings_client_guid_unique_idx").on(table.clientGuid),

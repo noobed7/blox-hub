@@ -55,6 +55,15 @@ export const notFoundDocumentTitle = (
     return site ? `${heading} · ${site}` : heading;
 };
 
+/** Document title of the built-in contacts page: the localised heading, then the site title. */
+export const contactsDocumentTitle = (
+    settings?: { language?: string | null; siteTitle?: string | null } | null
+): string => {
+    const heading = STRINGS[normalizeLanguage(settings?.language)].contactsTitle;
+    const site = settings?.siteTitle?.trim();
+    return site ? `${heading} · ${site}` : heading;
+};
+
 export const DEFAULT_I18N: PublicI18n = resolveI18n(null);
 
 const STRINGS = {
@@ -92,6 +101,10 @@ const STRINGS = {
         notFoundTitle: "This page can't be found",
         notFoundText: "It looks like nothing was found at this address. Try a search instead.",
         backHome: "Back to the home page",
+        contactsTitle: "Contact",
+        contactFormTitle: "Get in touch",
+        contactFormSubtitle: "Have a question or a suggestion? Send me a message.",
+        contactFormButton: "Send",
         menu: "Menu",
         openMenu: "Open menu",
         closeMenu: "Close menu",
@@ -172,6 +185,10 @@ const STRINGS = {
         notFoundTitle: "Страницата не е намерена",
         notFoundText: "На този адрес няма нищо. Опитайте с търсене.",
         backHome: "Към началната страница",
+        contactsTitle: "Контакти",
+        contactFormTitle: "Пиши ми",
+        contactFormSubtitle: "Имаш въпрос или предложение? Изпрати ми съобщение.",
+        contactFormButton: "Изпрати",
         menu: "Меню",
         openMenu: "Отвори менюто",
         closeMenu: "Затвори менюто",

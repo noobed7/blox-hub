@@ -13,7 +13,8 @@ interface PublicShellProps {
 
 /** Header + generated content + footer, themed like the tenant's other pages. */
 export const PublicShell = async ({ chrome, children }: PublicShellProps) => {
-    const i18n = resolveI18n(await loadSettings());
+    const settings = await loadSettings();
+    const i18n = resolveI18n(settings);
     const render = (items: BlogComponent[]) =>
         items.map((component, i) => (
             <ComponentPreview
@@ -26,7 +27,7 @@ export const PublicShell = async ({ chrome, children }: PublicShellProps) => {
         <main
             className="w-full"
             style={{
-                ...themeToCssVars(chrome.theme),
+                ...themeToCssVars(chrome.theme, settings?.themeOverrides),
                 backgroundColor: "hsl(var(--background))",
                 color: "hsl(var(--foreground))",
                 overflowX: "clip",

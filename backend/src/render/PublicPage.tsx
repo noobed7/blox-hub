@@ -22,7 +22,8 @@ interface PublicPageProps {
  * globals.css supply everything else. Hidden blocks are dropped by StyledBlock.
  */
 export const PublicPage = async ({ components, theme, pageId, entryId, dataContext }: PublicPageProps) => {
-    const i18n = resolveI18n(await loadSettings());
+    const settings = await loadSettings();
+    const i18n = resolveI18n(settings);
     const localizedContext: DataContext = { ...(dataContext ?? {}), i18n };
     const ordered = [...(components ?? [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
@@ -30,7 +31,7 @@ export const PublicPage = async ({ components, theme, pageId, entryId, dataConte
         <main
             className="w-full"
             style={{
-                ...themeToCssVars(theme),
+                ...themeToCssVars(theme, settings?.themeOverrides),
                 backgroundColor: "hsl(var(--background))",
                 color: "hsl(var(--foreground))",
                 overflowX: "clip",

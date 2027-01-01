@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { normalizeRecipe } from "@/types/recipe";
 import { recipeSchemaFields } from "@/lib/recipe-format";
 import { PublicPage } from "@/render/PublicPage";
-import { notFoundDocumentTitle } from "@/render/i18n";
+import { contactsDocumentTitle, notFoundDocumentTitle, resolveI18n, t } from "@/render/i18n";
 import type { BlogComponent } from "@/render/types";
 import { loadPage, loadSettings, resolveHostClient } from "@/lib/public-page-loader";
 import {
@@ -107,7 +107,7 @@ export async function generateMetadata({ params, searchParams }: PageParams): Pr
                 (await usesBuiltInContactPage(clientGuid));
             return builtInContacts
                 ? {
-                      title: siteTitle ? `Контакти · ${siteTitle}` : "Контакти",
+                      title: contactsDocumentTitle(settings),
                       alternates: origin
                           ? { canonical: absoluteUrl(origin, `/${CONTACTS_SLUG}`) }
                           : undefined,
@@ -213,8 +213,18 @@ export default async function PublicSlugPage({ params, searchParams }: PageParam
             slug!.join("/") === CONTACTS_SLUG &&
             (await usesBuiltInContactPage(clientGuid))
         ) {
-            const siteTitle = (await loadSettings())?.siteTitle ?? "";
-            return <PublicPage components={contactsLayout(siteTitle)} />;
+            const settings = await loadSettings();
+            const i18n = resolveI18n(settings);
+            return (
+                <PublicPage
+                    components={contactsLayout(settings?.siteTitle ?? "", {
+                        heading: t(i18n, "contactsTitle"),
+                        formTitle: t(i18n, "contactFormTitle"),
+                        formSubtitle: t(i18n, "contactFormSubtitle"),
+                        formButton: t(i18n, "contactFormButton"),
+                    })}
+                />
+            );
         }
         const legacyTarget = clientGuid ? await resolveLegacyRedirect(clientGuid, slug!) : null;
         if (legacyTarget) permanentRedirect(legacyTarget);
