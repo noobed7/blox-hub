@@ -24,10 +24,9 @@
 import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { fetchWpJson } from "./lib/wp-fetch.mjs";
-import { PAGE_KINDS, RECIPES_INTRO_WP_SLUG, buildPageComponents, buildRecipesIntro, parseArgs, planImport, planRecipesIntro, readWpMedia, readWpPage, siteFrame } from "./lib/wp-pages.mjs";
+import { PAGE_KINDS, RECIPES_INTRO_WP_SLUG, buildPageComponents, buildRecipesIntro, parseArgs, planImport, planRecipesIntro, loadHomePage, readWpMedia, readWpPage, siteFrame } from "./lib/wp-pages.mjs";
 
 const API = process.env.WP_API_BASE;
-const HOME_SLUG = "home";
 
 const USAGE = `Usage: WP_API_BASE=<url> node --env-file=.env scripts/import-wp-pages.mjs <clientGuid> [--apply] [--publish] [--overwrite]`;
 
@@ -77,14 +76,14 @@ const main = async () => {
         [args.clientGuid, slugs]
       )
     ).rows.map((r) => ({ id: r.id, slug: r.slug, status: r.status }));
-    const home = (
-      await client.query(
-        "select theme, content from pages where client_guid = $1 and slug = $2 and status = 'published' limit 1",
-        [args.clientGuid, HOME_SLUG]
-      )
-    ).rows[0];
+    const home = await loadHomePage(client, args.clientGuid);
     homeTheme = home?.theme ?? null;
     frame = siteFrame(home?.content);
+    console.log(
+      frame.length
+        ? `From your home page: ${frame.map((c) => c.type).join(", ")}`
+        : "warning: no header or footer found on your home page; imported pages will have none"
+    );
     template = (
       await client.query(
         `select p.id, p.content from collections c join pages p on p.id = c.archive_template_page_id

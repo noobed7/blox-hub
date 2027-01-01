@@ -1,8 +1,8 @@
 /**
  * Pure helpers for importing the static pages (About, Contacts, the recipes
  * "my mission" page) of the WordPress blog into blox-hub page components.
- * No network and no database access here: the CLI in ../import-wp-pages.mjs
- * does the I/O and these functions are covered by ../test/wp-pages.test.mjs.
+ * No network access here, and the only query takes the client it is given: the
+ * CLI in ../import-wp-pages.mjs does the I/O and these functions are covered by ../test/wp-pages.test.mjs.
  */
 
 /**
@@ -134,6 +134,18 @@ export const buildPageComponents = ({ kind, page, media, frame = [] }) => {
   const after = frame.filter((c) => c.type === "footer");
   return [...before, ...body, ...after].map((c, order) => ({ ...c, order }));
 };
+
+/** The published page the public site shows at "/": the one named in settings, else "home". */
+export const loadHomePage = async (client, clientGuid) =>
+  (
+    await client.query(
+      `select theme, content from pages
+        where client_guid = $1 and status = 'published'
+          and slug = coalesce((select nullif(trim(home_slug), '') from settings where client_guid = $1 limit 1), 'home')
+        limit 1`,
+      [clientGuid]
+    )
+  ).rows[0] ?? null;
 
 /** The site's own announcement bar, header and footer, taken from its home page. */
 export const siteFrame = (content) =>
