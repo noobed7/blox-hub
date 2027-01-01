@@ -15,6 +15,7 @@ import {
 import { arrayMove } from "@dnd-kit/sortable";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { ComponentPalette, getComponentMeta } from "@/components/blog-builder/ComponentPalette";
+import { CopyBlocksDialog } from "@/components/blog-builder/CopyBlocksDialog";
 import { BuilderCanvas } from "@/components/blog-builder/BuilderCanvas";
 import { PropertyPanel } from "@/components/blog-builder/PropertyPanel";
 import { TemplateSelector } from "@/components/blog-builder/TemplateSelector";
@@ -70,6 +71,7 @@ import {
   ExternalLink,
   Database,
   Plus,
+  Copy,
 } from "lucide-react";
 import { toast } from "sonner";
 import { templateStore } from "@/lib/templateStore";
@@ -117,6 +119,7 @@ const BlogBuilder = () => {
   const [selectedTheme, setSelectedTheme] = useState("default");
   const [showPreview, setShowPreview] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
+  const [showCopy, setShowCopy] = useState(false);
   const [showSaveDialog, setShowSaveDialog] = useState(false);
   const [showSettingsDialog, setShowSettingsDialog] = useState(false);
   const [currentPageId, setCurrentPageId] = useState<string | null>(pageIdFromUrl);
@@ -472,6 +475,40 @@ const BlogBuilder = () => {
     setMobilePaletteOpen(false);
     scrollToBlock(nc.id);
     toast.success(`${getComponentMeta(type)?.label ?? "Block"} added`);
+  };
+
+  // Copy a styled block from another page or template.
+  const handleCopyBlock = (source: BlogComponent, replace: boolean) => {
+    const copy = cloneWithNewIds(source);
+    // A pagination link to a list that isn't on this page falls back to automatic.
+    const binding = copy.props.binding as { query?: { target?: string } } | undefined;
+    if (binding?.query?.target && !components.some((c) => c.id === binding.query?.target)) {
+      copy.props = { ...copy.props, binding: { ...binding, query: { ...binding.query, target: undefined } } };
+    }
+    const before = components;
+    setComponents((prev) => {
+      const next = [...prev];
+      const existing = replace ? next.findIndex((c) => c.type === copy.type) : -1;
+      if (existing !== -1) {
+        next[existing] = copy;
+        return reindex(next);
+      }
+      // Headers belong at the top, footers at the bottom, the rest after the selection.
+      const selected = next.findIndex((c) => c.id === selectedId);
+      const at =
+        copy.type === "header" ? 0
+        : copy.type === "footer" || selected === -1 ? next.length
+        : selected + 1;
+      next.splice(at, 0, copy);
+      return reindex(next);
+    });
+    setSelectedId(copy.id);
+    setMobilePaletteOpen(false);
+    scrollToBlock(copy.id);
+    toast.success(replace ? "Block replaced" : "Block copied", {
+      duration: 8000,
+      action: { label: "Undo", onClick: () => setComponents(before) },
+    });
   };
 
   const handleMoveComponent = (id: string, dir: -1 | 1) => {
@@ -1076,6 +1113,16 @@ const BlogBuilder = () => {
                     />
                   </DialogContent>
                 </Dialog>
+                <Button variant="outline" size="sm" className="h-11 lg:h-9" onClick={() => setShowCopy(true)}>
+                  <Copy className="h-4 w-4 mr-2" /> Copy block
+                </Button>
+                <CopyBlocksDialog
+                  open={showCopy}
+                  onOpenChange={setShowCopy}
+                  currentPageId={currentPageId}
+                  components={components}
+                  onCopy={handleCopyBlock}
+                />
                 <Button variant="outline" size="sm" className="h-11 lg:h-9" onClick={handleNewPage}>
                   New
                 </Button>
@@ -1206,7 +1253,7 @@ const BlogBuilder = () => {
                 {canvasBody}
               </ScrollArea>
             ) : (
-              <div className="bg-muted/30 rounded-lg p-1 overflow-x-hidden">{canvasBody}</div>
+              <div className="bg-muted/30 rounded-lg p-1 overflow-x-clip">{canvasBody}</div>
             )}
           </div>
 
