@@ -149,6 +149,8 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
     const merged = mergeWithDefaults(type, component.props);
     const props = applyBinding({ id: component.id, type, props: merged }, dataContext);
 
+    if ((props.style as StyleProps | undefined)?.hideOnCategory && dataContext?.category) return null;
+
     const renderComponent = () => {
         switch (type) {
             case 'header':

@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import {
   PAGE_KINDS,
   buildPageComponents,
+  siteFrame,
   buildRecipesIntro,
   planRecipesIntro,
   cleanWpHtml,
@@ -69,7 +70,7 @@ test("Contacts: privacy text then a contact form with name, email and message on
   const items = buildPageComponents({ kind: "contacts", page: readWpPage(fixture.contacts), media: null });
   assert.deepEqual(items.map((c) => c.type), ["page-header", "text-block", "contact-form"]);
   assert.equal(items[2].props.showSubject, false);
-  assert.equal(items[2].props.buttonText, "Submit");
+  assert.equal(items[2].props.buttonText, ""); // empty: the site language decides
   assert.match(items[1].props.content, /личните Ви данни/);
 });
 
@@ -131,4 +132,20 @@ test("planImport treats a published row as different from a draft", () => {
   assert.equal(plan[0].action, "create");
   assert.equal(plan[0].status, "published");
   assert.deepEqual(plan[0].warnings, []);
+});
+
+test("imported pages sit inside the site's own announcement bar, header and footer", () => {
+  const frame = siteFrame([
+    { id: "f", type: "footer", order: 9, props: {} },
+    { id: "x", type: "hero", order: 2, props: {} },
+    { id: "h", type: "header", order: 1, props: {} },
+  ]);
+  const items = buildPageComponents({ kind: "contacts", page: readWpPage(fixture.contacts), media: null, frame });
+  assert.deepEqual(items.map((c) => c.type), ["header", "page-header", "text-block", "contact-form", "footer"]);
+  assert.deepEqual(items.map((c) => c.order), [0, 1, 2, 3, 4]);
+});
+
+test("cleanWpHtml removes forms wrapped in single-quoted containers, with their messages", () => {
+  const html = cleanWpHtml("<p>Keep</p><div data-x='1' class='jetpack-contact-form-container '><div class=\"sent\"><h4>Thank you</h4></div><form></form></div>");
+  assert.equal(html, "<p>Keep</p>");
 });

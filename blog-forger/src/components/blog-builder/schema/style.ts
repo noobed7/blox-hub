@@ -23,6 +23,8 @@ export interface StyleProps {
   borderRadius?: number;
   boxShadow?: "none" | "sm" | "md" | "lg" | "xl";
   hidden?: boolean;
+  /** Left out when a list template is showing one category. */
+  hideOnCategory?: boolean;
 }
 
 export const MAX_WIDTH_CLASS: Record<string, string> = {
@@ -198,4 +200,5 @@ export const STYLE_FIELDS: FieldDef[] = [
     ],
   },
   { key: "style.hidden", label: "Hidden", control: "switch", group: "Style", help: "Hide this block on the published page" },
+  { key: "style.hideOnCategory", label: "Hidden on category pages", control: "switch", group: "Style", help: "Show this block on the full list, but not when one category is open" },
 ];

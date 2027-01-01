@@ -24,7 +24,7 @@
 import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { fetchWpJson } from "./lib/wp-fetch.mjs";
-import { PAGE_KINDS, RECIPES_INTRO_WP_SLUG, buildPageComponents, buildRecipesIntro, parseArgs, planImport, planRecipesIntro, readWpMedia, readWpPage } from "./lib/wp-pages.mjs";
+import { PAGE_KINDS, RECIPES_INTRO_WP_SLUG, buildPageComponents, buildRecipesIntro, parseArgs, planImport, planRecipesIntro, readWpMedia, readWpPage, siteFrame } from "./lib/wp-pages.mjs";
 
 const API = process.env.WP_API_BASE;
 const HOME_SLUG = "home";
@@ -65,6 +65,7 @@ const main = async () => {
   let client = null;
   let existing = [];
   let homeTheme = null;
+  let frame = [];
   if (url) {
     const local = url.includes("localhost") || url.includes("127.0.0.1");
     client = new pg.Client({ connectionString: url, ssl: local ? false : { rejectUnauthorized: false } });
@@ -76,12 +77,14 @@ const main = async () => {
         [args.clientGuid, slugs]
       )
     ).rows.map((r) => ({ id: r.id, slug: r.slug, status: r.status }));
-    homeTheme = (
+    const home = (
       await client.query(
-        "select theme from pages where client_guid = $1 and slug = $2 and status = 'published' limit 1",
+        "select theme, content from pages where client_guid = $1 and slug = $2 and status = 'published' limit 1",
         [args.clientGuid, HOME_SLUG]
       )
-    ).rows[0]?.theme ?? null;
+    ).rows[0];
+    homeTheme = home?.theme ?? null;
+    frame = siteFrame(home?.content);
     template = (
       await client.query(
         `select p.id, p.content from collections c join pages p on p.id = c.archive_template_page_id
@@ -103,7 +106,7 @@ const main = async () => {
   const rows = fetched.map((f, i) => ({
     ...plans[i],
     title: f.page.title,
-    components: buildPageComponents({ kind: f.kind, page: f.page, media: f.media }),
+    components: buildPageComponents({ kind: f.kind, page: f.page, media: f.media, frame }),
     theme: homeTheme,
   }));
 

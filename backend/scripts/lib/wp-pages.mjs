@@ -66,7 +66,7 @@ const removeDivsMatching = (html, openRe) => {
   return out;
 };
 
-const JETPACK_DIV = /<div\b[^>]*class="[^"]*(sharedaddy|sd-block|sd-sharing|jetpack-likes|jetpack-contact-form|robots-nocontent|wp-block-jetpack-)[^"]*"[^>]*>/i;
+const JETPACK_DIV = /<div\b[^>]*class=(["'])(?:(?!\1).)*?(sharedaddy|sd-block|sd-sharing|jetpack-likes|jetpack-contact-form|robots-nocontent|wp-block-jetpack-)(?:(?!\1).)*\1[^>]*>/i;
 
 /**
  * Cleans WordPress page HTML for a text block: drops block comments, scripts,
@@ -110,7 +110,7 @@ const block = (id, order, type, props) => ({ id: `wp-${id}`, type, props, order 
  * blog: About = title, cover photo, text; Contacts = title, privacy/intro text,
  * contact form (name, email, message; no subject field).
  */
-export const buildPageComponents = ({ kind, page, media }) => {
+export const buildPageComponents = ({ kind, page, media, frame = [] }) => {
   const items = [];
   const push = (id, type, props) => items.push([id, type, props]);
   const title = page.title || PAGE_KINDS[kind]?.slug || "";
@@ -126,11 +126,20 @@ export const buildPageComponents = ({ kind, page, media }) => {
 
   if (kind === "contacts") {
     if (hasVisibleText(page.html)) push("text", "text-block", { content: page.html, fontSize: "medium", maxWidth: "full" });
-    push("form", "contact-form", { title: "", subtitle: "", buttonText: "Submit", showSubject: false, backgroundColor: "" });
+    push("form", "contact-form", { title: "", subtitle: "", buttonText: "", showSubject: false, backgroundColor: "" });
   }
 
-  return items.map(([id, type, props], order) => block(`${kind}-${id}`, order, type, props));
+  const body = items.map(([id, type, props]) => block(`${kind}-${id}`, 0, type, props));
+  const before = frame.filter((c) => c.type !== "footer");
+  const after = frame.filter((c) => c.type === "footer");
+  return [...before, ...body, ...after].map((c, order) => ({ ...c, order }));
 };
+
+/** The site's own announcement bar, header and footer, taken from its home page. */
+export const siteFrame = (content) =>
+  (Array.isArray(content) ? content : [])
+    .filter((c) => ["announcement-bar", "header", "footer"].includes(c?.type))
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
 const escapeHtml = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -138,11 +147,11 @@ const escapeHtml = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace
 export const buildRecipesIntro = ({ page, media }) => {
   const out = [];
   if (media?.src) {
-    out.push({ id: RECIPES_COVER_ID, type: "image-block", order: 0, props: { src: media.src, alt: media.alt || page.title, caption: "", size: "large", alignment: "center" } });
+    out.push({ id: RECIPES_COVER_ID, type: "image-block", order: 0, props: { src: media.src, alt: media.alt || page.title, caption: "", size: "large", alignment: "center", style: { hideOnCategory: true } } });
   }
   if (hasVisibleText(page.html)) {
     const heading = page.title ? `<h2>${escapeHtml(page.title)}</h2>` : "";
-    out.push({ id: RECIPES_INTRO_ID, type: "text-block", order: 0, props: { content: heading + page.html, fontSize: "medium", maxWidth: "full" } });
+    out.push({ id: RECIPES_INTRO_ID, type: "text-block", order: 0, props: { content: heading + page.html, fontSize: "medium", maxWidth: "full", style: { hideOnCategory: true } } });
   }
   return out;
 };

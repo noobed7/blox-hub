@@ -22,6 +22,8 @@ export interface StyleProps {
     borderRadius?: number;
     boxShadow?: "none" | "sm" | "md" | "lg" | "xl";
     hidden?: boolean;
+    /** Left out when a list template is showing one category. */
+    hideOnCategory?: boolean;
 }
 
 export const MAX_WIDTH_CLASS: Record<string, string> = {
