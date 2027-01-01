@@ -99,3 +99,19 @@ test("after setup, her old contact addresses lead to a published contact page", 
     assert.ok(await pageRepository.getPublicBySlug("contacts", tenant));
     assert.equal(await resolveLegacyRedirect(tenant, ["contact"]), "/contacts");
 });
+
+test("a recipe blog with no contact page gets the built-in one, unless a page exists", async () => {
+    const { usesBuiltInContactPage, resolveLegacyRedirect } = await import("@/lib/legacy-redirects");
+    const { recipeBlogSetupService } = await import("@/services/recipeBlogSetupService");
+    const tenant = await makeTenant("nocontact@example.test");
+    assert.equal(await usesBuiltInContactPage(tenant), false);
+    await recipeBlogSetupService.setup(tenant);
+    assert.equal(await usesBuiltInContactPage(tenant), false);
+
+    await testDb.delete(schema.pagesTable).where(
+        and(eq(schema.pagesTable.clientGuid, tenant), eq(schema.pagesTable.slug, "contacts"))
+    );
+    assert.equal(await usesBuiltInContactPage(tenant), true);
+    assert.equal(await resolveLegacyRedirect(tenant, ["contact"]), "/contacts");
+    assert.equal(await resolveLegacyRedirect(tenant, ["contacts"]), null);
+});

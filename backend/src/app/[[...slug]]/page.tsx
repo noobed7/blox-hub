@@ -8,8 +8,12 @@ import {
     loadTemplatePage,
     resolvePublicRoute,
 } from "@/lib/public-collection-loader";
-import { resolveLegacyRedirect } from "@/lib/legacy-redirects";
-import { defaultCollectionLayout } from "@/lib/recipe-blog-layouts";
+import { resolveLegacyRedirect, usesBuiltInContactPage } from "@/lib/legacy-redirects";
+import {
+    CONTACTS_SLUG,
+    contactsLayout,
+    defaultCollectionLayout,
+} from "@/lib/recipe-blog-layouts";
 import {
     absoluteImageUrl,
     absoluteUrl,
@@ -107,7 +111,20 @@ export async function generateMetadata({ params, searchParams }: PageParams): Pr
         canonical = canonicalFor(origin, "/", pageNum, true);
     } else {
         const route = await resolvePublicRoute(slug!, 1);
-        if (route.kind === "notfound") return fallback;
+        if (route.kind === "notfound") {
+            const builtInContacts =
+                slug!.join("/") === CONTACTS_SLUG &&
+                clientGuid &&
+                (await usesBuiltInContactPage(clientGuid));
+            return builtInContacts
+                ? {
+                      title: siteTitle ? `Контакти · ${siteTitle}` : "Контакти",
+                      alternates: origin
+                          ? { canonical: absoluteUrl(origin, `/${CONTACTS_SLUG}`) }
+                          : undefined,
+                  }
+                : fallback;
+        }
         if (route.kind === "page") {
             const page = await loadTemplatePage(route.pageId);
             if (!page) return fallback;
@@ -199,6 +216,14 @@ export default async function PublicSlugPage({ params, searchParams }: PageParam
         // Old WordPress URLs (/YYYY/MM/slug/, /category/x/, /page/n/, /feed/) are
         // matched by slug inside this tenant and permanently redirected.
         const { clientGuid } = await resolveHostClient();
+        if (
+            clientGuid &&
+            slug!.join("/") === CONTACTS_SLUG &&
+            (await usesBuiltInContactPage(clientGuid))
+        ) {
+            const siteTitle = (await loadSettings())?.siteTitle ?? "";
+            return <PublicPage components={contactsLayout(siteTitle)} />;
+        }
         const legacyTarget = clientGuid ? await resolveLegacyRedirect(clientGuid, slug!) : null;
         if (legacyTarget) permanentRedirect(legacyTarget);
         notFound();

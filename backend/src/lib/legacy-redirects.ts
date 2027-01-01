@@ -114,6 +114,20 @@ const findCategoryTarget = async (
     return null;
 };
 
+/**
+ * A recipe blog that has never had a contact page gets a built-in one, so the
+ * old /contacts/ address works. A draft or unpublished page switches this off.
+ */
+export const usesBuiltInContactPage = async (clientGuid: string): Promise<boolean> => {
+    const collections = await collectionRepository.list(clientGuid);
+    if (!collections.some((c) => c.slug === RECIPE_COLLECTION.slug)) return false;
+    for (const slug of CONTACT_PAGE_SLUGS) {
+        const { draft, published } = await pageRepository.getBySlugAll(slug, clientGuid);
+        if (draft || published) return false;
+    }
+    return true;
+};
+
 /** Old static "Contacts" page -> whichever contact page this tenant published. */
 const findContactTarget = async (clientGuid: string): Promise<string | null> => {
     for (const slug of CONTACT_PAGE_SLUGS) {
@@ -149,6 +163,10 @@ export const resolveLegacyRedirect = async (
         target = "/feed.xml";
     } else if (segments.length === 1 && ["contacts", "contact"].includes(segments[0])) {
         target = await findContactTarget(clientGuid);
+        // /contacts itself renders the built-in page; only the alias redirects.
+        if (!target && segments[0] === "contact" && (await usesBuiltInContactPage(clientGuid))) {
+            target = "/contacts";
+        }
     } else if (segments.length === 1 && segments[0] === "drinks") {
         target = await findDrinksTarget(clientGuid);
     } else if (segments.length === 2 && segments[0] === "page") {

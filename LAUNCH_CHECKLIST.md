@@ -39,13 +39,9 @@ Steps that need account access, secrets or a person. Do them in order.
       They have only been tested with fake data.
 - [ ] Check recipes whose titles are duplicated (their old links may not redirect).
 - [ ] Rewrite the About and Contacts text and choose the home page content.
-- [ ] Confirm a **Contacts** page is published at `/contacts`. Without one, the old `/contacts/`
-      address and the header link return "not found" (this is the case on the local copy).
-      **Blocked for the agent** (it needs a sign-in and writes to the database). **Set up recipe
-      blog** creates the page on a new account, but the button is hidden once a collection exists.
-      Then add it by hand: Blog Builder, **New**, add a Contact Form block, set the title to
-      `Contacts` in Page settings (the first save turns the title into the address), **Publish**,
-      then rename it to Контакти and publish again. Open `/contacts/` and `/contact` to confirm.
+- [ ] Open `/contacts` and check the text. With no contact page of your own, a recipe blog shows
+      a built-in one (heading and contact form only, with a minimal header and footer). To style
+      it, create a page whose address is `contacts` and publish it.
 - [ ] Set the site title and description in Settings. Until then, browser titles, link previews
       and RSS say "My Blog".
 
