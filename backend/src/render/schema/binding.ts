@@ -199,12 +199,22 @@ const recipeCardMeta = (data: Record<string, unknown>, i18n?: PublicI18n) => {
     };
 };
 
-const entryToRecipe = (entry: DataEntryView, imageField: string, i18n?: PublicI18n) => ({
+const entryToRecipe = (
+    entry: DataEntryView,
+    imageField: string,
+    i18n?: PublicI18n,
+    paths?: { basePath?: string; categoryBasePath?: string }
+) => ({
     id: entry.id,
     title: entry.title,
     excerpt: entry.excerpt ?? "",
     image: entryImage(entry, imageField),
     category: entry.categories[0]?.name ?? "",
+    /** Every category of the entry, each linked to its category page. */
+    categories: entry.categories.map((c) => ({
+        name: c.name,
+        link: paths?.basePath && paths.categoryBasePath ? `/${paths.basePath}/${paths.categoryBasePath}/${c.slug}` : "",
+    })),
     author: i18n?.authorName ?? "",
     authorPrefix: t(i18n, "writtenBy"),
     ...recipeCardMeta(entry.data, i18n),
@@ -334,10 +344,10 @@ export function applyBinding(
         switch (component.type) {
             case "recipe-grid":
             case "recipe-list":
-                props.recipes = result.entries.map((e) => entryToRecipe(e, imageField, ctx.i18n));
+                props.recipes = result.entries.map((e) => entryToRecipe(e, imageField, ctx.i18n, result));
                 break;
             case "blog-list":
-                props.posts = result.entries.map((e) => entryToRecipe(e, imageField, ctx.i18n));
+                props.posts = result.entries.map((e) => entryToRecipe(e, imageField, ctx.i18n, result));
                 break;
             case "popular-recipes":
                 props.recipes = result.entries.map((e) => ({

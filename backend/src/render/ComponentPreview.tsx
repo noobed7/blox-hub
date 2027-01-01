@@ -106,6 +106,8 @@ type RecipeItem = {
     excerpt?: string;
     image?: string;
     category?: string;
+    /** All categories of the entry; each links to its category page when it has a link. */
+    categories?: { name: string; link?: string }[];
     prepTime?: string;
     cookTime?: string;
     servings?: string;
@@ -113,6 +115,22 @@ type RecipeItem = {
     author?: string;
     authorPrefix?: string;
     link?: string;
+};
+
+/** Comma-separated category names, each a link to its category page when one is known. */
+const CardCategories = ({ rec, className, style }: { rec: { category?: string; categories?: { name: string; link?: string }[] }; className?: string; style?: React.CSSProperties }) => {
+    const cats = rec.categories?.length ? rec.categories : rec.category ? [{ name: rec.category }] : [];
+    if (cats.length === 0) return null;
+    return (
+        <p className={className} style={style}>
+            {cats.map((c, i) => (
+                <span key={i}>
+                    {i > 0 && ", "}
+                    {c.link ? <a href={c.link} className="inline-flex min-h-8 items-center hover:underline">{c.name}</a> : c.name}
+                </span>
+            ))}
+        </p>
+    );
 };
 
 /** "Written by X · date" line under a card title. */
@@ -319,7 +337,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
 
             case 'blog-list': {
                 const layout = (props.layout as string) || 'list';
-                const posts = (props.posts as { title: string; excerpt: string; image: string; category: string; date: string; link?: string }[]) || [];
+                const posts = (props.posts as { title: string; excerpt: string; image: string; category: string; categories?: { name: string; link?: string }[]; date: string; link?: string }[]) || [];
                 return (
                     <div className={cn(
                         "p-4",
@@ -346,7 +364,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                 )}
                                 <div className="flex-1">
                                     {(props.showCategory as boolean) !== false && (
-                                        <span className="text-xs uppercase tracking-wider text-muted-foreground">{post.category}</span>
+                                        <CardCategories rec={post} className="text-xs uppercase tracking-wider text-muted-foreground" />
                                     )}
                                     <h3 className="text-xl font-serif font-bold text-foreground mt-1 break-words">
                                         <MaybeLink href={post.link} className="hover:underline">{post.title}</MaybeLink>
@@ -649,24 +667,26 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                         {recipes.map((rec, i) => (
                             <article key={i} className="rounded-lg overflow-hidden bg-card border border-border">
                                 <MaybeLink href={rec.link} className="block">
-                                <SafeImage src={rec.image} alt={rec.title} className="w-full aspect-[4/3] object-cover" />
-                                <div className="p-3 sm:p-4 space-y-2">
-                                    {(props.showCategory as boolean) !== false && rec.category && (
-                                        <Badge variant="secondary" className="text-xs uppercase">{rec.category}</Badge>
-                                    )}
-                                    <h3 className="text-lg font-serif font-bold text-foreground break-words">{rec.title}</h3>
-                                    {(props.showExcerpt as boolean) !== false && (
-                                        <p className="text-sm text-muted-foreground line-clamp-2">{rec.excerpt}</p>
-                                    )}
-                                    {(props.showByline as boolean) === true && <CardByline rec={rec} />}
-                                    {(props.showMeta as boolean) === true && (rec.prepTime || rec.servings) && (
-                                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground pt-1">
-                                            {rec.prepTime && (<span className="flex items-center gap-1"><Clock className="h-3 w-3" />{rec.prepTime}</span>)}
-                                            {rec.servings && (<span className="flex items-center gap-1"><Users className="h-3 w-3" />{rec.servings}</span>)}
-                                        </div>
-                                    )}
-                                </div>
+                                    <SafeImage src={rec.image} alt={rec.title} className="w-full aspect-[4/3] object-cover" />
                                 </MaybeLink>
+                                <div className="p-3 sm:p-4 space-y-2">
+                                    {(props.showCategory as boolean) !== false && (
+                                        <CardCategories rec={rec} className="text-xs uppercase tracking-wide text-muted-foreground" />
+                                    )}
+                                    <MaybeLink href={rec.link} className="block space-y-2">
+                                        <h3 className="text-lg font-serif font-bold text-foreground break-words">{rec.title}</h3>
+                                        {(props.showExcerpt as boolean) !== false && (
+                                            <p className="text-sm text-muted-foreground line-clamp-2">{rec.excerpt}</p>
+                                        )}
+                                        {(props.showByline as boolean) === true && <CardByline rec={rec} />}
+                                        {(props.showMeta as boolean) === true && (rec.prepTime || rec.servings) && (
+                                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground pt-1">
+                                                {rec.prepTime && (<span className="flex items-center gap-1"><Clock className="h-3 w-3" />{rec.prepTime}</span>)}
+                                                {rec.servings && (<span className="flex items-center gap-1"><Users className="h-3 w-3" />{rec.servings}</span>)}
+                                            </div>
+                                        )}
+                                    </MaybeLink>
+                                </div>
                             </article>
                         ))}
                     </div>
@@ -810,9 +830,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                 )}
                                 <div className="flex-1 space-y-2">
                                     {showRecipeCategory && (
-                                        <span className="block text-xs uppercase tracking-[0.12em] text-foreground" style={{ fontFamily: 'var(--font-ui, sans-serif)' }}>
-                                            {recipe.category}
-                                        </span>
+                                        <CardCategories rec={recipe} className="text-xs uppercase tracking-[0.12em] text-foreground" style={{ fontFamily: 'var(--font-ui, sans-serif)' }} />
                                     )}
                                     <h3 className="text-xl sm:text-2xl font-bold hover:text-primary transition-colors break-words" style={{ fontFamily: 'var(--font-heading, serif)', color: 'hsl(var(--foreground))' }}>
                                         <MaybeLink href={recipe.link}>{recipe.title}</MaybeLink>

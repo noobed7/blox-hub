@@ -64,11 +64,16 @@ const SOCIAL_ICON_MAP: Record<string, LucideIcon> = {
   Website: Link2,
 };
 
+const categoryNames = (rec: { category?: string; categories?: { name: string }[] }): string =>
+  rec.categories?.length ? rec.categories.map((c) => c.name).join(', ') : rec.category ?? '';
+
 type RecipeItem = {
   title?: string;
   excerpt?: string;
   image?: string;
   category?: string;
+  /** All categories of the entry (the public site links each to its category page). */
+  categories?: { name: string; link?: string }[];
   prepTime?: string;
   cookTime?: string;
   servings?: string;
@@ -734,7 +739,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
 
       case 'blog-list': {
         const layout = (props.layout as string) || 'list';
-        const posts = (props.posts as { title: string; excerpt: string; image: string; category: string; date: string }[]) || [];
+        const posts = (props.posts as { title: string; excerpt: string; image: string; category: string; categories?: { name: string }[]; date: string }[]) || [];
         return (
           <div className={cn(
             "p-4",
@@ -760,7 +765,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                 <div className="flex-1">
                   {(props.showCategory as boolean) !== false && (
                     <span className="text-xs uppercase tracking-wider text-muted-foreground">
-                      {post.category}
+                      {categoryNames(post)}
                     </span>
                   )}
                   <h3 className="text-xl font-serif font-bold text-foreground mt-1">
@@ -1279,9 +1284,9 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                   className="w-full aspect-[4/3] object-cover"
                 />
                 <div className="p-4 space-y-2">
-                  {(props.showCategory as boolean) !== false && rec.category && (
+                  {(props.showCategory as boolean) !== false && categoryNames(rec) && (
                     <Badge variant="secondary" className="text-xs uppercase">
-                      {rec.category}
+                      {categoryNames(rec)}
                     </Badge>
                   )}
                   <h3 className="text-lg font-serif font-bold text-foreground break-words">
@@ -1512,7 +1517,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                       className="block text-xs uppercase tracking-[0.12em] text-foreground"
                       style={{ fontFamily: 'var(--font-ui, sans-serif)' }}
                     >
-                      {recipe.category}
+                      {categoryNames(recipe)}
                     </span>
                   )}
                   <h3 
