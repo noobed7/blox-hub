@@ -36,6 +36,7 @@ const formatDate = (value: string | null) =>
 
 interface TemplateInfo {
   role: "single" | "archive";
+  name: string;
   namePlural: string;
   basePath: string;
   collectionId: string;
@@ -75,6 +76,7 @@ const TemplateViewButton = ({
       variant="outline"
       size="sm"
       disabled={!href}
+      className="min-h-11"
       title={
         isSingle
           ? href
@@ -92,14 +94,73 @@ const TemplateViewButton = ({
   );
 };
 
+interface PageGroup {
+  slug: string;
+  title: string;
+  draft?: PageRow;
+  published?: PageRow;
+  /** Record opened by Edit (the draft if present). */
+  editId: string;
+  ids: string[];
+  editedOn: string | null;
+  hasUnpublishedChanges: boolean;
+}
+
+type PageRow = {
+  id: string;
+  slug: string;
+  title: string;
+  status: string;
+  editedOn?: string | null;
+  createdOn?: string | null;
+};
+
+const ts = (p?: PageRow) => {
+  const v = p?.editedOn ?? p?.createdOn;
+  return v ? new Date(v).getTime() : 0;
+};
+
+const groupPages = (pages: PageRow[]): PageGroup[] => {
+  const bySlug = new Map<string, PageGroup>();
+  for (const p of pages) {
+    let g = bySlug.get(p.slug);
+    if (!g) {
+      g = {
+        slug: p.slug,
+        title: p.title,
+        editId: p.id,
+        ids: [],
+        editedOn: null,
+        hasUnpublishedChanges: false,
+      };
+      bySlug.set(p.slug, g);
+    }
+    g.ids.push(p.id);
+    if (p.status === "published") g.published = p;
+    else g.draft = p;
+  }
+  for (const g of bySlug.values()) {
+    const main = g.draft ?? g.published!;
+    g.editId = main.id;
+    g.title = main.title;
+    g.editedOn = (main.editedOn ?? main.createdOn) ?? null;
+    g.hasUnpublishedChanges =
+      !!g.draft && !!g.published && ts(g.draft) > ts(g.published);
+  }
+  return Array.from(bySlug.values());
+};
+
 const Pages = () => {
   const navigate = useNavigate();
-  const { data, isLoading, error } = usePagesList({ page: 1, limit: 50 });
+  const { data, isLoading, error } = usePagesList({ page: 1, limit: 100 });
   const deletePage = useDeletePage();
   const collectionsQuery = useCollectionsList();
   const [pendingDelete, setPendingDelete] = useState<{ id: string; title: string } | null>(null);
 
-  const pages = data?.pages ?? [];
+  const pages = useMemo(
+    () => groupPages((data?.pages ?? []) as PageRow[]),
+    [data]
+  );
 
   // Map a page id to the collection template slot it fills (if any), so we can
   // badge template pages and point their "View" at the dynamic base path.
@@ -109,6 +170,7 @@ const Pages = () => {
       if (c.archiveTemplatePageId) {
         map.set(c.archiveTemplatePageId, {
           role: "archive",
+          name: c.name,
           namePlural: c.namePlural,
           basePath: c.basePath,
           collectionId: c.id,
@@ -117,6 +179,7 @@ const Pages = () => {
       if (c.singleTemplatePageId) {
         map.set(c.singleTemplatePageId, {
           role: "single",
+          name: c.name,
           namePlural: c.namePlural,
           basePath: c.basePath,
           collectionId: c.id,
@@ -192,10 +255,12 @@ const Pages = () => {
                 ) : (
                   <div className="space-y-4">
                     {pages.map((page) => {
-                      const tpl = templateByPageId.get(page.id);
+                      const tpl = page.ids
+                        .map((id) => templateByPageId.get(id))
+                        .find(Boolean);
                       return (
                       <div
-                        key={page.id}
+                        key={page.slug}
                         className="flex flex-col gap-3 rounded-lg border p-3 sm:p-4 transition-colors hover:bg-accent/50 md:flex-row md:items-center md:justify-between"
                       >
                         <div className="flex min-w-0 items-center gap-3 sm:gap-4">
@@ -211,7 +276,9 @@ const Pages = () => {
                               <p className="font-medium break-words">{page.title}</p>
                               {tpl && (
                                 <Badge variant="outline" className="text-[10px] font-normal">
-                                  {tpl.namePlural} {tpl.role} template
+                                  {tpl.role === "archive"
+                                    ? `Lists all ${tpl.namePlural.toLowerCase()}`
+                                    : `Shows one ${tpl.name.toLowerCase()}`}
                                 </Badge>
                               )}
                             </div>
@@ -227,21 +294,26 @@ const Pages = () => {
                               ) : (
                                 <>/{page.slug} • </>
                               )}
-                              Last edited {formatDate(page.editedOn ?? page.createdOn)}
+                              Last edited {formatDate(page.editedOn)}
                             </p>
                           </div>
                         </div>
                         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                          <Badge variant={page.status === "published" ? "default" : "secondary"}>
-                            {page.status}
+                          <Badge variant={page.published ? "default" : "secondary"}>
+                            {!page.published
+                              ? "Draft"
+                              : page.hasUnpublishedChanges
+                                ? "Published · unpublished changes"
+                                : "Published"}
                           </Badge>
                           {tpl ? (
                             <TemplateViewButton tpl={tpl} publicBase={publicBase} />
                           ) : (
-                            page.status === "published" && (
+                            page.published && (
                               <Button
                                 variant="outline"
                                 size="sm"
+                                className="min-h-11"
                                 onClick={() => handleViewPublic(page.slug)}
                                 title="Open the public page in a new tab"
                               >
@@ -250,16 +322,21 @@ const Pages = () => {
                               </Button>
                             )
                           )}
-                          <Button variant="outline" size="sm" onClick={() => handleEdit(page.id)}>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="min-h-11 min-w-11"
+                            onClick={() => handleEdit(page.editId)}
+                          >
                             Edit
                           </Button>
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="text-destructive"
+                            className="h-11 w-11 text-destructive"
                             aria-label={`Delete ${page.title}`}
                             onClick={() =>
-                              setPendingDelete({ id: page.id, title: page.title })
+                              setPendingDelete({ id: page.editId, title: page.title })
                             }
                           >
                             <Trash2 className="h-4 w-4" />
