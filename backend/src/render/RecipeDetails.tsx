@@ -26,13 +26,9 @@ const SubHeading = ({ children }: { children: React.ReactNode }) => (
     <h3 className="mb-2 mt-6 text-lg font-semibold" style={HEADING_STYLE}>{children}</h3>
 );
 
-/** The author's title, unless it is still the stock Bulgarian default on an English site. */
-const pickTitle = (custom: string | undefined, key: StringKey, i18n?: PublicI18n): string => {
-    const bgDefault = t({ language: "bg", timezone: "UTC", dateFormat: "" }, key);
-    const v = (custom ?? "").trim();
-    if (!v || (v === bgDefault && i18n?.language !== "bg")) return t(i18n, key);
-    return v;
-};
+/** The author's own heading; the site language is only used when none is set. */
+const pickTitle = (custom: string | undefined, key: StringKey, i18n?: PublicI18n): string =>
+    (custom ?? "").trim() || t(i18n, key);
 
 const Ingredients = ({ groups, title }: { groups: { title: string; items: string[] }[]; title: string }) => {
     if (!groups.some((g) => g.items.length)) return null;
