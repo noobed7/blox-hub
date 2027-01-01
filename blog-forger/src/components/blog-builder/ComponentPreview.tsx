@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import DOMPurify from "dompurify";
 import { BlogComponent } from "./types";
 import { cn } from "@/lib/utils";
 import { 
@@ -23,7 +24,7 @@ import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { StyledBlock } from "./StyledBlock";
-import { mergeWithDefaults, type StyleProps } from "./schema";
+import { mergeWithDefaults, applyBinding, type StyleProps, type DataContext } from "./schema";
 import { Youtube, Linkedin, Link2, Megaphone, Calendar } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -55,6 +56,8 @@ interface ComponentPreviewProps {
   isSelected: boolean;
   onSelect?: (id: string) => void;
   onDelete?: (id: string) => void;
+  /** Optional sample data so bound components preview realistic content. */
+  dataContext?: DataContext;
 }
 
 // Nested sortable item for two-column layout
@@ -63,9 +66,10 @@ interface NestedSortableItemProps {
   isSelected: boolean;
   onSelect: (id: string) => void;
   onDelete: (id: string) => void;
+  dataContext?: DataContext;
 }
 
-const NestedSortableItem = ({ component, isSelected, onSelect, onDelete }: NestedSortableItemProps) => {
+const NestedSortableItem = ({ component, isSelected, onSelect, onDelete, dataContext }: NestedSortableItemProps) => {
   const {
     attributes,
     listeners,
@@ -115,7 +119,7 @@ const NestedSortableItem = ({ component, isSelected, onSelect, onDelete }: Neste
           <Trash2 className="h-3 w-3" />
         </button>
       </div>
-      <ComponentPreview component={component} isSelected={isSelected} />
+      <ComponentPreview component={component} isSelected={isSelected} dataContext={dataContext} />
     </div>
   );
 };
@@ -129,13 +133,16 @@ interface NestedDropZoneProps {
   onDelete: (id: string) => void;
   label: string;
   width: number;
+  gap?: number;
+  dataContext?: DataContext;
 }
 
-const NestedDropZone = ({ id, components, selectedId, onSelect, onDelete, label, width }: NestedDropZoneProps) => {
+const NestedDropZone = ({ id, components, selectedId, onSelect, onDelete, label, width, gap = 40, dataContext }: NestedDropZoneProps) => {
   const { setNodeRef, isOver } = useDroppable({ id });
+  const basis = `calc(${width}% - ${((gap * width) / 100).toFixed(2)}px)`;
 
   return (
-    <div style={{ flex: `0 0 ${width}%` }} className="min-w-0">
+    <div style={{ flex: `0 1 ${basis}` }} className="w-full min-w-0 lg:w-auto">
       <div
         ref={setNodeRef}
         className={cn(
@@ -162,6 +169,7 @@ const NestedDropZone = ({ id, components, selectedId, onSelect, onDelete, label,
                   isSelected={selectedId === component.id}
                   onSelect={onSelect}
                   onDelete={onDelete}
+                  dataContext={dataContext}
                 />
               ))}
             </div>
@@ -172,11 +180,13 @@ const NestedDropZone = ({ id, components, selectedId, onSelect, onDelete, label,
   );
 };
 
-export const ComponentPreview = ({ component, isSelected }: ComponentPreviewProps) => {
+export const ComponentPreview = ({ component, isSelected, dataContext }: ComponentPreviewProps) => {
   const { type } = component;
   // Merge stored props over schema defaults so every field has a value and
   // previously "ignored" props are honored consistently.
-  const props = mergeWithDefaults(type, component.props);
+  const merged = mergeWithDefaults(type, component.props);
+  // Apply data binding when a sample/data context is available (template preview).
+  const props = applyBinding({ id: component.id, type, props: merged }, dataContext);
 
   const renderComponent = () => {
     switch (type) {
@@ -266,7 +276,7 @@ export const ComponentPreview = ({ component, isSelected }: ComponentPreviewProp
               >
                 {/* Left Section */}
                 <div 
-                  className="flex items-center justify-start"
+                  className="flex items-center justify-start min-w-0"
                   style={{ width: `${headerLeftWidth}%` }}
                 >
                   {showMenu && navItems.length > 0 && (
@@ -282,7 +292,7 @@ export const ComponentPreview = ({ component, isSelected }: ComponentPreviewProp
                 
                 {/* Center Section - Logo + Title */}
                 <div 
-                  className={`flex items-center ${spacingClasses[logoSpacing]} ${alignClasses[titleAlign]}`}
+                  className={`flex items-center min-w-0 ${spacingClasses[logoSpacing]} ${alignClasses[titleAlign]}`}
                   style={{ width: `${headerCenterWidth}%` }}
                 >
                   {props.logo && (
@@ -294,7 +304,7 @@ export const ComponentPreview = ({ component, isSelected }: ComponentPreviewProp
                   )}
                   {props.title && (
                     <span 
-                      className={`${sizeClasses[titleSize]} font-bold`}
+                      className={`${sizeClasses[titleSize]} font-bold truncate`}
                       style={{ 
                         fontFamily: fontFamilies[titleFont],
                         color: titleColor,
@@ -606,7 +616,7 @@ export const ComponentPreview = ({ component, isSelected }: ComponentPreviewProp
           )}>
             <div 
               dangerouslySetInnerHTML={{ 
-                __html: (props.content as string) || '<p>Start writing your content here...</p>' 
+                __html: DOMPurify.sanitize((props.content as string) || '<p>Start writing your content here...</p>') 
               }} 
             />
           </div>
@@ -624,7 +634,7 @@ export const ComponentPreview = ({ component, isSelected }: ComponentPreviewProp
               src={(props.src as string) || 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800'}
               alt={(props.alt as string) || 'Image'}
               className={cn(
-                "rounded-lg object-cover inline-block",
+                "rounded-lg object-cover inline-block max-w-full",
                 props.size === 'small' && "max-w-xs",
                 props.size === 'medium' && "max-w-md",
                 props.size === 'large' && "max-w-2xl",
@@ -651,7 +661,7 @@ export const ComponentPreview = ({ component, isSelected }: ComponentPreviewProp
           <div className={cn(
             "grid gap-4 p-4",
             columns === 2 && "grid-cols-2",
-            columns === 3 && "grid-cols-3",
+            columns === 3 && "grid-cols-2 md:grid-cols-3",
             columns === 4 && "grid-cols-2 md:grid-cols-4"
           )}>
             {galleryImages.map((img, i) => (
@@ -721,12 +731,12 @@ export const ComponentPreview = ({ component, isSelected }: ComponentPreviewProp
         return (
           <div className={cn(
             "p-4",
-            layout === 'grid' && "grid grid-cols-2 gap-6",
+            layout === 'grid' && "grid grid-cols-1 sm:grid-cols-2 gap-6",
             layout === 'list' && "space-y-8"
           )}>
             {posts.map((post, i) => (
               <article key={i} className={cn(
-                layout === 'list' && "flex gap-6",
+                layout === 'list' && "flex flex-col sm:flex-row gap-6",
                 layout === 'grid' && "space-y-3"
               )}>
                 {(props.showImage as boolean) !== false && (
@@ -735,7 +745,7 @@ export const ComponentPreview = ({ component, isSelected }: ComponentPreviewProp
                     alt={post.title}
                     className={cn(
                       "object-cover rounded-lg",
-                      layout === 'list' && "w-48 h-32 flex-shrink-0",
+                      layout === 'list' && "w-full h-48 sm:w-48 sm:h-32 flex-shrink-0",
                       layout === 'grid' && "w-full aspect-video"
                     )}
                   />
@@ -1206,8 +1216,8 @@ export const ComponentPreview = ({ component, isSelected }: ComponentPreviewProp
         return (
           <div className={cn(
             "grid gap-6 p-4",
-            recipeColumns === 2 && "grid-cols-2",
-            recipeColumns === 3 && "grid-cols-3",
+            recipeColumns === 2 && "grid-cols-1 sm:grid-cols-2",
+            recipeColumns === 3 && "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
             recipeColumns === 4 && "grid-cols-2 md:grid-cols-4"
           )}>
             {recipes.slice(0, recipeColumns).map((rec, i) => (
@@ -1424,6 +1434,7 @@ export const ComponentPreview = ({ component, isSelected }: ComponentPreviewProp
                 key={i}
                 className={cn(
                   "flex gap-6",
+                  recipeLayout === 'list' && imagePos === 'left' && "flex-col sm:flex-row",
                   recipeLayout === 'grid' && "flex-col",
                   imagePos === 'top' && "flex-col"
                 )}
@@ -1431,7 +1442,7 @@ export const ComponentPreview = ({ component, isSelected }: ComponentPreviewProp
                 {showRecipeImage && (
                   <div className={cn(
                     "flex-shrink-0 overflow-hidden rounded-lg",
-                    recipeLayout === 'list' && imagePos === 'left' && "w-48 h-48"
+                    recipeLayout === 'list' && imagePos === 'left' && "w-full h-56 sm:w-48 sm:h-48"
                   )}>
                     <img
                       src={recipe.image}
@@ -1573,7 +1584,7 @@ export const ComponentPreview = ({ component, isSelected }: ComponentPreviewProp
               style={{ gap: `${gap}px` }}
             >
               {/* Left Column */}
-              <div style={{ flex: `0 0 ${leftWidth}%` }} className="min-w-0">
+              <div style={{ flex: `0 1 calc(${leftWidth}% - ${((gap * leftWidth) / 100).toFixed(2)}px)` }} className="w-full min-w-0 lg:w-auto">
                 {leftContent.length === 0 ? (
                   <div className="p-6 border-2 border-dashed rounded-lg text-center text-muted-foreground">
                     <p className="font-medium mb-2">Main Content Area ({leftWidth}%)</p>
@@ -1586,6 +1597,7 @@ export const ComponentPreview = ({ component, isSelected }: ComponentPreviewProp
                         key={nestedComponent.id} 
                         component={nestedComponent} 
                         isSelected={false} 
+                        dataContext={dataContext}
                       />
                     ))}
                   </div>
@@ -1593,7 +1605,7 @@ export const ComponentPreview = ({ component, isSelected }: ComponentPreviewProp
               </div>
               
               {/* Right Column */}
-              <div style={{ flex: `0 0 ${rightWidth}%` }} className="min-w-0">
+              <div style={{ flex: `0 1 calc(${rightWidth}% - ${((gap * rightWidth) / 100).toFixed(2)}px)` }} className="w-full min-w-0 lg:w-auto">
                 {rightContent.length === 0 ? (
                   <div className="p-6 border-2 border-dashed rounded-lg text-center text-muted-foreground">
                     <p className="font-medium mb-2">Sidebar ({rightWidth}%)</p>
@@ -1606,6 +1618,7 @@ export const ComponentPreview = ({ component, isSelected }: ComponentPreviewProp
                         key={nestedComponent.id} 
                         component={nestedComponent} 
                         isSelected={false} 
+                        dataContext={dataContext}
                       />
                     ))}
                   </div>
@@ -1629,6 +1642,8 @@ export const ComponentPreview = ({ component, isSelected }: ComponentPreviewProp
               onDelete={component.onDelete}
               label={`Main Content (${leftWidth}%)`}
               width={leftWidth}
+              gap={gap}
+              dataContext={dataContext}
             />
             <NestedDropZone
               id={`${component.id}-right`}
@@ -1638,6 +1653,8 @@ export const ComponentPreview = ({ component, isSelected }: ComponentPreviewProp
               onDelete={component.onDelete}
               label={`Sidebar (${rightWidth}%)`}
               width={rightWidth}
+              gap={gap}
+              dataContext={dataContext}
             />
           </div>
         );

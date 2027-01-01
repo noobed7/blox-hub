@@ -4,3 +4,7 @@ export * from "./schema/media";
 export * from "./schema/tenantDomains";
 export * from "./schema/settings";
 export * from "./schema/comments";
+export * from "./schema/collections";
+export * from "./schema/collectionEntries";
+export * from "./schema/categories";
+export * from "./schema/entryCategories";

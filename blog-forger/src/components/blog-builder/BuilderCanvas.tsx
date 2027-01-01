@@ -3,9 +3,9 @@ import { SortableContext, verticalListSortingStrategy, useSortable } from "@dnd-
 import { CSS } from "@dnd-kit/utilities";
 import { BlogComponent } from "./types";
 import { ComponentPreview } from "./ComponentPreview";
+import type { DataContext } from "./schema/binding";
 import { cn } from "@/lib/utils";
 import { GripVertical, Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 
 interface SortableItemProps {
   component: BlogComponent;
@@ -13,9 +13,10 @@ interface SortableItemProps {
   selectedId: string | null;
   onSelect: () => void;
   onDelete: () => void;
+  dataContext?: DataContext;
 }
 
-const SortableItem = ({ component, isSelected, selectedId, onSelect, onDelete }: SortableItemProps) => {
+const SortableItem = ({ component, isSelected, selectedId, onSelect, onDelete, dataContext }: SortableItemProps) => {
   const {
     attributes,
     listeners,
@@ -82,6 +83,7 @@ const SortableItem = ({ component, isSelected, selectedId, onSelect, onDelete }:
       <ComponentPreview 
         component={componentWithCallbacks} 
         isSelected={isSelected}
+        dataContext={dataContext}
       />
     </div>
   );
@@ -92,9 +94,10 @@ interface BuilderCanvasProps {
   selectedId: string | null;
   onSelect: (id: string) => void;
   onDelete: (id: string) => void;
+  dataContext?: DataContext;
 }
 
-export const BuilderCanvas = ({ components, selectedId, onSelect, onDelete }: BuilderCanvasProps) => {
+export const BuilderCanvas = ({ components, selectedId, onSelect, onDelete, dataContext }: BuilderCanvasProps) => {
   const { setNodeRef, isOver } = useDroppable({
     id: 'canvas',
   });
@@ -131,6 +134,7 @@ export const BuilderCanvas = ({ components, selectedId, onSelect, onDelete }: Bu
                 selectedId={selectedId}
                 onSelect={() => onSelect(component.id)}
                 onDelete={() => onDelete(component.id)}
+                dataContext={dataContext}
               />
             ))}
           </div>

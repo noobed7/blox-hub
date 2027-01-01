@@ -13,8 +13,8 @@ type RouteParams = {
 }
 
 const updateMediaSchema = z.object({
-    alt: z.string().optional(),
-    caption: z.string().optional(),
+    alt: z.string().max(512).optional(),
+    caption: z.string().max(2048).optional(),
 });
 
 export const PUT = apiHandler(async (

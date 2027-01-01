@@ -10,6 +10,9 @@ import Pages from "./pages/Pages";
 import Comments from "./pages/Comments";
 import Media from "./pages/Media";
 import Categories from "./pages/Categories";
+import Collections from "./pages/Collections";
+import CollectionEntries from "./pages/CollectionEntries";
+import EntryEditor from "./pages/EntryEditor";
 import Stats from "./pages/Stats";
 import Feedback from "./pages/Feedback";
 import Plugins from "./pages/Plugins";
@@ -32,6 +35,19 @@ const App = () => (
           <Route path="/comments" element={<Comments />} />
           <Route path="/media" element={<Media />} />
           <Route path="/categories" element={<Categories />} />
+          <Route path="/collections" element={<Collections />} />
+          <Route
+            path="/collections/:collectionId/entries"
+            element={<CollectionEntries />}
+          />
+          <Route
+            path="/collections/:collectionId/entries/new"
+            element={<EntryEditor />}
+          />
+          <Route
+            path="/collections/:collectionId/entries/:entryId"
+            element={<EntryEditor />}
+          />
           <Route path="/stats" element={<Stats />} />
           <Route path="/feedback" element={<Feedback />} />
           <Route path="/plugins" element={<Plugins />} />

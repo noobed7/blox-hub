@@ -6,3 +6,6 @@ export { mediaApi } from "./media";
 export { domainsApi } from "./domains";
 export { commentsApi } from "./comments";
 export { settingsApi } from "./settings";
+export { collectionsApi } from "./collections";
+export { entriesApi } from "./entries";
+export { categoriesApi } from "./categories";

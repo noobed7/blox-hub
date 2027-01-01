@@ -1,11 +1,9 @@
-"use client";
 /* eslint-disable @next/next/no-img-element, react/no-unescaped-entities */
-import { useState, useEffect } from "react";
+import { sanitizeContent } from "./sanitize";
 import { BlogComponent } from "./types";
 import { cn } from "./cn";
 import {
     Search,
-    Menu,
     Facebook,
     Instagram,
     Twitter,
@@ -13,20 +11,45 @@ import {
     User,
     Clock,
     Users,
-    X,
     Youtube,
     Linkedin,
     Link2,
     Megaphone,
     Calendar,
+    Image as ImageIcon,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "./ui";
 import { Input } from "./ui";
 import { Badge } from "./ui";
+
+/**
+ * Renders an image, or a neutral placeholder when the source is missing. This
+ * avoids passing an empty string to <img src> (which triggers a browser
+ * re-download of the page) for data-bound entries without an image.
+ */
+const SafeImage = ({
+    src,
+    alt,
+    className,
+}: {
+    src?: string | null;
+    alt?: string;
+    className?: string;
+}) => {
+    if (src) {
+        return <img src={src} alt={alt ?? ""} className={className} />;
+    }
+    return (
+        <div className={cn("flex items-center justify-center bg-muted", className)}>
+            <ImageIcon className="h-8 w-8 text-muted-foreground/40" />
+        </div>
+    );
+};
 import { StyledBlock } from "./StyledBlock";
 import { PublicComments } from "./PublicComments";
-import { mergeWithDefaults, type StyleProps } from "./schema";
+import { PublicHeader } from "./PublicHeader";
+import { mergeWithDefaults, applyBinding, type StyleProps, type DataContext } from "./schema";
 
 const SOCIAL_ICON_MAP: Record<string, LucideIcon> = {
     Facebook,
@@ -55,6 +78,8 @@ interface ComponentPreviewProps {
     component: BlogComponent;
     /** When set, a comments-section renders live comments for this page. */
     pageId?: string;
+    /** Data-binding context (current entry/category + prefetched query results). */
+    dataContext?: DataContext;
 }
 
 /**
@@ -62,273 +87,15 @@ interface ComponentPreviewProps {
  * ComponentPreview (minus the drag-and-drop editing chrome) so a published page
  * looks identical to its preview.
  */
-export const ComponentPreview = ({ component, pageId }: ComponentPreviewProps) => {
+export const ComponentPreview = ({ component, pageId, dataContext }: ComponentPreviewProps) => {
     const { type } = component;
-    const props = mergeWithDefaults(type, component.props);
+    const merged = mergeWithDefaults(type, component.props);
+    const props = applyBinding({ id: component.id, type, props: merged }, dataContext);
 
     const renderComponent = () => {
         switch (type) {
-            case 'header': {
-                const HeaderComponent = () => {
-                    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-                    const [searchOpen, setSearchOpen] = useState(false);
-                    const [searchQuery, setSearchQuery] = useState('');
-
-                    useEffect(() => {
-                        const handleEscape = (e: KeyboardEvent) => {
-                            if (e.key === 'Escape' && searchOpen) {
-                                setSearchOpen(false);
-                                setSearchQuery('');
-                            }
-                        };
-
-                        if (searchOpen) {
-                            document.addEventListener('keydown', handleEscape);
-                        } else {
-                            setSearchQuery('');
-                        }
-
-                        return () => document.removeEventListener('keydown', handleEscape);
-                    }, [searchOpen]);
-
-                    const titleSize = (props.titleSize as string) || 'xl';
-                    const titleFont = (props.titleFont as string) || 'heading';
-                    const titleColor = (props.titleColor as string) || 'hsl(var(--foreground))';
-                    const titleAlign = (props.titleAlign as string) || 'left';
-                    const logoSize = (props.logoSize as string) || 'md';
-                    const bgColor = (props.backgroundColor as string) || 'hsl(var(--background))';
-                    const headerLeftWidth = (props.leftWidth as number) || 20;
-                    const headerCenterWidth = (props.centerWidth as number) || 60;
-                    const headerRightWidth = (props.rightWidth as number) || 20;
-                    const logoSpacing = (props.logoSpacing as string) || 'normal';
-                    const showMenu = (props.showMenu as boolean) ?? true;
-                    const showSearch = (props.showSearch as boolean) ?? true;
-                    const sticky = (props.sticky as boolean) ?? false;
-                    const navItems = (props.navItems as { label: string; link: string }[]) || [];
-
-                    const sizeClasses: Record<string, string> = {
-                        'sm': 'text-sm',
-                        'base': 'text-base',
-                        'lg': 'text-lg',
-                        'xl': 'text-xl',
-                        '2xl': 'text-2xl',
-                        '3xl': 'text-3xl',
-                    };
-
-                    const fontFamilies: Record<string, string> = {
-                        'heading': 'var(--font-heading, serif)',
-                        'body': 'var(--font-body, sans-serif)',
-                        'mono': 'var(--font-mono, monospace)',
-                    };
-
-                    const logoSizes: Record<string, string> = {
-                        'sm': 'h-6',
-                        'md': 'h-8',
-                        'lg': 'h-10',
-                        'xl': 'h-12',
-                    };
-
-                    const spacingClasses: Record<string, string> = {
-                        'tight': 'gap-2',
-                        'normal': 'gap-3',
-                        'relaxed': 'gap-4',
-                        'loose': 'gap-6',
-                    };
-
-                    const alignClasses: Record<string, string> = {
-                        'left': 'justify-start',
-                        'center': 'justify-center',
-                        'right': 'justify-end',
-                    };
-
-                    return (
-                        <>
-                            <header
-                                className={cn("flex items-center p-4 border-b relative", sticky && "sticky top-0 z-30")}
-                                style={{
-                                    backgroundColor: bgColor,
-                                    borderColor: 'hsl(var(--border, var(--foreground) / 0.1))',
-                                }}
-                            >
-                                <div
-                                    className="flex items-center justify-start"
-                                    style={{ width: `${headerLeftWidth}%` }}
-                                >
-                                    {showMenu && navItems.length > 0 && (
-                                        <button
-                                            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                                            className="cursor-pointer hover:opacity-70 transition-opacity"
-                                            aria-label="Toggle menu"
-                                        >
-                                            <Menu className="h-5 w-5" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
-                                        </button>
-                                    )}
-                                </div>
-
-                                <div
-                                    className={`flex items-center ${spacingClasses[logoSpacing]} ${alignClasses[titleAlign]}`}
-                                    style={{ width: `${headerCenterWidth}%` }}
-                                >
-                                    {!!props.logo && (
-                                        <img
-                                            src={props.logo as string}
-                                            alt={(props.title as string) || 'Logo'}
-                                            className={`${logoSizes[logoSize]} w-auto object-contain flex-shrink-0`}
-                                        />
-                                    )}
-                                    {!!props.title && (
-                                        <span
-                                            className={`${sizeClasses[titleSize]} font-bold`}
-                                            style={{
-                                                fontFamily: fontFamilies[titleFont],
-                                                color: titleColor,
-                                            }}
-                                        >
-                                            {props.title as string}
-                                        </span>
-                                    )}
-                                    {!props.logo && !props.title && (
-                                        <span
-                                            className={`${sizeClasses[titleSize]} font-bold text-muted-foreground`}
-                                            style={{
-                                                fontFamily: fontFamilies[titleFont],
-                                            }}
-                                        >
-                                            Blog Title
-                                        </span>
-                                    )}
-                                </div>
-
-                                <div
-                                    className="flex items-center justify-end"
-                                    style={{ width: `${headerRightWidth}%` }}
-                                >
-                                    {showSearch && (
-                                        <button
-                                            onClick={() => setSearchOpen(true)}
-                                            className="cursor-pointer hover:opacity-70 transition-opacity"
-                                            aria-label="Open search"
-                                        >
-                                            <Search className="h-5 w-5" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
-                                        </button>
-                                    )}
-                                </div>
-                            </header>
-
-                            {mobileMenuOpen && navItems.length > 0 && (
-                                <div
-                                    className="fixed inset-0 z-50"
-                                    onClick={() => setMobileMenuOpen(false)}
-                                >
-                                    <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
-
-                                    <div
-                                        className="absolute left-0 top-0 bottom-0 w-80 shadow-2xl animate-in slide-in-from-left duration-300"
-                                        style={{ backgroundColor: bgColor }}
-                                        onClick={(e) => e.stopPropagation()}
-                                    >
-                                        <div
-                                            className="flex items-center justify-between p-5 border-b"
-                                            style={{ borderColor: 'hsl(var(--border, var(--foreground) / 0.1))' }}
-                                        >
-                                            <span
-                                                className="font-bold text-xl"
-                                                style={{ fontFamily: fontFamilies[titleFont], color: titleColor }}
-                                            >
-                                                Menu
-                                            </span>
-                                            <button
-                                                onClick={() => setMobileMenuOpen(false)}
-                                                className="cursor-pointer hover:bg-accent rounded-full p-2 transition-all"
-                                                aria-label="Close menu"
-                                            >
-                                                <X className="h-5 w-5" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
-                                            </button>
-                                        </div>
-
-                                        <nav className="p-4">
-                                            <ul className="space-y-1 list-none">
-                                                {navItems.map((item, index) => (
-                                                    <li key={index}>
-                                                        <a
-                                                            href={item.link}
-                                                            className="block px-4 py-3.5 rounded-lg transition-all hover:bg-accent hover:pl-5 font-medium"
-                                                            style={{
-                                                                fontFamily: fontFamilies['body'],
-                                                                color: 'hsl(var(--foreground))',
-                                                            }}
-                                                            onClick={() => setMobileMenuOpen(false)}
-                                                        >
-                                                            {item.label}
-                                                        </a>
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                        </nav>
-                                    </div>
-                                </div>
-                            )}
-
-                            {searchOpen && (
-                                <div
-                                    className="fixed inset-0 z-50 flex items-start justify-center pt-20"
-                                    onClick={() => setSearchOpen(false)}
-                                >
-                                    <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
-
-                                    <div
-                                        className="relative w-full max-w-2xl mx-4 shadow-2xl rounded-lg overflow-hidden animate-in fade-in zoom-in-95 duration-200"
-                                        style={{ backgroundColor: bgColor }}
-                                        onClick={(e) => e.stopPropagation()}
-                                    >
-                                        <div
-                                            className="flex items-center gap-3 p-4 border-b"
-                                            style={{ borderColor: 'hsl(var(--border, var(--foreground) / 0.1))' }}
-                                        >
-                                            <Search className="h-5 w-5 flex-shrink-0" style={{ color: 'hsl(var(--foreground) / 0.4)' }} />
-                                            <input
-                                                type="text"
-                                                placeholder="Search blog posts, recipes, articles..."
-                                                value={searchQuery}
-                                                onChange={(e) => setSearchQuery(e.target.value)}
-                                                autoFocus
-                                                className="flex-1 bg-transparent border-none outline-none text-base"
-                                                style={{ fontFamily: fontFamilies['body'], color: 'hsl(var(--foreground))' }}
-                                            />
-                                            <button
-                                                onClick={() => setSearchOpen(false)}
-                                                className="cursor-pointer hover:bg-accent rounded-full p-2 transition-all flex-shrink-0"
-                                                aria-label="Close search"
-                                            >
-                                                <X className="h-5 w-5" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
-                                            </button>
-                                        </div>
-
-                                        <div className="p-4 max-h-96 overflow-y-auto">
-                                            {searchQuery.trim() === '' ? (
-                                                <div className="text-center py-12">
-                                                    <Search className="h-12 w-12 mx-auto mb-4 opacity-20" style={{ color: 'hsl(var(--foreground))' }} />
-                                                    <p className="text-sm" style={{ color: 'hsl(var(--foreground) / 0.5)' }}>
-                                                        Start typing to search...
-                                                    </p>
-                                                </div>
-                                            ) : (
-                                                <div className="text-center py-12">
-                                                    <p className="text-sm" style={{ color: 'hsl(var(--foreground) / 0.5)' }}>
-                                                        No results found for "{searchQuery}"
-                                                    </p>
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-                                </div>
-                            )}
-                        </>
-                    );
-                };
-
-                return <HeaderComponent />;
-            }
+            case 'header':
+                return <PublicHeader props={props} />;
 
             case 'hero': {
                 const heroAlign = (props.alignment as string) || 'center';
@@ -409,7 +176,7 @@ export const ComponentPreview = ({ component, pageId }: ComponentPreviewProps) =
                         props.maxWidth === 'narrow' && "max-w-2xl mx-auto",
                         props.maxWidth === 'medium' && "max-w-4xl mx-auto"
                     )}>
-                        <div dangerouslySetInnerHTML={{ __html: (props.content as string) || '<p>Start writing your content here...</p>' }} />
+                        <div dangerouslySetInnerHTML={{ __html: sanitizeContent((props.content as string) || '<p>Start writing your content here...</p>') }} />
                     </div>
                 );
             }
@@ -425,7 +192,7 @@ export const ComponentPreview = ({ component, pageId }: ComponentPreviewProps) =
                             src={(props.src as string) || 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800'}
                             alt={(props.alt as string) || 'Image'}
                             className={cn(
-                                "rounded-lg object-cover inline-block",
+                                "rounded-lg object-cover inline-block max-w-full",
                                 props.size === 'small' && "max-w-xs",
                                 props.size === 'medium' && "max-w-md",
                                 props.size === 'large' && "max-w-2xl",
@@ -447,7 +214,7 @@ export const ComponentPreview = ({ component, pageId }: ComponentPreviewProps) =
                     <div className={cn(
                         "grid gap-4 p-4",
                         columns === 2 && "grid-cols-2",
-                        columns === 3 && "grid-cols-3",
+                        columns === 3 && "grid-cols-2 md:grid-cols-3",
                         columns === 4 && "grid-cols-2 md:grid-cols-4"
                     )}>
                         {galleryImages.map((img, i) => (
@@ -476,7 +243,7 @@ export const ComponentPreview = ({ component, pageId }: ComponentPreviewProps) =
                     )}>
                         {categories.map((cat, i) => (
                             <a key={i} href={cat.link} className="relative group overflow-hidden rounded-lg aspect-[4/3]">
-                                <img src={cat.image} alt={cat.name} className="w-full h-full object-cover transition-transform group-hover:scale-105" />
+                                <SafeImage src={cat.image} alt={cat.name} className="w-full h-full object-cover transition-transform group-hover:scale-105" />
                                 <div className="absolute inset-0 bg-black/40 flex flex-col items-center justify-center text-center p-3">
                                     <span className="text-white text-lg font-medium uppercase tracking-wider">{cat.name}</span>
                                     {cat.description && (
@@ -495,21 +262,21 @@ export const ComponentPreview = ({ component, pageId }: ComponentPreviewProps) =
                 return (
                     <div className={cn(
                         "p-4",
-                        layout === 'grid' && "grid grid-cols-2 gap-6",
+                        layout === 'grid' && "grid grid-cols-1 sm:grid-cols-2 gap-6",
                         layout === 'list' && "space-y-8"
                     )}>
                         {posts.map((post, i) => (
                             <article key={i} className={cn(
-                                layout === 'list' && "flex gap-6",
+                                layout === 'list' && "flex flex-col sm:flex-row gap-6",
                                 layout === 'grid' && "space-y-3"
                             )}>
                                 {(props.showImage as boolean) !== false && (
-                                    <img
+                                    <SafeImage
                                         src={post.image}
                                         alt={post.title}
                                         className={cn(
                                             "object-cover rounded-lg",
-                                            layout === 'list' && "w-48 h-32 flex-shrink-0",
+                                            layout === 'list' && "w-full h-48 sm:w-48 sm:h-32 flex-shrink-0",
                                             layout === 'grid' && "w-full aspect-video"
                                         )}
                                     />
@@ -782,7 +549,7 @@ export const ComponentPreview = ({ component, pageId }: ComponentPreviewProps) =
                 return (
                     <article className="p-4 max-w-sm">
                         <div className="rounded-lg overflow-hidden border" style={{ backgroundColor: 'hsl(var(--background))', borderColor: 'hsl(var(--border, var(--foreground) / 0.1))' }}>
-                            <img src={recipe.image} alt={recipe.title} className="w-full aspect-[4/3] object-cover" />
+                            <SafeImage src={recipe.image} alt={recipe.title} className="w-full aspect-[4/3] object-cover" />
                             <div className="p-4 space-y-3">
                                 {(props.showCategory as boolean) !== false && recipe.category && (
                                     <Badge className="text-xs uppercase" style={{ backgroundColor: 'hsl(var(--secondary))', color: 'hsl(var(--secondary-foreground, var(--foreground)))' }}>
@@ -819,13 +586,13 @@ export const ComponentPreview = ({ component, pageId }: ComponentPreviewProps) =
                 return (
                     <div className={cn(
                         "grid gap-6 p-4",
-                        recipeColumns === 2 && "grid-cols-2",
-                        recipeColumns === 3 && "grid-cols-3",
+                        recipeColumns === 2 && "grid-cols-1 sm:grid-cols-2",
+                        recipeColumns === 3 && "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
                         recipeColumns === 4 && "grid-cols-2 md:grid-cols-4"
                     )}>
                         {recipes.slice(0, recipeColumns).map((rec, i) => (
                             <article key={i} className="rounded-lg overflow-hidden bg-card border border-border">
-                                <img src={rec.image} alt={rec.title} className="w-full aspect-[4/3] object-cover" />
+                                <SafeImage src={rec.image} alt={rec.title} className="w-full aspect-[4/3] object-cover" />
                                 <div className="p-4 space-y-2">
                                     {(props.showCategory as boolean) !== false && rec.category && (
                                         <Badge variant="secondary" className="text-xs uppercase">{rec.category}</Badge>
@@ -860,7 +627,7 @@ export const ComponentPreview = ({ component, pageId }: ComponentPreviewProps) =
                             {popularRecipes.slice(0, maxItems).map((rec, i) => (
                                 <li key={i} className="flex items-center gap-3 group cursor-pointer">
                                     {showThumbnails && (
-                                        <img src={rec.image} alt={rec.title} className="w-12 h-12 rounded object-cover flex-shrink-0" />
+                                        <SafeImage src={rec.image} alt={rec.title} className="w-12 h-12 rounded object-cover flex-shrink-0" />
                                     )}
                                     <span className="text-sm text-muted-foreground group-hover:text-foreground transition-colors">{rec.title}</span>
                                 </li>
@@ -963,6 +730,7 @@ export const ComponentPreview = ({ component, pageId }: ComponentPreviewProps) =
                                 key={i}
                                 className={cn(
                                     "flex gap-6",
+                                    recipeLayout === 'list' && imagePos === 'left' && "flex-col sm:flex-row",
                                     recipeLayout === 'grid' && "flex-col",
                                     imagePos === 'top' && "flex-col"
                                 )}
@@ -970,9 +738,9 @@ export const ComponentPreview = ({ component, pageId }: ComponentPreviewProps) =
                                 {showRecipeImage && (
                                     <div className={cn(
                                         "flex-shrink-0 overflow-hidden rounded-lg",
-                                        recipeLayout === 'list' && imagePos === 'left' && "w-48 h-48"
+                                        recipeLayout === 'list' && imagePos === 'left' && "w-full h-56 sm:w-48 sm:h-48"
                                     )}>
-                                        <img src={recipe.image} alt={recipe.title} className="w-full h-full object-cover hover:scale-105 transition-transform duration-300" />
+                                        <SafeImage src={recipe.image} alt={recipe.title} className="w-full h-full object-cover hover:scale-105 transition-transform duration-300" />
                                     </div>
                                 )}
                                 <div className="flex-1 space-y-2">
@@ -1002,6 +770,9 @@ export const ComponentPreview = ({ component, pageId }: ComponentPreviewProps) =
                 const paginationStyle = (props.style as string) || 'numbers';
                 const showPageNums = (props.showPageNumbers as boolean) !== false;
                 const maxVisible = (props.maxVisiblePages as number) || 5;
+                // When bound to a real query these become live links; otherwise
+                // (static/builder) they behave as plain anchors that no-op.
+                const pageHref = (n: number) => `?page=${n}`;
 
                 const renderPageNumbers = () => {
                     const pages: React.ReactNode[] = [];
@@ -1009,36 +780,51 @@ export const ComponentPreview = ({ component, pageId }: ComponentPreviewProps) =
                     const endPage = Math.min(totalPages, startPage + maxVisible - 1);
 
                     if (startPage > 1) {
-                        pages.push(<button key="1" className="px-3 py-1 rounded hover:bg-muted">1</button>);
+                        pages.push(<a key="1" href={pageHref(1)} className="px-3 py-1 rounded hover:bg-muted">1</a>);
                         if (startPage > 2) pages.push(<span key="dots1" className="px-2">…</span>);
                     }
 
                     for (let i = startPage; i <= endPage; i++) {
                         pages.push(
-                            <button key={i} className={cn("px-3 py-1 rounded", i === currentPage ? "bg-primary text-primary-foreground font-medium" : "hover:bg-muted")}>
+                            <a key={i} href={pageHref(i)} className={cn("px-3 py-1 rounded", i === currentPage ? "bg-primary text-primary-foreground font-medium" : "hover:bg-muted")}>
                                 {i}
-                            </button>
+                            </a>
                         );
                     }
 
                     if (endPage < totalPages) {
                         if (endPage < totalPages - 1) pages.push(<span key="dots2" className="px-2">…</span>);
-                        pages.push(<button key={totalPages} className="px-3 py-1 rounded hover:bg-muted">{totalPages}</button>);
+                        pages.push(<a key={totalPages} href={pageHref(totalPages)} className="px-3 py-1 rounded hover:bg-muted">{totalPages}</a>);
                     }
 
                     return pages;
                 };
 
+                const prevDisabled = currentPage <= 1;
+                const nextDisabled = currentPage >= totalPages;
+
                 return (
                     <div className="flex items-center justify-center gap-2 py-8">
                         {paginationStyle !== 'load-more' && (
-                            <button className="px-4 py-2 rounded hover:bg-muted disabled:opacity-50" disabled={currentPage === 1}>Previous</button>
+                            <a
+                                href={prevDisabled ? undefined : pageHref(currentPage - 1)}
+                                className={cn("px-4 py-2 rounded hover:bg-muted", prevDisabled && "pointer-events-none opacity-50")}
+                            >
+                                Previous
+                            </a>
                         )}
                         {paginationStyle === 'numbers' && showPageNums && renderPageNumbers()}
                         {paginationStyle === 'load-more' ? (
-                            <Button variant="outline">Load More</Button>
+                            <a href={nextDisabled ? undefined : pageHref(currentPage + 1)}>
+                                <Button variant="outline" disabled={nextDisabled}>Load More</Button>
+                            </a>
                         ) : (
-                            <button className="px-4 py-2 rounded hover:bg-muted disabled:opacity-50" disabled={currentPage === totalPages}>Next Page</button>
+                            <a
+                                href={nextDisabled ? undefined : pageHref(currentPage + 1)}
+                                className={cn("px-4 py-2 rounded hover:bg-muted", nextDisabled && "pointer-events-none opacity-50")}
+                            >
+                                Next Page
+                            </a>
                         )}
                     </div>
                 );
@@ -1052,23 +838,29 @@ export const ComponentPreview = ({ component, pageId }: ComponentPreviewProps) =
                 const rightContent = (props.rightContent as BlogComponent[]) || [];
                 const reverseOnMobile = (props.reverseOnMobile as boolean) === true;
                 const columnDirection = reverseOnMobile ? "flex-col-reverse lg:flex-row" : "flex-col lg:flex-row";
+                // Subtract the shared gap from each column's basis so the two
+                // columns + gap never exceed 100% (which caused a horizontal
+                // scrollbar). Columns stack full-width on mobile.
+                const totalWidth = leftWidth + rightWidth || 100;
+                const leftBasis = `calc(${leftWidth}% - ${((gap * leftWidth) / totalWidth).toFixed(2)}px)`;
+                const rightBasis = `calc(${rightWidth}% - ${((gap * rightWidth) / totalWidth).toFixed(2)}px)`;
 
                 return (
                     <div className={cn("flex gap-8", columnDirection)} style={{ gap: `${gap}px` }}>
-                        <div style={{ flex: `0 0 ${leftWidth}%` }} className="min-w-0">
+                        <div style={{ flex: `0 1 ${leftBasis}` }} className="w-full min-w-0 lg:w-auto">
                             {leftContent.length > 0 && (
                                 <div className="space-y-2">
                                     {leftContent.map((nested) => (
-                                        <ComponentPreview key={nested.id} component={nested} pageId={pageId} />
+                                        <ComponentPreview key={nested.id} component={nested} pageId={pageId} dataContext={dataContext} />
                                     ))}
                                 </div>
                             )}
                         </div>
-                        <div style={{ flex: `0 0 ${rightWidth}%` }} className="min-w-0">
+                        <div style={{ flex: `0 1 ${rightBasis}` }} className="w-full min-w-0 lg:w-auto">
                             {rightContent.length > 0 && (
                                 <div className="space-y-2">
                                     {rightContent.map((nested) => (
-                                        <ComponentPreview key={nested.id} component={nested} pageId={pageId} />
+                                        <ComponentPreview key={nested.id} component={nested} pageId={pageId} dataContext={dataContext} />
                                     ))}
                                 </div>
                             )}
