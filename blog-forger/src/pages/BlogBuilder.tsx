@@ -173,10 +173,11 @@ const BlogBuilder = () => {
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
   const [mobilePropsOpen, setMobilePropsOpen] = useState(false);
-  // Which screen size the canvas shows and the Style tab edits.
+  // Whether style edits apply to every screen or to computers only. The canvas
+  // shows computer values on a wide window, or while they are being edited.
   const isWideViewport = useMediaQuery("(min-width: 768px)");
-  const [screenChoice, setScreenChoice] = useState<"phone" | "wide" | null>(null);
-  const screen = screenChoice ?? (isWideViewport ? "wide" : "phone");
+  const [editScreen, setEditScreen] = useState<"base" | "wide">("base");
+  const screen = isWideViewport || editScreen === "wide" ? "wide" : "phone";
 
   const pageQuery = usePage(currentPageId);
   const qc = useQueryClient();
@@ -516,6 +517,15 @@ const BlogBuilder = () => {
   useEffect(() => {
     if (!selectedId) setMobilePropsOpen(false);
   }, [selectedId]);
+
+  // Bring the block being edited into the part of the screen above the panel.
+  useEffect(() => {
+    if (!mobilePropsOpen || !selectedId) return;
+    const block = document.querySelector<HTMLElement>(`#blog-builder-canvas [data-bf-id="${selectedId}"]`);
+    if (!block) return;
+    block.style.scrollMarginTop = "5rem";
+    block.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [mobilePropsOpen, selectedId]);
 
   // Prefer a specific drop target (an item or a column zone) over the generic
   // "canvas" container, so a new component lands where the pointer is instead
@@ -1162,6 +1172,7 @@ const BlogBuilder = () => {
       onDelete={handleDeleteComponent}
       bindingContext={panelBindingContext}
       onDone={() => setMobilePropsOpen(false)}
+      styling={{ design, onDesignChange: setDesignDraft, screen: editScreen, onScreenChange: setEditScreen }}
       shared={
         selectedComponent?.sharedId
           ? { info: sharedInfoFor(selectedComponent.sharedId)!, changed: selectedChanged }
@@ -1222,7 +1233,7 @@ const BlogBuilder = () => {
         onDragEnd={handleDragEnd}
         onDragCancel={handleDragCancel}
       >
-        <div className="flex gap-4 pb-20 lg:pb-0 lg:h-[calc(100vh-140px)]">
+        <div className={`flex gap-4 lg:pb-0 lg:h-[calc(100vh-140px)] ${mobilePropsOpen && selectedId ? "pb-[60dvh]" : "pb-20"}`}>
           {/* Left Panel - Components (desktop only) */}
           {isDesktop && (
             <div className="w-72 flex-shrink-0 bg-card border border-border rounded-lg overflow-hidden flex flex-col">
@@ -1443,16 +1454,16 @@ const BlogBuilder = () => {
               </SheetContent>
             </Sheet>
 
-            <Sheet open={mobilePropsOpen} onOpenChange={setMobilePropsOpen}>
-              <SheetContent side="right" className="w-full max-w-md p-0 flex flex-col h-[100dvh]">
-                <SheetHeader className="p-3 pr-12 border-b border-border text-left">
-                  <SheetTitle>Edit block</SheetTitle>
-                </SheetHeader>
-                <div className="flex-1 min-h-0 overflow-hidden">
-                  {propertyContent}
-                </div>
-              </SheetContent>
-            </Sheet>
+            {/* A bottom panel rather than a drawer, so the block stays visible while it is edited. */}
+            {mobilePropsOpen && selectedComponent && (
+              <div
+                role="dialog"
+                aria-label="Edit block"
+                className="fixed inset-x-0 bottom-0 z-50 flex h-[55dvh] flex-col overflow-hidden rounded-t-xl border-t-2 border-border bg-card shadow-2xl"
+              >
+                {propertyContent}
+              </div>
+            )}
 
             {/* Always-reachable action bar */}
             <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t border-border bg-background/95 backdrop-blur p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">

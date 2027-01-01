@@ -16,6 +16,8 @@ import {
 import { Trash2, Plus, ImageIcon, ChevronUp, ChevronDown, Link2 } from "lucide-react";
 import { pagesLabel, type SharedInfo } from "./sharedBlocks";
 import { RichTextEditor } from "./RichTextEditor";
+import { blockParts, type BlockStyle } from "@style";
+import { StyleEditor, type StyleEditorProps } from "@/components/design/StyleEditor";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { MediaPicker } from "@/components/media/MediaPicker";
@@ -58,6 +60,8 @@ interface PropertyPanelProps {
   bindingContext?: BindingContext;
   /** Mobile drawer only: shows a "Done" button that closes the drawer. */
   onDone?: () => void;
+  /** What the Style tab needs; without it only content settings are shown. */
+  styling?: StyleEditorProps;
   /** Set when the selected block is linked to a shared block. */
   shared?: { info: SharedInfo; changed: boolean } | null;
   /** Turns the selected block into a shared one (asks for a name first). */
@@ -98,12 +102,14 @@ export const PropertyPanel = ({
   onDelete,
   bindingContext,
   onDone,
+  styling,
   shared,
   onMakeShared,
   onMakeIndependent,
 }: PropertyPanelProps) => {
   const [showMediaPicker, setShowMediaPicker] = useState(false);
   const [mediaTarget, setMediaTarget] = useState<string>("");
+  const [tab, setTab] = useState<"content" | "style">("content");
 
   if (!component) {
     return (
@@ -811,8 +817,24 @@ export const PropertyPanel = ({
           </Button>
         </div>
       </div>
-      <ScrollArea className="flex-1">
-        <div className="p-4 space-y-5 pb-[45vh] lg:pb-4">
+      {styling && blockParts(component.type).length > 0 && (
+        <div className="flex gap-1 border-b border-border bg-muted p-1" role="tablist">
+          {(["content", "style"] as const).map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+              className={`min-h-11 flex-1 rounded-md text-sm ${tab === id ? "bg-background font-medium shadow-sm" : "text-muted-foreground"}`}
+            >
+              {id === "content" ? "Content" : "Style"}
+            </button>
+          ))}
+        </div>
+      )}
+      <ScrollArea className="flex-1 min-h-0">
+        <div className="p-4 space-y-5 pb-24 lg:pb-4">
           {shared ? (
             <div className="rounded-lg border-2 border-violet-500 bg-violet-50 p-3 space-y-2 text-sm text-violet-950 dark:bg-violet-950/30 dark:text-violet-100">
               <p className="flex items-center gap-2 font-semibold">
@@ -839,6 +861,20 @@ export const PropertyPanel = ({
               </Button>
             )
           )}
+          {tab === "style" && styling ? (
+            <StyleEditor
+              key={component.id}
+              {...styling}
+              block={{
+                id: component.id,
+                type: component.type,
+                label: schema?.label ?? component.type,
+                styles: component.props.styles as BlockStyle | undefined,
+              }}
+              onBlockStyles={(styles) => setPath("styles", styles)}
+            />
+          ) : (
+          <>
           {renderBindingControls()}
           {groups.map((group) => {
             const fields = allFields.filter((f) => (f.group ?? "Content") === group);
@@ -859,6 +895,8 @@ export const PropertyPanel = ({
             <p className="text-sm text-muted-foreground">
               No content properties for this component.
             </p>
+          )}
+          </>
           )}
         </div>
       </ScrollArea>
