@@ -185,11 +185,22 @@ export const PublicComments = ({ pageId, entryId, title, showAvatar = true, allo
             )}
 
             <form id="comment-form" onSubmit={handleSubmit} className="space-y-3 border-t border-border pt-4">
-                <p className="text-sm font-medium">
-                    {replyTo
-                        ? `${t(i18n, "replyTo")} ${comments.find((c) => c.id === replyTo)?.author ?? ""}`
-                        : t(i18n, "leaveComment")}
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-x-3">
+                    <p className="text-sm font-medium">
+                        {replyTo
+                            ? `${t(i18n, "replyTo")} ${comments.find((c) => c.id === replyTo)?.author ?? ""}`
+                            : t(i18n, "leaveComment")}
+                    </p>
+                    {replyTo && (
+                        <button
+                            type="button"
+                            onClick={() => setReplyTo(null)}
+                            className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline"
+                        >
+                            {t(i18n, "cancelReply")}
+                        </button>
+                    )}
+                </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                     <Input
                         placeholder={t(i18n, "name")}
