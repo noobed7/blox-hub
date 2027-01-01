@@ -14,6 +14,7 @@ import CollectionEntries from "./pages/CollectionEntries";
 import EntryEditor from "./pages/EntryEditor";
 import Feedback from "./pages/Feedback";
 import Settings from "./pages/Settings";
+import Design from "./pages/Design";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -45,6 +46,7 @@ const App = () => (
             element={<EntryEditor />}
           />
           <Route path="/feedback" element={<Feedback />} />
+          <Route path="/design" element={<Design />} />
           <Route path="/settings" element={<Settings />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />

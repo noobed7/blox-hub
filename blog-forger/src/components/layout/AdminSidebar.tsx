@@ -13,6 +13,7 @@ import {
   Wand2,
   Tag,
   Database,
+  Palette,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 const menuItems = [
   { icon: LayoutDashboard, label: "Home", path: "/" },
   { icon: Wand2, label: "Blog Builder", path: "/blog-builder" },
+  { icon: Palette, label: "Design", path: "/design" },
   { icon: Files, label: "Pages", path: "/pages" },
   { icon: Database, label: "Collections", path: "/collections" },
   { icon: Tag, label: "Categories", path: "/categories" },

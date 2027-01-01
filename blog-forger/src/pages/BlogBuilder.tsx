@@ -84,6 +84,7 @@ import {
   Plus,
   Copy,
   Link2,
+  Palette,
 } from "lucide-react";
 import { toast } from "sonner";
 import { templateStore } from "@/lib/templateStore";
@@ -1304,6 +1305,15 @@ const BlogBuilder = () => {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
+                    <DropdownMenuItem
+                      className="min-h-11 lg:min-h-0"
+                      onSelect={() => {
+                        if (!isDirty || window.confirm("You have unsaved changes. Leave without saving them?")) navigate("/design");
+                      }}
+                    >
+                      <Palette className="h-4 w-4 mr-2" />
+                      Blog design (colours, fonts)
+                    </DropdownMenuItem>
                     <DropdownMenuItem className="min-h-11 lg:min-h-0" onSelect={handleSaveAsTemplate}>
                       <FileText className="h-4 w-4 mr-2" />
                       Save as template (local)
