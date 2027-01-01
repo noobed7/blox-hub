@@ -41,6 +41,13 @@ export const themes: Theme[] = [
         fonts: { heading: "literata", body: "literata", ui: "jost" },
     },
     {
+        // Display serif headings over a light-weight reading font, Jost for small labels.
+        id: "editorial",
+        name: "Editorial",
+        colors: { primary: "0 0% 10%", secondary: "0 0% 95%", background: "0 0% 100%", text: "0 0% 10%", accent: "12 55% 45%" },
+        fonts: { heading: "playfair", body: "literata", ui: "jost", bodyWeight: 300 },
+    },
+    {
         id: "midnight",
         name: "Midnight",
         colors: { primary: "220 80% 60%", secondary: "220 30% 20%", background: "220 30% 10%", text: "220 20% 95%", accent: "260 70% 60%" },
@@ -54,6 +61,7 @@ export const FONT_STACKS: Record<string, string> = {
     "sans-serif": "Inter, sans-serif",
     literata: "Literata, serif",
     jost: "Jost, sans-serif",
+    playfair: '"Playfair Display", serif',
 };
 
 export const fontStack = (key: string | undefined): string => FONT_STACKS[key ?? ""] ?? FONT_STACKS["sans-serif"];
@@ -65,6 +73,7 @@ export const fontStack = (key: string | undefined): string => FONT_STACKS[key ??
 export function themeToCssVars(themeId: string | null | undefined): CSSProperties {
     const theme = themes.find((t) => t.id === (themeId || "default")) ?? themes[0];
     return {
+        ...(theme.fonts.bodyWeight ? { fontWeight: theme.fonts.bodyWeight } : {}),
         "--primary": theme.colors.primary,
         "--secondary": theme.colors.secondary,
         "--background": theme.colors.background,

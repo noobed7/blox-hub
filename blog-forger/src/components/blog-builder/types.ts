@@ -236,6 +236,8 @@ export interface Theme {
     body: string;
     /** Small uppercase labels, navigation and chips. Defaults to the body font. */
     ui?: string;
+    /** Weight of running text (100-900). Unset keeps the browser default (400). */
+    bodyWeight?: number;
   };
 }
 

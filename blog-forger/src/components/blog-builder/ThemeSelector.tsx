@@ -95,6 +95,23 @@ export const themes: Theme[] = [
     },
   },
   {
+    id: 'editorial',
+    name: 'Editorial',
+    colors: {
+      primary: '0 0% 10%',
+      secondary: '0 0% 95%',
+      background: '0 0% 100%',
+      text: '0 0% 10%',
+      accent: '12 55% 45%',
+    },
+    fonts: {
+      heading: 'playfair',
+      body: 'literata',
+      ui: 'jost',
+      bodyWeight: 300,
+    },
+  },
+  {
     id: 'midnight',
     name: 'Midnight',
     colors: {
