@@ -3,6 +3,7 @@ import { collectionRepository } from "@/repository/collectionRepository";
 import { entryRepository } from "@/repository/entryRepository";
 import { categoryRepository } from "@/repository/categoryRepository";
 import { pageRepository } from "@/repository/pageRepository";
+import { findTemplateVersion } from "./template-pages";
 import { sharedBlockService } from "@/services/sharedBlockService";
 import { ENTRY_STATUS } from "@/constants/entryStatus";
 import { resolveHostClient } from "./public-page-loader";
@@ -87,7 +88,8 @@ export const resolvePublicRoute = cache(
         const staticPage = await firstMatch(rawSegments.join("/"), (slug) =>
             pageRepository.getPublicBySlug(slug, clientGuid)
         );
-        if (staticPage) {
+        // Collection templates are not pages of their own.
+        if (staticPage && !(await pageRepository.templateSlugs(clientGuid)).has(staticPage.slug)) {
             return { kind: "page", pageId: staticPage.id };
         }
 
@@ -201,13 +203,20 @@ export const buildDataContext = async (
     return ctx;
 };
 
-export const loadTemplatePage = cache(async (pageId: string | null) => {
+const withSharedBlocks = async <T extends { content: unknown }>(page: T | null | undefined, clientGuid: string) =>
+    page ? { ...page, content: await sharedBlockService.resolveContent(page.content as never, clientGuid) } : null;
+
+/** A page by id, for static pages (the route already resolved the published row). */
+export const loadPageById = cache(async (pageId: string) => {
+    const { clientGuid } = await resolveHostClient();
+    if (!clientGuid) return null;
+    return withSharedBlocks(await pageRepository.getById(pageId, clientGuid), clientGuid);
+});
+
+/** An assigned collection template: published for visitors, draft for previews. */
+export const loadTemplatePage = cache(async (pageId: string | null, preview: boolean = false) => {
     if (!pageId) return null;
     const { clientGuid } = await resolveHostClient();
     if (!clientGuid) return null;
-    // Template pages are explicitly assigned by the tenant, so render whichever
-    // version exists (prefer the published copy when both draft/published exist).
-    const page = await pageRepository.getById(pageId, clientGuid);
-    if (!page) return null;
-    return { ...page, content: await sharedBlockService.resolveContent(page.content, clientGuid) };
+    return withSharedBlocks(await findTemplateVersion(pageId, clientGuid, preview), clientGuid);
 });

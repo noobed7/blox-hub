@@ -34,8 +34,8 @@ const SINGLE_TEMPLATE_SLUG = "recipe-single";
 /**
  * Returns the id of the page with this slug, creating it only when neither a
  * draft nor a published copy exists. Existing pages are never modified.
- * Template pages stay drafts so they are not publicly reachable by slug;
- * regular pages are published.
+ * Templates are published too (visitors see only published templates); they
+ * are not reachable by their own slug.
  */
 const ensurePage = async (
     tx: DbOrTx,
@@ -138,7 +138,7 @@ export const recipeBlogSetupService = {
                       slug: ARCHIVE_TEMPLATE_SLUG,
                       title: "Рецепти (списък)",
                       content: archiveLayout(siteTitle),
-                      publish: false,
+                      publish: true,
                   })
                 : null;
             const singlePage = needsSingle
@@ -146,7 +146,7 @@ export const recipeBlogSetupService = {
                       slug: SINGLE_TEMPLATE_SLUG,
                       title: "Рецепта (страница)",
                       content: entryLayout(siteTitle),
-                      publish: false,
+                      publish: true,
                   })
                 : null;
             if (archivePage) track(ARCHIVE_TEMPLATE_SLUG, "Рецепти (списък)", archivePage);

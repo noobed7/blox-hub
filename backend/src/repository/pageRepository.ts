@@ -1,6 +1,6 @@
 import { and, count, desc, eq, inArray } from "drizzle-orm";
 import db, { DbOrTx } from "@/db";
-import { pagesTable } from "@/db/index";
+import { collectionsTable, pagesTable } from "@/db/index";
 import { PageStatus, PAGE_STATUS } from "../constants/pageStatus";
 
 type PageRow = typeof pagesTable.$inferSelect;
@@ -104,8 +104,24 @@ export const pageRepository = {
         return { rows, total };
     },
 
+    /** Slugs of the pages collections use as templates. */
+    templateSlugs: async (clientGuid: string): Promise<Set<string>> => {
+        const collections = await db
+            .select({ single: collectionsTable.singleTemplatePageId, archive: collectionsTable.archiveTemplatePageId })
+            .from(collectionsTable)
+            .where(eq(collectionsTable.clientGuid, clientGuid));
+        const ids = collections.flatMap((c) => [c.single, c.archive]).filter((id): id is string => !!id);
+        if (!ids.length) return new Set();
+        const rows = await db
+            .select({ slug: pagesTable.slug })
+            .from(pagesTable)
+            .where(and(eq(pagesTable.clientGuid, clientGuid), inArray(pagesTable.id, ids)));
+        return new Set(rows.map((r) => r.slug));
+    },
+
     listPublic: async (clientGuid: string, category?: string): Promise<PageRow[]> => {
-        return await db.select()
+        const templates = await pageRepository.templateSlugs(clientGuid);
+        const rows = await db.select()
             .from(pagesTable)
             .where(and(
                 eq(pagesTable.clientGuid, clientGuid),
@@ -113,6 +129,7 @@ export const pageRepository = {
                 category ? eq(pagesTable.category, category) : undefined
             ))
             .orderBy(desc(pagesTable.publishedOn));
+        return rows.filter((p) => !templates.has(p.slug));
     },
 
     insertBatch: async (pages: NewPage[], tx?: DbOrTx): Promise<PageRow[]> => {

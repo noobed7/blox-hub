@@ -578,6 +578,10 @@ const Collections = () => {
                   </p>
                 </div>
               </div>
+              <p className="text-xs text-muted-foreground">
+                Visitors see the published version of a template. Until it is published,
+                the built-in layout is shown.
+              </p>
 
               <Separator />
 

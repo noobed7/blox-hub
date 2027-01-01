@@ -32,9 +32,9 @@ test("setup creates the recipe blog, and a second run changes nothing", async ()
     assert.deepEqual(first.pages.map((p) => p.slug).sort(), ["about", "contacts", "home", "recipe-archive", "recipe-single"]);
 
     const after1 = await snapshot(T);
-    // templates: draft only; regular pages: draft + published
+    // every page: draft + published (templates too, visitors see the published one)
     assert.ok(after1.pages.some((p) => p.startsWith("recipe-archive:draft")));
-    assert.ok(!after1.pages.some((p) => p.startsWith("recipe-archive:published")));
+    assert.ok(after1.pages.some((p) => p.startsWith("recipe-archive:published")));
     assert.ok(after1.pages.some((p) => p.startsWith("home:published")));
     assert.ok(after1.pages.some((p) => p.startsWith("home:draft")));
     assert.equal(after1.collections.length, 1);

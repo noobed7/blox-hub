@@ -45,7 +45,7 @@ export default async function EntryPreviewPage({ params }: Params) {
     if (!preview) notFound();
     const { entry, collection } = preview;
 
-    const template = await loadTemplatePage(collection.singleTemplatePageId);
+    const template = await loadTemplatePage(collection.singleTemplatePageId, true);
     if (!template) notFound();
 
     const components = (template.content as unknown as BlogComponent[]) ?? [];

@@ -8,6 +8,7 @@ import type { BlogComponent } from "@/render/types";
 import { loadPage, loadSettings, resolveHostClient } from "@/lib/public-page-loader";
 import {
     buildDataContext,
+    loadPageById,
     loadTemplatePage,
     resolvePublicRoute,
 } from "@/lib/public-collection-loader";
@@ -115,7 +116,7 @@ export async function generateMetadata({ params, searchParams }: PageParams): Pr
                 : fallback;
         }
         if (route.kind === "page") {
-            const page = await loadTemplatePage(route.pageId);
+            const page = await loadPageById(route.pageId);
             if (!page) return fallback;
             title = page.title;
             description = page.description;
@@ -233,7 +234,7 @@ export default async function PublicSlugPage({ params, searchParams }: PageParam
 
     // Static published page.
     if (route.kind === "page") {
-        const page = await loadTemplatePage(route.pageId);
+        const page = await loadPageById(route.pageId);
         if (!page) notFound();
         const components = (page.content as unknown as BlogComponent[]) ?? [];
         // Collection-bound components resolve here too, so collections are
@@ -253,8 +254,8 @@ export default async function PublicSlugPage({ params, searchParams }: PageParam
     }
 
     // Collection route (archive / category / entry) rendered via a template page.
-    // With no template assigned (or a deleted one), fall back to the built-in
-    // layout so collection URLs never 404.
+    // With no template assigned (or a deleted or never published one), fall back
+    // to the built-in layout so collection URLs never 404.
     const template = await loadTemplatePage(route.templatePageId);
     const components: BlogComponent[] = template
         ? ((template.content as unknown as BlogComponent[]) ?? [])
@@ -304,7 +305,7 @@ export default async function PublicSlugPage({ params, searchParams }: PageParam
                 theme={template?.theme}
                 // Only entry pages get a comment thread (keyed per entry); archive
                 // and category pages must not share one.
-                pageId={route.kind === "entry" ? template?.id : undefined}
+                pageId={route.kind === "entry" ? (route.templatePageId ?? undefined) : undefined}
                 entryId={route.kind === "entry" ? route.entry?.id : undefined}
                 dataContext={dataContext}
             />

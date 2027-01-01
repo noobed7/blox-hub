@@ -1371,7 +1371,7 @@ const BlogBuilder = () => {
                         ? `This page lists all ${templateCollection.namePlural.toLowerCase()}`
                         : `This page shows one ${templateCollection.name.toLowerCase()}`}
                     </span>
-                    . You are editing its template.
+                    . You are editing its template; visitors see it once you publish.
                   </span>
                   {previewEntries.length === 0 ? (
                     <Badge variant="outline" className="font-normal">
