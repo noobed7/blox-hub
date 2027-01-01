@@ -132,6 +132,13 @@ export const COMPONENT_DEFAULTS: Record<ComponentType, Record<string, unknown>> 
         showImage: false,
         image: "",
     },
+    "contact-form": {
+        title: "Get in touch",
+        subtitle: "Have a question? Send us a message.",
+        buttonText: "Send message",
+        showSubject: true,
+        backgroundColor: "",
+    },
     "author-bio": {
         name: "Author Name",
         bio: "A passionate food blogger sharing delicious recipes and culinary adventures.",

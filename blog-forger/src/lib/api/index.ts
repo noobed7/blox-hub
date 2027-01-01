@@ -9,3 +9,4 @@ export { settingsApi } from "./settings";
 export { collectionsApi } from "./collections";
 export { entriesApi } from "./entries";
 export { categoriesApi } from "./categories";
+export { contactMessagesApi, subscribersApi } from "./feedback";

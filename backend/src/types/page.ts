@@ -3,7 +3,7 @@ import { PAGE_STATUS } from "@/constants/pageStatus";
 
 const componentTypeValues = [
     'header', 'hero', 'navigation', 'text-block', 'image-block', 'image-gallery', 'category-cards',
-    'blog-list', 'recipe-card', 'recipe-grid', 'popular-recipes', 'sidebar', 'newsletter', 'footer',
+    'blog-list', 'recipe-card', 'recipe-grid', 'popular-recipes', 'sidebar', 'newsletter', 'contact-form', 'footer',
     'spacer', 'divider', 'author-bio', 'search-bar', 'social-links', 'comments-section', 'announcement-bar',
     'category-tags', 'recipe-list', 'pagination', 'two-column-layout',
     'post-meta', 'page-header', 'ingredients-list',

@@ -431,6 +431,25 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
     ],
   },
 
+  "contact-form": {
+    label: "Contact Form",
+    group: "Content",
+    defaults: {
+      title: "Get in touch",
+      subtitle: "Have a question? Send us a message.",
+      buttonText: "Send message",
+      showSubject: true,
+      backgroundColor: "",
+    },
+    fields: [
+      { key: "title", label: "Title", control: "text" },
+      { key: "subtitle", label: "Subtitle", control: "textarea" },
+      { key: "buttonText", label: "Button text", control: "text" },
+      { key: "showSubject", label: "Show subject field", control: "switch" },
+      { key: "backgroundColor", label: "Background", control: "color" },
+    ],
+  },
+
   "author-bio": {
     label: "Author Bio",
     group: "Sidebar",

@@ -102,6 +102,7 @@ const components: ComponentItemProps[] = [
   // Sidebar & Widgets
   { type: 'sidebar', label: 'Sidebar', icon: <Layout className="h-4 w-4" />, description: 'Sidebar with widgets' },
   { type: 'newsletter', label: 'Newsletter', icon: <Mail className="h-4 w-4" />, description: 'Email signup form' },
+  { type: 'contact-form', label: 'Contact Form', icon: <Mail className="h-4 w-4" />, description: 'Visitors send you a message' },
   { type: 'author-bio', label: 'Author Bio', icon: <User className="h-4 w-4" />, description: 'Author information' },
   { type: 'search-bar', label: 'Search Bar', icon: <Search className="h-4 w-4" />, description: 'Search functionality' },
   { type: 'social-links', label: 'Social Links', icon: <Share2 className="h-4 w-4" />, description: 'Social media links' },

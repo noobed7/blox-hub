@@ -857,6 +857,32 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
           </div>
         );
 
+      case 'contact-form':
+        return (
+          <div
+            className="p-6 md:p-10"
+            style={props.backgroundColor ? { backgroundColor: props.backgroundColor as string } : undefined}
+          >
+            <div className="max-w-xl mx-auto space-y-3">
+              <h3 className="text-2xl font-bold text-center" style={{ fontFamily: 'var(--font-heading, serif)' }}>
+                {(props.title as string) || 'Get in touch'}
+              </h3>
+              {props.subtitle ? (
+                <p className="text-center text-muted-foreground">{props.subtitle as string}</p>
+              ) : null}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Input placeholder="Your name" readOnly />
+                <Input placeholder="Your email" readOnly />
+              </div>
+              {(props.showSubject as boolean) ?? true ? <Input placeholder="Subject" readOnly /> : null}
+              <div className="flex min-h-[100px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-muted-foreground">
+                Your message
+              </div>
+              <Button type="button">{(props.buttonText as string) || 'Send message'}</Button>
+            </div>
+          </div>
+        );
+
       case 'author-bio': {
         const authorLayout = (props.layout as string) || 'responsive';
         const authorImageSize = (props.imageSize as string) || 'md';

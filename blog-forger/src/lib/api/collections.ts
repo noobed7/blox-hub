@@ -23,10 +23,18 @@ export const collectionsApi = {
 
   listEntries: (
     collectionId: string,
-    params: { page?: number; limit?: number; status?: string } = {}
+    params: ListEntriesParams = {}
   ) =>
     api.get<ListEntriesResponse>(`/api/collections/${collectionId}/entries`, {
-      query: { page: params.page, limit: params.limit, status: params.status },
+      query: {
+        page: params.page,
+        limit: params.limit,
+        status: params.status,
+        categoryId: params.categoryId,
+        q: params.q || undefined,
+        orderBy: params.orderBy,
+        order: params.order,
+      },
     }),
 
   createEntry: (collectionId: string, input: CreateEntryInput) =>

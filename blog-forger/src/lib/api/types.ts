@@ -254,6 +254,16 @@ export interface EntryRecord {
   editedOn: string | null;
 }
 
+export interface ListEntriesParams {
+  page?: number;
+  limit?: number;
+  status?: EntryStatus;
+  categoryId?: string;
+  q?: string;
+  orderBy?: "title" | "createdOn" | "publishedOn";
+  order?: "asc" | "desc";
+}
+
 export interface ListEntriesResponse {
   entries: EntryRecord[];
   total: number;
@@ -290,3 +300,38 @@ export interface CreateCategoryInput {
 }
 
 export type UpdateCategoryInput = Partial<CreateCategoryInput>;
+
+export interface ContactMessageRecord {
+  id: string;
+  name: string;
+  email: string;
+  subject: string;
+  message: string;
+  isRead: boolean;
+  date: string;
+}
+
+export interface ListContactMessagesResponse {
+  messages: ContactMessageRecord[];
+  total: number;
+  unread: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface SubscriberRecord {
+  id: string;
+  email: string;
+  language: string | null;
+  source: string | null;
+  date: string;
+}
+
+export interface ListSubscribersResponse {
+  subscribers: SubscriberRecord[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}

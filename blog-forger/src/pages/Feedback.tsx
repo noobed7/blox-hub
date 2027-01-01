@@ -1,9 +1,11 @@
+import { useEffect, useState } from "react";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Table,
   TableBody,
@@ -16,10 +18,8 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -31,311 +31,384 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Search, Eye, Mail, Archive, Trash2 } from "lucide-react";
-import { useState } from "react";
-import { useFeedbackStore, FeedbackMessage } from "@/lib/feedbackStore";
+import { Search, Eye, Mail, MailOpen, Trash2, Download, Loader2 } from "lucide-react";
+import {
+  useContactMessages,
+  useDeleteContactMessage,
+  useDeleteSubscriber,
+  useSetMessageRead,
+  useSubscribers,
+} from "@/hooks/useFeedback";
+import { ApiError, subscribersApi, type ContactMessageRecord, type SubscriberRecord } from "@/lib/api";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 
-const getStatusBadge = (status: string) => {
-  switch (status) {
-    case "new":
-      return <Badge className="bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300">New</Badge>;
-    case "read":
-      return <Badge variant="secondary">Read</Badge>;
-    case "replied":
-      return <Badge className="bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300">Replied</Badge>;
-    case "archived":
-      return <Badge variant="outline">Archived</Badge>;
-    default:
-      return <Badge variant="outline">{status}</Badge>;
-  }
-};
+const PAGE_SIZE = 25;
 
-const Feedback = () => {
-  const { messages, markAsRead, replyToMessage, archiveMessage, deleteMessage } = useFeedbackStore();
-  const [selectedFeedback, setSelectedFeedback] = useState<FeedbackMessage | null>(null);
-  const [statusFilter, setStatusFilter] = useState<'all' | FeedbackMessage['status']>('all');
-  const [searchQuery, setSearchQuery] = useState("");
-  const [replyText, setReplyText] = useState("");
-  const [showReplyDialog, setShowReplyDialog] = useState(false);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [messageToDelete, setMessageToDelete] = useState<FeedbackMessage | null>(null);
+const errorMessage = (err: unknown, fallback: string) =>
+  err instanceof ApiError ? err.message : fallback;
 
-  const filteredMessages = messages.filter(msg => {
-    const matchesStatus = statusFilter === 'all' || msg.status === statusFilter;
-    const matchesSearch = msg.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          msg.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          msg.subject.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesStatus && matchesSearch;
-  });
+const Pager = ({
+  page,
+  totalPages,
+  onChange,
+}: {
+  page: number;
+  totalPages: number;
+  onChange: (page: number) => void;
+}) =>
+  totalPages > 1 ? (
+    <div className="flex items-center justify-end gap-2 pt-4">
+      <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onChange(page - 1)}>
+        Previous
+      </Button>
+      <span className="text-sm text-muted-foreground">
+        Page {page} of {totalPages}
+      </span>
+      <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => onChange(page + 1)}>
+        Next
+      </Button>
+    </div>
+  ) : null;
 
-  const newCount = messages.filter(m => m.status === 'new').length;
-  const repliedCount = messages.filter(m => m.status === 'replied').length;
+const MessagesTab = () => {
+  const [page, setPage] = useState(1);
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [selected, setSelected] = useState<ContactMessageRecord | null>(null);
+  const [toDelete, setToDelete] = useState<ContactMessageRecord | null>(null);
 
-  const handleView = (message: FeedbackMessage) => {
-    setSelectedFeedback(message);
-    if (message.status === 'new') {
-      markAsRead(message.id);
+  const query = useContactMessages({ page, limit: PAGE_SIZE, unread: unreadOnly });
+  const setRead = useSetMessageRead();
+  const remove = useDeleteContactMessage();
+
+  const messages = query.data?.messages ?? [];
+
+  const openMessage = (m: ContactMessageRecord) => {
+    setSelected(m);
+    if (!m.isRead) {
+      setRead.mutate({ id: m.id, isRead: true });
     }
   };
 
-  const handleReply = (message: FeedbackMessage) => {
-    setSelectedFeedback(message);
-    setReplyText(message.reply || '');
-    setShowReplyDialog(true);
-  };
+  const toggleRead = (m: ContactMessageRecord) =>
+    setRead.mutate(
+      { id: m.id, isRead: !m.isRead },
+      { onError: (err) => toast.error(errorMessage(err, "Failed to update message")) }
+    );
 
-  const handleSendReply = () => {
-    if (selectedFeedback && replyText.trim()) {
-      replyToMessage(selectedFeedback.id, replyText);
-      toast.success("Reply sent successfully!");
-      setShowReplyDialog(false);
-      setReplyText("");
-    }
-  };
-
-  const handleArchive = (id: string) => {
-    archiveMessage(id);
-    toast.success("Message archived");
-  };
-
-  const handleDeleteClick = (message: FeedbackMessage) => {
-    setMessageToDelete(message);
-    setDeleteDialogOpen(true);
-  };
-
-  const handleDeleteConfirm = () => {
-    if (messageToDelete) {
-      deleteMessage(messageToDelete.id);
-      toast.success("Message deleted");
-      setDeleteDialogOpen(false);
-      setMessageToDelete(null);
-    }
+  const confirmDelete = () => {
+    if (!toDelete) return;
+    remove.mutate(toDelete.id, {
+      onSuccess: () => {
+        toast.success("Message deleted");
+        setToDelete(null);
+      },
+      onError: (err) => toast.error(errorMessage(err, "Failed to delete message")),
+    });
   };
 
   return (
-    <AdminLayout title="Feedback" subtitle="View and manage contact form submissions">
-      <div className="space-y-6">
-        <div className="flex gap-2">
-          <Badge 
-            variant={statusFilter === 'all' ? 'default' : 'outline'} 
-            className="cursor-pointer"
-            onClick={() => setStatusFilter('all')}
-          >
-            All ({messages.length})
-          </Badge>
-          <Badge 
-            variant={statusFilter === 'new' ? 'default' : 'outline'} 
-            className="cursor-pointer"
-            onClick={() => setStatusFilter('new')}
-          >
-            New ({newCount})
-          </Badge>
-          <Badge 
-            variant={statusFilter === 'replied' ? 'default' : 'outline'} 
-            className="cursor-pointer"
-            onClick={() => setStatusFilter('replied')}
-          >
-            Replied ({repliedCount})
-          </Badge>
-          <Badge 
-            variant={statusFilter === 'archived' ? 'default' : 'outline'} 
-            className="cursor-pointer"
-            onClick={() => setStatusFilter('archived')}
-          >
-            Archived
-          </Badge>
-        </div>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <CardTitle>
-              {statusFilter === 'all' ? 'All Feedback' : `${statusFilter.charAt(0).toUpperCase() + statusFilter.slice(1)} Messages`}
-            </CardTitle>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input 
-                placeholder="Search feedback..." 
-                className="w-64 pl-9"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-            </div>
-          </CardHeader>
-          <CardContent>
-            {filteredMessages.length === 0 ? (
-              <p className="text-center text-muted-foreground py-8">No messages found.</p>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>From</TableHead>
-                    <TableHead>Subject</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead className="w-32">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredMessages.map((item) => (
-                    <TableRow key={item.id} className={item.status === "new" ? "bg-accent/30" : ""}>
-                      <TableCell>
-                        <div>
-                          <p className="font-medium">{item.name}</p>
-                          <p className="text-sm text-muted-foreground">{item.email}</p>
-                        </div>
-                      </TableCell>
-                      <TableCell className="font-medium">{item.subject}</TableCell>
-                      <TableCell>{getStatusBadge(item.status)}</TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {formatDistanceToNow(new Date(item.date), { addSuffix: true })}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex gap-1">
-                          <Dialog>
-                            <DialogTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8"
-                                onClick={() => handleView(item)}
-                              >
-                                <Eye className="h-4 w-4" />
-                              </Button>
-                            </DialogTrigger>
-                            <DialogContent className="max-w-lg">
-                              <DialogHeader>
-                                <DialogTitle>{item.subject}</DialogTitle>
-                                <DialogDescription>
-                                  From: {item.name} ({item.email})
-                                </DialogDescription>
-                              </DialogHeader>
-                              <div className="py-4 space-y-4">
-                                <p className="text-sm text-muted-foreground">
-                                  {formatDistanceToNow(new Date(item.date), { addSuffix: true })}
-                                </p>
-                                <div className="rounded-lg bg-muted p-4">
-                                  <p className="text-sm leading-relaxed">{item.message}</p>
-                                </div>
-                                {item.reply && (
-                                  <div className="rounded-lg bg-primary/10 p-4 border-l-4 border-primary">
-                                    <p className="text-sm font-medium mb-2">Your Reply:</p>
-                                    <p className="text-sm leading-relaxed">{item.reply}</p>
-                                    <p className="text-xs text-muted-foreground mt-2">
-                                      {item.replyDate && formatDistanceToNow(new Date(item.replyDate), { addSuffix: true })}
-                                    </p>
-                                  </div>
-                                )}
-                              </div>
-                              <div className="flex gap-2">
-                                <Button onClick={() => handleReply(item)}>
-                                  <Mail className="mr-2 h-4 w-4" />
-                                  {item.reply ? 'Edit Reply' : 'Reply'}
-                                </Button>
-                                <Button variant="outline" onClick={() => handleArchive(item.id)}>
-                                  <Archive className="mr-2 h-4 w-4" />
-                                  Archive
-                                </Button>
-                              </div>
-                            </DialogContent>
-                          </Dialog>
-                          <Button 
-                            variant="ghost" 
-                            size="icon" 
-                            className="h-8 w-8"
-                            onClick={() => handleReply(item)}
-                          >
-                            <Mail className="h-4 w-4" />
-                          </Button>
-                          <Button 
-                            variant="ghost" 
-                            size="icon" 
-                            className="h-8 w-8"
-                            onClick={() => handleArchive(item.id)}
-                          >
-                            <Archive className="h-4 w-4" />
-                          </Button>
-                          <Button 
-                            variant="ghost" 
-                            size="icon" 
-                            className="h-8 w-8 text-destructive"
-                            onClick={() => handleDeleteClick(item)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </CardContent>
-        </Card>
+    <div className="space-y-4">
+      <div className="flex gap-2">
+        <Badge
+          variant={!unreadOnly ? "default" : "outline"}
+          className="cursor-pointer"
+          onClick={() => { setUnreadOnly(false); setPage(1); }}
+        >
+          All
+        </Badge>
+        <Badge
+          variant={unreadOnly ? "default" : "outline"}
+          className="cursor-pointer"
+          onClick={() => { setUnreadOnly(true); setPage(1); }}
+        >
+          Unread ({query.data?.unread ?? 0})
+        </Badge>
       </div>
 
-      <Dialog open={showReplyDialog} onOpenChange={setShowReplyDialog}>
-        <DialogContent>
+      <Card>
+        <CardHeader>
+          <CardTitle>{unreadOnly ? "Unread messages" : "Contact messages"}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {query.isLoading ? (
+            <div className="space-y-2">
+              {[0, 1, 2].map((i) => <Skeleton key={i} className="h-12 w-full" />)}
+            </div>
+          ) : query.isError ? (
+            <p className="text-center text-destructive py-8">
+              {errorMessage(query.error, "Failed to load messages.")}
+            </p>
+          ) : messages.length === 0 ? (
+            <p className="text-center text-muted-foreground py-8">No messages yet.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>From</TableHead>
+                  <TableHead>Subject</TableHead>
+                  <TableHead>Received</TableHead>
+                  <TableHead className="w-32">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {messages.map((m) => (
+                  <TableRow key={m.id} className={!m.isRead ? "bg-accent/30" : ""}>
+                    <TableCell>
+                      <p className={!m.isRead ? "font-semibold" : "font-medium"}>{m.name}</p>
+                      <p className="text-sm text-muted-foreground">{m.email}</p>
+                    </TableCell>
+                    <TableCell className={!m.isRead ? "font-semibold" : ""}>
+                      {m.subject || <span className="text-muted-foreground italic">(no subject)</span>}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {formatDistanceToNow(new Date(m.date), { addSuffix: true })}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex gap-1">
+                        <Button variant="ghost" size="icon" className="h-8 w-8" title="View" onClick={() => openMessage(m)}>
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8"
+                          title={m.isRead ? "Mark as unread" : "Mark as read"}
+                          onClick={() => toggleRead(m)}
+                        >
+                          {m.isRead ? <Mail className="h-4 w-4" /> : <MailOpen className="h-4 w-4" />}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-destructive"
+                          title="Delete"
+                          onClick={() => setToDelete(m)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+          <Pager page={page} totalPages={query.data?.totalPages ?? 1} onChange={setPage} />
+        </CardContent>
+      </Card>
+
+      <Dialog open={!!selected} onOpenChange={(open) => !open && setSelected(null)}>
+        <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Reply to {selectedFeedback?.name}</DialogTitle>
+            <DialogTitle>{selected?.subject || "(no subject)"}</DialogTitle>
             <DialogDescription>
-              Subject: {selectedFeedback?.subject}
+              From: {selected?.name} (<a className="underline" href={`mailto:${selected?.email}`}>{selected?.email}</a>)
             </DialogDescription>
           </DialogHeader>
-          <div className="py-4 space-y-4">
-            <div className="rounded-lg bg-muted p-3">
-              <p className="text-sm italic">"{selectedFeedback?.message}"</p>
+          {selected && (
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                {new Date(selected.date).toLocaleString()}
+              </p>
+              <div className="rounded-lg bg-muted p-4">
+                <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">{selected.message}</p>
+              </div>
+              <Button asChild>
+                <a href={`mailto:${selected.email}?subject=${encodeURIComponent(`Re: ${selected.subject}`)}`}>
+                  <Mail className="mr-2 h-4 w-4" />
+                  Reply by email
+                </a>
+              </Button>
             </div>
-            <Textarea
-              placeholder="Write your reply..."
-              value={replyText}
-              onChange={(e) => setReplyText(e.target.value)}
-              rows={6}
-            />
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowReplyDialog(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleSendReply}>
-              <Mail className="mr-2 h-4 w-4" />
-              Send Reply
-            </Button>
-          </DialogFooter>
+          )}
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+      <AlertDialog open={!!toDelete} onOpenChange={(open) => !open && setToDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Message?</AlertDialogTitle>
+            <AlertDialogTitle>Delete message?</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete the message from <strong>{messageToDelete?.name}</strong>? 
-              This action cannot be undone.
+              The message from <strong>{toDelete?.name}</strong> will be permanently deleted.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          {messageToDelete && (
-            <div className="space-y-2 my-2">
-              <div className="rounded-lg bg-muted p-3">
-                <p className="text-sm font-medium mb-1">Subject: {messageToDelete.subject}</p>
-                <p className="text-sm text-muted-foreground italic line-clamp-2">"{messageToDelete.message}"</p>
-              </div>
-            </div>
-          )}
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction 
-              onClick={handleDeleteConfirm}
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); confirmDelete(); }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              Delete Message
+              {remove.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Delete
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </AdminLayout>
+    </div>
   );
 };
+
+const SubscribersTab = () => {
+  const [page, setPage] = useState(1);
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [toDelete, setToDelete] = useState<SubscriberRecord | null>(null);
+  const [exporting, setExporting] = useState(false);
+
+  useEffect(() => {
+    const id = setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(id);
+  }, [searchInput]);
+
+  const query = useSubscribers({ page, limit: PAGE_SIZE, search });
+  const remove = useDeleteSubscriber();
+  const subscribers = query.data?.subscribers ?? [];
+
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const blob = await subscribersApi.exportCsv();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "subscribers.csv";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      toast.error(errorMessage(err, "Export failed"));
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const confirmDelete = () => {
+    if (!toDelete) return;
+    remove.mutate(toDelete.id, {
+      onSuccess: () => {
+        toast.success("Subscriber removed");
+        setToDelete(null);
+      },
+      onError: (err) => toast.error(errorMessage(err, "Failed to remove subscriber")),
+    });
+  };
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 gap-2 flex-wrap">
+          <CardTitle>Newsletter subscribers ({query.data?.total ?? 0})</CardTitle>
+          <div className="flex gap-2">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                placeholder="Search email..."
+                className="w-56 pl-9"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+              />
+            </div>
+            <Button variant="outline" onClick={handleExport} disabled={exporting}>
+              {exporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+              Export CSV
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {query.isLoading ? (
+            <div className="space-y-2">
+              {[0, 1, 2].map((i) => <Skeleton key={i} className="h-10 w-full" />)}
+            </div>
+          ) : query.isError ? (
+            <p className="text-center text-destructive py-8">
+              {errorMessage(query.error, "Failed to load subscribers.")}
+            </p>
+          ) : subscribers.length === 0 ? (
+            <p className="text-center text-muted-foreground py-8">No subscribers yet.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Email</TableHead>
+                  <TableHead>Language</TableHead>
+                  <TableHead>Source page</TableHead>
+                  <TableHead>Subscribed</TableHead>
+                  <TableHead className="w-16">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {subscribers.map((s) => (
+                  <TableRow key={s.id}>
+                    <TableCell className="font-medium">{s.email}</TableCell>
+                    <TableCell className="uppercase text-muted-foreground">{s.language ?? "-"}</TableCell>
+                    <TableCell className="text-muted-foreground">{s.source ?? "-"}</TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {formatDistanceToNow(new Date(s.date), { addSuffix: true })}
+                    </TableCell>
+                    <TableCell>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-destructive"
+                        title="Remove"
+                        onClick={() => setToDelete(s)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+          <Pager page={page} totalPages={query.data?.totalPages ?? 1} onChange={setPage} />
+        </CardContent>
+      </Card>
+
+      <AlertDialog open={!!toDelete} onOpenChange={(open) => !open && setToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove subscriber?</AlertDialogTitle>
+            <AlertDialogDescription>
+              <strong>{toDelete?.email}</strong> will be removed from your subscriber list.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); confirmDelete(); }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {remove.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+};
+
+const Feedback = () => (
+  <AdminLayout title="Feedback" subtitle="Contact messages and newsletter subscribers from your site">
+    <Tabs defaultValue="messages" className="space-y-4">
+      <TabsList>
+        <TabsTrigger value="messages">Messages</TabsTrigger>
+        <TabsTrigger value="subscribers">Subscribers</TabsTrigger>
+      </TabsList>
+      <TabsContent value="messages">
+        <MessagesTab />
+      </TabsContent>
+      <TabsContent value="subscribers">
+        <SubscribersTab />
+      </TabsContent>
+    </Tabs>
+  </AdminLayout>
+);
 
 export default Feedback;

@@ -8,3 +8,5 @@ export * from "./schema/collections";
 export * from "./schema/collectionEntries";
 export * from "./schema/categories";
 export * from "./schema/entryCategories";
+export * from "./schema/subscribers";
+export * from "./schema/contactMessages";

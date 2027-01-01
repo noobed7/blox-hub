@@ -48,6 +48,8 @@ const SafeImage = ({
 };
 import { StyledBlock } from "./StyledBlock";
 import { PublicComments } from "./PublicComments";
+import { NewsletterForm } from "./NewsletterForm";
+import { ContactForm } from "./ContactForm";
 import { t } from "./i18n";
 import { PublicHeader } from "./PublicHeader";
 import { SearchBar } from "./SearchBar";
@@ -352,12 +354,30 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                             <p className="mb-6" style={{ color: 'hsl(var(--primary-foreground, var(--background)) / 0.8)' }}>
                                 {(props.subtitle as string) || 'Get the latest recipes delivered to your inbox'}
                             </p>
-                            <div className="flex gap-2 max-w-md mx-auto">
-                                <Input type="email" placeholder={(props.placeholder as string) || 'Enter your email'} className="flex-1" style={{ backgroundColor: 'hsl(var(--background))' }} />
-                                <Button style={{ backgroundColor: 'hsl(var(--secondary))', color: 'hsl(var(--secondary-foreground, var(--foreground)))' }}>
-                                    {(props.buttonText as string) || 'Sign Up'}
-                                </Button>
-                            </div>
+                            <NewsletterForm
+                                placeholder={(props.placeholder as string) || 'Enter your email'}
+                                buttonText={(props.buttonText as string) || 'Sign Up'}
+                                i18n={dataContext?.i18n}
+                            />
+                        </div>
+                    </div>
+                );
+
+            case 'contact-form':
+                return (
+                    <div className="p-6 md:p-10" style={props.backgroundColor ? { backgroundColor: props.backgroundColor as string } : undefined}>
+                        <div className="max-w-xl mx-auto">
+                            <h3 className="text-2xl font-bold mb-2 text-center" style={{ fontFamily: 'var(--font-heading, serif)' }}>
+                                {(props.title as string) || ''}
+                            </h3>
+                            {props.subtitle ? (
+                                <p className="mb-6 text-center text-muted-foreground">{props.subtitle as string}</p>
+                            ) : null}
+                            <ContactForm
+                                buttonText={(props.buttonText as string) || t(dataContext?.i18n, 'contactSend')}
+                                showSubject={(props.showSubject as boolean) ?? true}
+                                i18n={dataContext?.i18n}
+                            />
                         </div>
                     </div>
                 );

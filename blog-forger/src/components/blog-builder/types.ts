@@ -12,6 +12,7 @@ export type ComponentType =
   | 'popular-recipes'
   | 'sidebar'
   | 'newsletter'
+  | 'contact-form'
   | 'footer'
   | 'spacer'
   | 'divider'
