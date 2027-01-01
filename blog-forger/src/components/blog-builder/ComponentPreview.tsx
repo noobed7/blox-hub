@@ -638,7 +638,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
 
       case 'text-block': {
         const textSize = (props.fontSize as string) || 'medium';
-        const proseSize = textSize === 'small' ? 'prose-sm' : textSize === 'large' ? 'prose-lg' : 'prose';
+        const proseSize = textSize === 'small' ? 'prose prose-sm' : textSize === 'large' ? 'prose prose-lg' : 'prose';
         return (
           <div className={cn(
             "dark:prose-invert max-w-none p-4",

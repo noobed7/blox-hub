@@ -169,3 +169,8 @@ test("recipe cards and grids show the cook time", () => {
     assert.match(render("recipe-card", { recipe: item }), /7 cook/);
     assert.match(render("recipe-grid", { showMeta: true, recipes: [item] }), /7 cook/);
 });
+
+test("small and large text keep the prose styles that draw lists", () => {
+    assert.match(render("text-block", { fontSize: "small" }), /prose prose-sm/);
+    assert.match(render("text-block", { fontSize: "large" }), /prose prose-lg/);
+});
