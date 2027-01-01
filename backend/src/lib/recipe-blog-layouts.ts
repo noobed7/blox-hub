@@ -18,14 +18,27 @@ export const RECIPE_COLLECTION = {
     categoryBasePath: "category",
 } as const;
 
-/** Mirrors the entry data written by scripts/import-healthywithdeni.mjs. */
+/** Legacy per-field recipe keys that the single "recipe" field replaces. */
+export const LEGACY_RECIPE_FIELD_KEYS = ["body", "prepTime", "servings", "ingredients"] as const;
+
+/** The recipe field definition: one place for ingredients, steps, times, notes. */
+export const RECIPE_FIELD: CollectionField = { key: "recipe", label: "Рецепта", type: "recipe" };
+
+/** Fields of a newly created recipe collection. Old entries that still hold
+ *  body / ingredients / prepTime / servings are read through a fallback. */
 export const RECIPE_FIELDS: CollectionField[] = [
     { key: "image", label: "Снимка", type: "image" },
-    { key: "body", label: "Приготвяне", type: "richtext" },
-    { key: "prepTime", label: "Време за приготвяне", type: "text" },
-    { key: "servings", label: "Порции", type: "text" },
-    { key: "ingredients", label: "Продукти", type: "list" },
+    RECIPE_FIELD,
 ];
+
+/** The single block that shows everything a recipe holds. */
+export const recipeDetailsProps = (): Record<string, unknown> => ({
+    ingredientsTitle: "Необходими продукти",
+    stepsTitle: "Начин на приготвяне",
+    notesTitle: "Бележки",
+    showTimes: true,
+    binding: { mode: "field" },
+});
 
 export const HOME_SLUG = "home";
 export const ABOUT_SLUG = "about";
@@ -206,7 +219,7 @@ export const archiveLayout = (siteTitle: string, styled?: StyledBlocks): BlogCom
         s.footer,
     ]);
 
-/** Single recipe: title, meta, image, ingredients, full body, comments, sidebar. */
+/** Single recipe: title, meta, image, recipe details, comments, sidebar. */
 export const entryLayout = (siteTitle: string, styled?: StyledBlocks): BlogComponent[] =>
     assemble(siteTitle, styled, (s) => [
         s.header,
@@ -235,26 +248,7 @@ export const entryLayout = (siteTitle: string, styled?: StyledBlocks): BlogCompo
                         binding: { mode: "field", fields: { src: "image" } },
                     },
                 ],
-                [
-                    "ingredients",
-                    "ingredients-list",
-                    {
-                        title: "Необходими продукти",
-                        columns: 1,
-                        items: [],
-                        binding: { mode: "field", fields: { items: "ingredients" } },
-                    },
-                ],
-                [
-                    "body",
-                    "text-block",
-                    {
-                        content: "",
-                        fontSize: "medium",
-                        maxWidth: "full",
-                        binding: { mode: "field", fields: { content: "body" } },
-                    },
-                ],
+                ["recipe", "recipe-details", recipeDetailsProps()],
                 ["comments", "comments-section", { title: "Коментари", showAvatar: true }],
             ],
             [popularItem(), aboutItem(siteTitle)]

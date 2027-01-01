@@ -12,6 +12,8 @@ export interface StandardRecipePagesResult {
   collection: { id: string; action: SetupAction };
   pages: { slug: string; title: string; action: SetupAction }[];
   reused: string[];
+  fields?: { action: SetupAction; added: string[]; removed: string[] };
+  upgradedTemplates?: number;
 }
 
 export const setupApi = {

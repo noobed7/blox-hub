@@ -289,7 +289,7 @@ const templates: Template[] = [
   {
     id: "hwd-recipe",
     name: "HWD · Single Recipe",
-    description: "Single recipe post: byline, hero image, ingredients & method",
+    description: "Single recipe post: byline, hero image, the recipe",
     thumbnail: "",
     components: [
       announcementBar(0, "hwd-recipe-ann"),
@@ -322,56 +322,26 @@ const templates: Template[] = [
         props: { src: "https://images.unsplash.com/photo-1601050690597-df0568f70950?w=1200", alt: "Долма соган или Пълнен лук", caption: "", size: "full", alignment: "center", style: { maxWidth: "2xl", align: "center" } },
       },
       {
-        id: "hwd-recipe-intro",
-        type: "text-block",
+        id: "hwd-recipe-details",
+        type: "recipe-details",
         order: 5,
         props: {
-          content:
-            "<p>Осем години откакто създадох това място, реших че е идеалният момент да се завърна активно с нови рецепти. Започваме с нашумялата напоследък рецепта за пълнен лук, естествено през моята призма, а именно – без ориз. Чудесно основно както за специални случаи, така и за спокойни семейни вечери!</p>",
-          fontSize: "medium",
-          maxWidth: "narrow",
-          style: { maxWidth: "2xl", align: "center" },
-        },
-      },
-      {
-        id: "hwd-recipe-ingredients",
-        type: "ingredients-list",
-        order: 6,
-        props: {
-          title: "Нужните продукти:",
-          columns: 1,
-          items: [
-            { text: "500 г телешка кайма" },
-            { text: "2 големи глави лук" },
-            { text: "1 морков" },
-            { text: "2 с.л. доматено пюре" },
-            { text: "1/2 връзка магданоз" },
-            { text: "3 с.л. зехтин" },
-            { text: "сол и черен пипер на вкус" },
-          ],
-          style: { maxWidth: "2xl", align: "center" },
-        },
-      },
-      {
-        id: "hwd-recipe-method",
-        type: "text-block",
-        order: 7,
-        props: {
-          content:
-            "<h2>Начин на приготвяне</h2><p>Обелете лука и го сварете целите глави за 8-10 минути, докато омекнат. Отделете люспите внимателно. Запържете ситно нарязания морков и остатъка от лука, добавете каймата и доматеното пюре, подправете със сол и черен пипер. Напълнете люспите лук с готовата плънка, подредете ги в тава и печете на 190°C за около 35 минути. Поднесете топли, поръсени с пресен магданоз.</p>",
-          fontSize: "medium",
-          maxWidth: "narrow",
+          ingredientsTitle: "Необходими продукти",
+          stepsTitle: "Начин на приготвяне",
+          notesTitle: "Бележки",
+          showTimes: true,
+          binding: { mode: "field" },
           style: { maxWidth: "2xl", align: "center" },
         },
       },
       {
         id: "hwd-recipe-comments",
         type: "comments-section",
-        order: 8,
+        order: 6,
         props: { title: "Коментари", showAvatar: true, allowReplies: true, style: { maxWidth: "2xl", align: "center" } },
       },
-      { id: "hwd-recipe-newsletter", ...newsletterBlock(9, "hwd-recipe-newsletter") },
-      siteFooter(10, "hwd-recipe-footer"),
+      { id: "hwd-recipe-newsletter", ...newsletterBlock(7, "hwd-recipe-newsletter") },
+      siteFooter(8, "hwd-recipe-footer"),
     ],
   },
   // -------------------------------------------------------------------------

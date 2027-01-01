@@ -1,8 +1,51 @@
 import type { CollectionRecord } from "@/lib/api/types";
 import type { DataContext, DataEntryView } from "@/components/blog-builder/schema";
 
+import type { Recipe } from "@/lib/recipe";
+
+const PLACEHOLDER_STEP_IMAGE =
+  "https://images.unsplash.com/photo-1601050690597-df0568f70950?w=600";
 const PLACEHOLDER_IMAGE =
   "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800";
+
+/** A realistic recipe shown in the builder when no real recipe is available. */
+export const SAMPLE_RECIPE: Recipe = {
+  intro:
+    "Чудесно основно ястие както за специални случаи, така и за спокойни семейни вечери. Без ориз, с много аромат.",
+  prepMinutes: 20,
+  cookMinutes: 45,
+  servings: "4 порции",
+  ingredientGroups: [
+    {
+      title: "",
+      items: [
+        "500 г телешка кайма",
+        "2 големи глави лук",
+        "1 морков",
+        "2 с.л. доматено пюре",
+        "3 с.л. зехтин",
+        "сол и черен пипер на вкус",
+      ],
+    },
+    { title: "За поднасяне", items: ["1/2 връзка пресен магданоз", "кисело мляко"] },
+  ],
+  stepGroups: [
+    {
+      title: "",
+      steps: [
+        {
+          text: "Обелете лука и го сварете целите глави за 8-10 минути, докато омекнат. Отделете люспите внимателно.",
+          image: PLACEHOLDER_STEP_IMAGE,
+        },
+        { text: "Запържете ситно нарязания морков и остатъка от лука, добавете каймата и доматеното пюре и подправете." },
+        { text: "Напълнете люспите с плънката, подредете ги в тава и печете на 190°C за около 35 минути." },
+      ],
+    },
+  ],
+  notes: "Може да приготвите плънката предния ден и да я съхраните в хладилник.",
+  videoUrl: "https://www.youtube.com/watch?v=sample",
+  photos: [PLACEHOLDER_STEP_IMAGE],
+};
 
 const sampleFieldValue = (
   type: string,
@@ -24,6 +67,8 @@ const sampleFieldValue = (
       return true;
     case "select":
       return options?.[0]?.value ?? "";
+    case "recipe":
+      return SAMPLE_RECIPE;
     case "date":
       return new Date().toISOString().slice(0, 10);
     case "list":

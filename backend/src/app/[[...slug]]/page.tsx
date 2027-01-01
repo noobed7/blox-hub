@@ -1,5 +1,7 @@
 import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
+import { normalizeRecipe } from "@/types/recipe";
+import { recipeSchemaFields } from "@/lib/recipe-format";
 import { PublicPage } from "@/render/PublicPage";
 import type { BlogComponent } from "@/render/types";
 import { loadPage, loadSettings, resolveHostClient } from "@/lib/public-page-loader";
@@ -80,7 +82,6 @@ const ingredientTexts = (value: unknown): string[] => {
         })
         .filter(Boolean);
 };
-
 type PageParams = {
     params: Promise<{ slug?: string[] }>;
     searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -274,8 +275,9 @@ export default async function PublicSlugPage({ params, searchParams }: PageParam
         const { host, clientGuid } = await resolveHostClient();
         const origin = clientGuid ? siteOrigin(host) : null;
         const data = (route.entry.data as Record<string, unknown>) ?? {};
+        const structured = normalizeRecipe(data.recipe);
         const ingredients = ingredientTexts(data.ingredients);
-        if (origin && (route.collection.slug === RECIPE_COLLECTION_SLUG || ingredients.length)) {
+        if (origin && (route.collection.slug === RECIPE_COLLECTION_SLUG || ingredients.length || structured)) {
             const servings = typeof data.servings === "string" ? data.servings : null;
             recipeJsonLd = buildRecipeJsonLd({
                 url: absoluteUrl(origin, dataContext.entry.url),
@@ -287,6 +289,7 @@ export default async function PublicSlugPage({ params, searchParams }: PageParam
                 categories: dataContext.entry.categories.map((c) => c.name),
                 ingredients,
                 servings,
+                structured: structured ? recipeSchemaFields(structured) : undefined,
             });
         }
     }

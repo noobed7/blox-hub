@@ -799,4 +799,21 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       },
     ],
   },
+  "recipe-details": {
+    label: "Recipe",
+    group: "Content",
+    defaults: {
+      ingredientsTitle: "Необходими продукти",
+      stepsTitle: "Начин на приготвяне",
+      notesTitle: "Бележки",
+      showTimes: true,
+      binding: { mode: "field" },
+    },
+    fields: [
+      { key: "ingredientsTitle", label: "Ingredients heading", control: "text" },
+      { key: "stepsTitle", label: "Steps heading", control: "text" },
+      { key: "notesTitle", label: "Notes heading", control: "text" },
+      { key: "showTimes", label: "Show times and servings", control: "switch" },
+    ],
+  },
 };

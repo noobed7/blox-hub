@@ -420,6 +420,17 @@ export const PropertyPanel = ({
 
     // Field binding UI (values from the current entry) for non-query components.
     if (!query) {
+      if (type === "recipe-details") {
+        return (
+          <div className="space-y-2">
+            <SectionLabel label="Data source" />
+            <p className="text-xs text-muted-foreground">
+              Filled in automatically from the recipe being shown. Edit the
+              recipe itself under Collections.
+            </p>
+          </div>
+        );
+      }
       if (type === "post-meta") {
         return (
           <div className="space-y-2">

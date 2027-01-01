@@ -1,0 +1,94 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createElement } from "react";
+import { RecipeDetails } from "@/render/RecipeDetails";
+import { applyBinding, type DataContext } from "@/render/schema/binding";
+import { assertValidEntryData } from "@/services/entryValidation";
+import { buildRecipeJsonLd } from "@/lib/seo";
+import { recipeSchemaFields, resolveVideo, isoDuration } from "@/lib/recipe-format";
+import { normalizeRecipe, type Recipe } from "@/types/recipe";
+import { DEFAULT_I18N, resolveI18n } from "@/render/i18n";
+
+const recipe: Recipe = {
+    intro: "Вкусна <b>салата</b>",
+    prepMinutes: 15,
+    cookMinutes: 75,
+    servings: "4",
+    ingredientGroups: [{ title: "За соса", items: ["2 домата", "сол"] }],
+    stepGroups: [{ title: "", steps: [{ text: "Нарежете", image: "https://x.test/a.jpg" }, { text: "Смесете", image: "javascript:alert(1)" }] }],
+    notes: "Сервирайте студена",
+    videoUrl: "https://www.youtube.com/watch?v=abcdefghijk",
+    photos: ["https://x.test/p.jpg", "javascript:alert(1)"],
+};
+const html = (props: object) => renderToStaticMarkup(createElement(RecipeDetails, { i18n: resolveI18n({ language: "bg" }), ...props }));
+
+test("renders every section of a structured recipe safely", () => {
+    const out = html({ recipe });
+    assert.match(out, /Необходими продукти/);
+    assert.match(out, /Начин на приготвяне/);
+    assert.match(out, /type="checkbox"/);
+    assert.match(out, /За соса/);
+    assert.match(out, /1 ч 30 мин/);
+    assert.match(out, /youtube-nocookie\.com\/embed\/abcdefghijk/);
+    assert.match(out, /Сервирайте студена/);
+    assert.ok(!out.includes("javascript:"));
+    assert.ok(!out.includes("<b>салата"), "intro is plain text");
+});
+
+test("empty sections are skipped and unknown video hosts become links", () => {
+    const out = html({ recipe: normalizeRecipe({ intro: "x", videoUrl: "https://evil.test/v" }) });
+    assert.ok(!out.includes("Необходими продукти"));
+    assert.ok(!out.includes("<iframe"));
+    assert.match(out, /href="https:\/\/evil\.test\/v"/);
+    assert.equal(resolveVideo("http://youtube.com/watch?v=abcdefghijk")?.kind, "link");
+    assert.equal(resolveVideo("javascript:alert(1)"), null);
+    assert.deepEqual(resolveVideo("https://vimeo.com/123456"), { kind: "embed", src: "https://player.vimeo.com/video/123456" });
+});
+
+test("legacy entries show ingredients then sanitized html; English labels follow the site language", () => {
+    const legacy = { ingredients: ["яйца"], html: '<p onclick="x()">стар<script>1</script></p>', prepTime: "10 мин", servings: "2" };
+    const out = html({ legacy });
+    assert.ok(out.indexOf("яйца") < out.indexOf("стар"));
+    assert.ok(!out.includes("<script") && !out.includes("onclick"));
+    const en = renderToStaticMarkup(createElement(RecipeDetails, { recipe, i18n: DEFAULT_I18N, ingredientsTitle: "Необходими продукти" }));
+    assert.match(en, />Ingredients</);
+});
+
+test("binding fills recipe or legacy from the entry", () => {
+    const entry = (data: Record<string, unknown>) =>
+        ({ id: "1", slug: "s", title: "T", excerpt: null, data, categories: [], publishedOn: null, url: "/t" }) as DataContext["entry"];
+    const comp = { id: "c", type: "recipe-details" as const, props: { binding: { mode: "field" } } };
+    const a = applyBinding(comp, { entry: entry({ recipe }), i18n: DEFAULT_I18N } as DataContext);
+    assert.equal((a.recipe as Recipe).servings, "4");
+    assert.equal(a.legacy, undefined);
+    const b = applyBinding(comp, { entry: entry({ ingredients: ["x"], body: "<p>y</p>" }), i18n: DEFAULT_I18N } as DataContext);
+    assert.deepEqual((b.legacy as { ingredients: string[] }).ingredients, ["x"]);
+    assert.equal(b.recipe, undefined);
+});
+
+test("recipe field validation", () => {
+    const field = { key: "recipe", label: "Рецепта", type: "recipe", required: true } as never;
+    assert.throws(() => assertValidEntryData([field], { recipe: "text" }, false), /invalid/);
+    assert.throws(() => assertValidEntryData([field], { recipe: [] }, false), /invalid/);
+    assert.throws(() => assertValidEntryData([field], { recipe: { ingredientGroups: [{ title: "", items: [1] }] } }, false), /invalid/);
+    assert.throws(() => assertValidEntryData([field], { recipe: { intro: " " } }, true), /required/);
+    assert.throws(() => assertValidEntryData([field], {}, true), /required/);
+    assert.doesNotThrow(() => assertValidEntryData([field], {}, false));
+    assert.doesNotThrow(() => assertValidEntryData([field], { recipe }, true));
+});
+
+test("JSON-LD uses the structured recipe", () => {
+    assert.equal(isoDuration(90), "PT1H30M");
+    assert.equal(isoDuration(45), "PT45M");
+    const ld = buildRecipeJsonLd({ url: "https://a.test/r", name: "R", ingredients: ["old"], servings: "9", structured: recipeSchemaFields(recipe) });
+    assert.deepEqual(ld.recipeIngredient, ["2 домата", "сол"]);
+    assert.equal(ld.prepTime, "PT15M");
+    assert.equal(ld.cookTime, "PT1H15M");
+    assert.equal(ld.totalTime, "PT1H30M");
+    assert.equal(ld.recipeYield, "4");
+    const steps = ld.recipeInstructions as { "@type": string }[];
+    assert.equal(steps[0]["@type"], "HowToStep");
+    const sections = recipeSchemaFields({ ...recipe, stepGroups: [{ title: "Тесто", steps: [{ text: "a" }] }] }).recipeInstructions as { "@type": string }[];
+    assert.equal(sections[0]["@type"], "HowToSection");
+});

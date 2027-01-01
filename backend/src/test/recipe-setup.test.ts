@@ -46,6 +46,15 @@ test("setup creates the recipe blog, and a second run changes nothing", async ()
     assert.ok(col.archiveTemplatePageId && col.singleTemplatePageId);
     assert.equal(col.basePath, "recipes");
     assert.equal(col.hasCategories, true);
+    assert.deepEqual((col.fields as { key: string; type: string }[]).map((f) => `${f.key}:${f.type}`), ["image:image", "recipe:recipe"]);
+    const [tpl] = await testDb.select().from(schema.pagesTable).where(eq(schema.pagesTable.id, col.singleTemplatePageId!));
+    const types: string[] = [];
+    const walk = (l: { type: string; props?: { leftContent?: never[]; rightContent?: never[] } }[]) => l.forEach((c) => {
+        types.push(c.type); walk(c.props?.leftContent ?? []); walk(c.props?.rightContent ?? []);
+    });
+    walk(tpl.content as never);
+    assert.equal(types.filter((t) => t === "recipe-details").length, 1);
+    assert.ok(!types.includes("ingredients-list") && !types.includes("text-block"));
 
     const second = await recipeBlogSetupService.setup(T);
     assert.equal(second.collection.action, "existing");

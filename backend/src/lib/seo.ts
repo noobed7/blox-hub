@@ -59,6 +59,8 @@ export type RecipeJsonLdInput = {
     categories?: string[];
     ingredients?: string[];
     servings?: string | null;
+    /** Structured recipe fields (from recipeSchemaFields); they override the legacy ones. */
+    structured?: Record<string, unknown>;
 };
 
 /** schema.org Recipe object for a recipe entry page. Empty fields are omitted. */
@@ -83,6 +85,11 @@ export const buildRecipeJsonLd = (input: RecipeJsonLdInput): Record<string, unkn
     if (categories.length) recipe.recipeCategory = categories;
     if (ingredients.length) recipe.recipeIngredient = ingredients;
     if (servings) recipe.recipeYield = servings;
+    if (input.structured) {
+        const { description: d, ...rest } = input.structured;
+        Object.assign(recipe, rest);
+        if (!description && typeof d === "string" && d) recipe.description = d;
+    }
     return recipe;
 };
 

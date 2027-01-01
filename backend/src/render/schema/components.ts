@@ -245,4 +245,11 @@ export const COMPONENT_DEFAULTS: Record<ComponentType, Record<string, unknown>> 
             { text: "4 tbsp tomato paste" },
         ],
     },
+    "recipe-details": {
+        ingredientsTitle: "Необходими продукти",
+        stepsTitle: "Начин на приготвяне",
+        notesTitle: "Бележки",
+        showTimes: true,
+        binding: { mode: "field" },
+    },
 };

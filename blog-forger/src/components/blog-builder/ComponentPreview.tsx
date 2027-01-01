@@ -26,6 +26,8 @@ import { SortableContext, verticalListSortingStrategy, useSortable } from "@dnd-
 import { CSS } from "@dnd-kit/utilities";
 import { StyledBlock } from "./StyledBlock";
 import { SocialIcon } from "./SocialIcon";
+import { RecipeDetails } from "./RecipeDetails";
+import type { LegacyRecipe, Recipe } from "@/lib/recipe";
 import { mergeWithDefaults, applyBinding, type StyleProps, type DataContext } from "./schema";
 import { Youtube, Linkedin, Link2, Megaphone, Calendar } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -1813,6 +1815,18 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
           </div>
         );
       }
+
+      case 'recipe-details':
+        return (
+          <RecipeDetails
+            recipe={props.recipe as Recipe | undefined}
+            legacy={props.legacy as LegacyRecipe | undefined}
+            ingredientsTitle={props.ingredientsTitle as string}
+            stepsTitle={props.stepsTitle as string}
+            notesTitle={props.notesTitle as string}
+            showTimes={props.showTimes !== false}
+          />
+        );
 
       default:
         return (

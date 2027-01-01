@@ -74,6 +74,7 @@ const FIELD_TYPES: { label: string; value: CollectionFieldType }[] = [
   { label: "Select", value: "select" },
   { label: "Date", value: "date" },
   { label: "List", value: "list" },
+  { label: "Recipe", value: "recipe" },
 ];
 
 const toKey = (label: string) =>
@@ -450,7 +451,7 @@ const Collections = () => {
                         onClick={() => setConfirmStandard(true)}
                       >
                         <Wand2 className="mr-2 h-4 w-4" />
-                        Use standard recipe pages
+                        Update recipe pages
                       </Button>
                     )}
                     <Button variant="outline" size="sm" onClick={() => openEdit(c)}>
@@ -645,13 +646,14 @@ const Collections = () => {
       <Dialog open={confirmStandard} onOpenChange={setConfirmStandard}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Use standard recipe pages?</DialogTitle>
+            <DialogTitle>Update recipe pages?</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
-            This creates two new template pages (one recipe list with categories, one single
-            recipe page) and assigns them to the recipe collection, using your home page header,
-            footer and newsletter. Your existing pages are not changed or deleted, and pressing
-            it again will not create duplicates.
+            This gives your recipes one combined Recipe field (ingredients, steps, times,
+            notes) and updates your single recipe page to show it in the same place. Recipes
+            you already wrote are kept exactly as they are and still display. It also makes
+            sure a recipe list page and a single recipe page are in use, styled like your home
+            page. Your other pages are not deleted, and pressing it again is safe.
           </p>
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirmStandard(false)}>
@@ -662,7 +664,7 @@ const Collections = () => {
               onClick={() =>
                 standardPages.mutate(undefined, {
                   onSuccess: () => {
-                    toast.success("Standard recipe pages are now in use");
+                    toast.success("Recipe pages are up to date");
                     setConfirmStandard(false);
                   },
                   onError: (e) => toast.error(e.message || "Could not set up the pages"),
@@ -670,7 +672,7 @@ const Collections = () => {
               }
             >
               {standardPages.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Create and use
+              Update now
             </Button>
           </DialogFooter>
         </DialogContent>

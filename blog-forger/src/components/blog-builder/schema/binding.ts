@@ -1,4 +1,5 @@
 import type { ComponentType } from "../types";
+import { readRecipe } from "@/lib/recipe";
 
 /**
  * Data-binding model. A component prop bag may carry an optional `binding`
@@ -94,6 +95,7 @@ export const getBindTargets = (type: ComponentType): BindTarget[] =>
 export const BINDABLE_COMPONENTS: ComponentType[] = [
     ...(Object.keys(BINDABLE_TARGETS) as ComponentType[]),
     "post-meta",
+    "recipe-details",
 ];
 
 /** Components that render a list produced by a query. */
@@ -108,7 +110,7 @@ export const QUERY_COMPONENTS: ComponentType[] = [
 ];
 
 export const isBindable = (type: ComponentType): boolean =>
-    Boolean(BINDABLE_TARGETS[type]) || type === "post-meta";
+    Boolean(BINDABLE_TARGETS[type]) || type === "post-meta" || type === "recipe-details";
 
 export const isQueryComponent = (type: ComponentType): boolean =>
     QUERY_COMPONENTS.includes(type);
@@ -290,6 +292,13 @@ export function applyBinding(
 
     if (!binding || binding.mode === "static" || !ctx) {
         return component.props;
+    }
+
+    // The recipe block takes the entry's whole recipe; there is no field mapping.
+    if (component.type === "recipe-details") {
+        if (binding.mode !== "field" || !ctx.entry) return component.props;
+        const { recipe: _r, legacy: _l, ...rest } = component.props;
+        return { ...rest, ...readRecipe(ctx.entry.data) };
     }
 
     const props = { ...component.props };

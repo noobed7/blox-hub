@@ -5,8 +5,10 @@ import { AuthedRouteContext } from "@/types/auth";
 import { NextRequest, NextResponse } from "next/server";
 
 /**
- * Explicit repair: creates new standard list + single-recipe template pages and
- * assigns them to the recipe collection. Never edits or deletes existing pages.
+ * Explicit repair: creates standard list + single-recipe template pages and
+ * assigns them, adds the recipe field, drops only the legacy recipe field
+ * definitions, and swaps legacy ingredient/body blocks in the single template
+ * for one recipe-details block. Entry data is never touched. Idempotent.
  */
 export const POST = apiHandler(async (
     req: NextRequest,

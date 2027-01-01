@@ -31,6 +31,9 @@ import {
 import { toast } from "sonner";
 import { RichTextEditor } from "@/components/blog-builder/RichTextEditor";
 import { MediaPicker } from "@/components/media/MediaPicker";
+import { RecipeEditor } from "@/components/recipe/RecipeEditor";
+import { legacyToRecipe } from "@/components/recipe/parse";
+import { normalizeRecipe } from "@/lib/recipe";
 import { useCollection } from "@/hooks/useCollections";
 import { useCreateEntry, useEntry, useUpdateEntry } from "@/hooks/useEntries";
 import { useCategoriesList } from "@/hooks/useCategories";
@@ -107,6 +110,32 @@ const EntryEditor = () => {
     );
   }, [isEdit, entryQuery.data]);
 
+  // Old recipes have no structured recipe yet: pre-fill the editor from the old
+  // fields (which stay stored untouched). The saved snapshot includes the
+  // converted recipe, so merely opening the entry is not an unsaved change.
+  const recipeFieldKey = collection?.fields?.find((f) => f.type === "recipe")?.key;
+  const [legacyNotice, setLegacyNotice] = useState(false);
+  useEffect(() => {
+    if (!isEdit || !entryQuery.data || !recipeFieldKey) return;
+    const e = entryQuery.data;
+    const stored = e.data ?? {};
+    if (normalizeRecipe(stored[recipeFieldKey])) return;
+    const converted = legacyToRecipe(stored);
+    if (!converted) return;
+    const nextData = { ...stored, [recipeFieldKey]: converted };
+    setData(nextData);
+    setSavedSnapshot(
+      snapshotOf({
+        title: e.title,
+        excerpt: e.excerpt ?? "",
+        status: e.status,
+        data: nextData,
+        categoryIds: e.categoryIds ?? [],
+      })
+    );
+    setLegacyNotice(true);
+  }, [isEdit, entryQuery.data, recipeFieldKey]);
+
   const setField = (key: string, value: unknown) =>
     setData((d) => ({ ...d, [key]: value }));
 
@@ -164,19 +193,28 @@ const EntryEditor = () => {
       toast.error("Title is required");
       return null;
     }
+    // Store the recipe without blank rows; the old fields are left as they are.
+    const savedData = { ...data };
+    if (recipeFieldKey && recipeFieldKey in savedData) {
+      const cleaned = normalizeRecipe(savedData[recipeFieldKey]);
+      if (cleaned) savedData[recipeFieldKey] = cleaned;
+      else delete savedData[recipeFieldKey];
+    }
     const payload = {
       title: title.trim(),
       excerpt: excerpt.trim() || null,
       status: nextStatus,
-      data,
+      data: savedData,
       categoryIds,
     };
     try {
       if (isEdit && entryId) {
         await updateEntry.mutateAsync({ id: entryId, input: payload });
         setStatus(nextStatus);
+        setData(savedData);
+        setLegacyNotice(false);
         setSavedSnapshot(
-          snapshotOf({ title: payload.title, excerpt: payload.excerpt ?? "", status: nextStatus, data, categoryIds })
+          snapshotOf({ title: payload.title, excerpt: payload.excerpt ?? "", status: nextStatus, data: savedData, categoryIds })
         );
         // Reflect the trimmed values that were actually saved.
         setTitle(payload.title);
@@ -187,8 +225,9 @@ const EntryEditor = () => {
         const created = await createEntry.mutateAsync(payload);
         toast.success(message);
         // Stay in the editor: move to the edit URL of the new entry.
+        setData(savedData);
         setSavedSnapshot(
-          snapshotOf({ title, excerpt, status: nextStatus, data, categoryIds })
+          snapshotOf({ title, excerpt, status: nextStatus, data: savedData, categoryIds })
         );
         navigate(`/collections/${collectionId}/entries/${created.id}`, { replace: true });
         return created.id;
@@ -386,6 +425,7 @@ const EntryEditor = () => {
                       value={data[field.key]}
                       onChange={(v) => setField(field.key, v)}
                       onPickImage={openMedia}
+                      legacyNotice={legacyNotice}
                     />
                   ))}
                 </CardContent>
@@ -468,10 +508,21 @@ interface DynamicFieldProps {
   value: unknown;
   onChange: (value: unknown) => void;
   onPickImage: (setter: (url: string) => void) => void;
+  legacyNotice?: boolean;
 }
 
-const DynamicField = ({ field, value, onChange, onPickImage }: DynamicFieldProps) => {
+const DynamicField = ({ field, value, onChange, onPickImage, legacyNotice }: DynamicFieldProps) => {
   switch (field.type) {
+    case "recipe":
+      return (
+        <RecipeEditor
+          value={value}
+          onChange={(r) => onChange(r)}
+          onPickImage={onPickImage}
+          legacyNotice={legacyNotice}
+        />
+      );
+
     case "text":
       return (
         <div className="space-y-2">

@@ -124,3 +124,27 @@ test("apply requires a public domain; unknown collection errors", async () => {
   ctx.store.findCollection = async () => null;
   await assert.rejects(run(ctx, false), /not found/);
 });
+
+test("image urls inside data.recipe (steps, photos, nested) are migrated too", async () => {
+  const ctx = setup();
+  ctx.store.entries.push({
+    id: "e3",
+    data: {
+      recipe: {
+        intro: `see ${A}`,
+        stepGroups: [{ title: "", steps: [{ text: "mix", image: A }, { text: "bake", image: B }] }],
+        photos: [B],
+        videoUrl: "https://youtu.be/x",
+      },
+    },
+  });
+  const r = await run(ctx, true);
+  const rec = ctx.store.entries[2].data.recipe;
+  assert.equal(r.failed.length, 1); // only the pre-existing missing.jpg fixture
+  assert.match(rec.stepGroups[0].steps[0].image, /^https:\/\/cdn\.example\.test\/uploads\//);
+  assert.match(rec.stepGroups[0].steps[1].image, /^https:\/\/cdn\.example\.test\/uploads\//);
+  assert.match(rec.photos[0], /^https:\/\/cdn\.example\.test\/uploads\//);
+  assert.equal(rec.photos[0], rec.stepGroups[0].steps[1].image);
+  assert.ok(rec.intro.startsWith("see https://cdn.example.test/"));
+  assert.equal(rec.videoUrl, "https://youtu.be/x");
+});

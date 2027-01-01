@@ -18,6 +18,8 @@ import {
     Image as ImageIcon,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { RecipeDetails } from "./RecipeDetails";
+import type { LegacyRecipe, Recipe } from "@/types/recipe";
 import { SocialIcon } from "./SocialIcon";
 import { Button } from "./ui";
 import { Badge } from "./ui";
@@ -979,6 +981,19 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                     </div>
                 );
             }
+
+            case 'recipe-details':
+                return (
+                    <RecipeDetails
+                        recipe={props.recipe as Recipe | undefined}
+                        legacy={props.legacy as LegacyRecipe | undefined}
+                        ingredientsTitle={props.ingredientsTitle as string | undefined}
+                        stepsTitle={props.stepsTitle as string | undefined}
+                        notesTitle={props.notesTitle as string | undefined}
+                        showTimes={(props.showTimes as boolean) !== false}
+                        i18n={dataContext?.i18n}
+                    />
+                );
 
             default:
                 return null;
