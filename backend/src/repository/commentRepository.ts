@@ -1,7 +1,7 @@
-import { and, count, desc, eq, isNull } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull } from "drizzle-orm";
 import db, { DbOrTx } from "@/db";
 import { commentsTable } from "@/db/index";
-import { CommentStatus } from "../constants/commentStatus";
+import { CommentStatus, COMMENT_STATUS } from "../constants/commentStatus";
 
 type CommentRow = typeof commentsTable.$inferSelect;
 type NewComment = typeof commentsTable.$inferInsert;
@@ -65,19 +65,31 @@ export const commentRepository = {
         if (!parentIds.length) return [];
 
         const client = tx ?? db;
-        const rows: CommentRow[] = [];
-        for (const parentId of parentIds) {
-            const replies = await client.select()
-                .from(commentsTable)
-                .where(and(
-                    eq(commentsTable.clientGuid, clientGuid),
-                    eq(commentsTable.parentId, parentId)
-                ))
-                .orderBy(commentsTable.createdOn);
-            rows.push(...replies);
-        }
+        return await client.select()
+            .from(commentsTable)
+            .where(and(
+                eq(commentsTable.clientGuid, clientGuid),
+                inArray(commentsTable.parentId, parentIds)
+            ))
+            .orderBy(commentsTable.createdOn);
+    },
 
-        return rows;
+    hasApprovedCommentByEmail: async (
+        email: string,
+        clientGuid: string,
+        tx?: DbOrTx
+    ): Promise<boolean> => {
+        const client = tx ?? db;
+        const [row] = await client
+            .select({ id: commentsTable.id })
+            .from(commentsTable)
+            .where(and(
+                eq(commentsTable.clientGuid, clientGuid),
+                eq(commentsTable.email, email),
+                eq(commentsTable.status, COMMENT_STATUS.APPROVED)
+            ))
+            .limit(1);
+        return Boolean(row);
     },
 
     listApprovedByPage: async (

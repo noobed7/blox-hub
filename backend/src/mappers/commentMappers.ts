@@ -41,22 +41,6 @@ export const toPublicComment = (
     replies,
 });
 
-export const buildCommentTree = (
-    rows: CommentRow[],
-    postTitle: string
-): CommentDetail[] => {
-    const topLevel = rows.filter(r => !r.parentId);
-    const replies = rows.filter(r => r.parentId);
-
-    return topLevel.map(parent => toCommentDetail(
-        parent,
-        postTitle,
-        replies
-            .filter(r => r.parentId === parent.id)
-            .map(r => toCommentDetail(r, postTitle))
-    ));
-};
-
 export const buildPublicCommentTree = (
     rows: CommentRow[]
 ): PublicCommentDetail[] => {

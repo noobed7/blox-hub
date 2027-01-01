@@ -12,6 +12,10 @@ const envSchema = z.object({
     R2_ACCOUNT_ID: z.string().min(1),
     R2_BUCKET_NAME: z.string().min(1),
     R2_PUBLIC_DOMAIN: z.url("R2_PUBLIC_DOMAIN must be a valid URL "),
+    // Optional: enables self-serve custom-domain provisioning via the Vercel API.
+    VERCEL_API_TOKEN: z.string().min(1).optional(),
+    VERCEL_PROJECT_ID: z.string().min(1).optional(),
+    VERCEL_TEAM_ID: z.string().min(1).optional(),
 });
 const parsedEnv = envSchema.safeParse(process.env);
 

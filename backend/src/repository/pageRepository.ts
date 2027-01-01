@@ -1,4 +1,4 @@
-import { and, count, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq, inArray } from "drizzle-orm";
 import db, { DbOrTx } from "@/db";
 import { pagesTable } from "@/db/index";
 import { PageStatus, PAGE_STATUS } from "../constants/pageStatus";
@@ -59,6 +59,23 @@ export const pageRepository = {
         });
     },
 
+    getTitlesByIds: async (
+        ids: string[],
+        clientGuid: string,
+        tx?: DbOrTx
+    ): Promise<Map<string, string>> => {
+        if (!ids.length) return new Map();
+        const client = tx ?? db;
+        const rows = await client
+            .select({ id: pagesTable.id, title: pagesTable.title })
+            .from(pagesTable)
+            .where(and(
+                eq(pagesTable.clientGuid, clientGuid),
+                inArray(pagesTable.id, ids)
+            ));
+        return new Map(rows.map((r) => [r.id, r.title]));
+    },
+
     list: async (
         clientGuid: string,
         limit: number,
@@ -117,6 +134,7 @@ export const pageRepository = {
                     description: fullRecord.description,
                     category: fullRecord.category,
                     content: fullRecord.content,
+                    theme: fullRecord.theme,
                     editedOn: fullRecord.editedOn,
                     publishedOn: fullRecord.publishedOn,
                 },

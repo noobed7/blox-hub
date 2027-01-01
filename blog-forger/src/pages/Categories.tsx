@@ -45,7 +45,9 @@ const Categories = () => {
 
     loadCategories();
     const unsubscribe = categoryStore.subscribe(loadCategories);
-    return unsubscribe;
+    return () => {
+      unsubscribe();
+    };
   }, []);
 
   const filteredCategories = searchQuery

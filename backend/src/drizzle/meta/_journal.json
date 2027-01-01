@@ -50,6 +50,27 @@
       "when": 1779542909487,
       "tag": "0006_hesitant_toad_men",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1784387788967,
+      "tag": "0007_fancy_peter_parker",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1784388745428,
+      "tag": "0008_solid_matthew_murdock",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1784391993991,
+      "tag": "0009_little_jetstream",
+      "breakpoints": true
     }
   ]
 }

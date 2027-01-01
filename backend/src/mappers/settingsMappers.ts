@@ -4,6 +4,7 @@ type SettingsRow = {
     siteTitle: string;
     tagline: string;
     siteIcon: string | null;
+    homeSlug: string | null;
     language: string;
     timezone: string;
     postsPerPage: number;
@@ -20,13 +21,13 @@ type SettingsRow = {
     youtubeUrl: string | null;
     metaDescription: string | null;
     keywords: string | null;
-    [key: string]: unknown;
 };
 
 export const toSettingsResponse = (settings: SettingsRow): SettingsResponse => ({
     siteTitle: settings.siteTitle,
     tagline: settings.tagline,
     siteIcon: settings.siteIcon,
+    homeSlug: settings.homeSlug,
     language: settings.language,
     timezone: settings.timezone,
     postsPerPage: settings.postsPerPage,
@@ -49,6 +50,7 @@ export const toPublicSettingsResponse = (settings: SettingsRow): PublicSettingsR
     siteTitle: settings.siteTitle,
     tagline: settings.tagline,
     siteIcon: settings.siteIcon,
+    homeSlug: settings.homeSlug,
     language: settings.language,
     timezone: settings.timezone,
     postsPerPage: settings.postsPerPage,

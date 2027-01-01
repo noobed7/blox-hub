@@ -23,7 +23,10 @@ import {
   Megaphone,
   Tags,
   Columns,
-  Hash
+  Hash,
+  Calendar,
+  Heading,
+  ListChecks
 } from "lucide-react";
 import { ComponentType } from "./types";
 import { cn } from "@/lib/utils";
@@ -36,25 +39,24 @@ interface ComponentItemProps {
 }
 
 const DraggableComponent = ({ type, label, icon, description }: ComponentItemProps) => {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `palette-${type}`,
     data: { type, isNew: true },
   });
 
-  const style = transform ? {
-    transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`,
-  } : undefined;
-
+  // Note: we intentionally do NOT apply the drag transform to the source item.
+  // The moving preview is rendered via <DragOverlay> in BlogBuilder, which keeps
+  // this element in place (so the palette list doesn't grow/scroll while dragging).
   return (
     <div
       ref={setNodeRef}
-      style={style}
+      style={{ touchAction: "none" }}
       {...listeners}
       {...attributes}
       className={cn(
         "flex items-center gap-3 p-3 rounded-lg border border-border/50 bg-card",
-        "hover:border-primary/50 hover:bg-accent/50 cursor-grab transition-all",
-        isDragging && "opacity-50 cursor-grabbing shadow-lg"
+        "hover:border-primary/50 hover:bg-accent/50 cursor-grab transition-colors",
+        isDragging && "opacity-40"
       )}
     >
       <div className="p-2 rounded-md bg-primary/10 text-primary">
@@ -75,10 +77,13 @@ const components: ComponentItemProps[] = [
   { type: 'announcement-bar', label: 'Announcement Bar', icon: <Megaphone className="h-4 w-4" />, description: 'Top banner message' },
   { type: 'navigation', label: 'Navigation', icon: <Menu className="h-4 w-4" />, description: 'Menu navigation bar' },
   { type: 'two-column-layout', label: 'Two Columns', icon: <Columns className="h-4 w-4" />, description: 'Main + Sidebar layout' },
+  { type: 'page-header', label: 'Page Header', icon: <Heading className="h-4 w-4" />, description: 'Page / archive title' },
   { type: 'footer', label: 'Footer', icon: <PanelBottom className="h-4 w-4" />, description: 'Site footer' },
   
   // Content Components
   { type: 'text-block', label: 'Text Block', icon: <Type className="h-4 w-4" />, description: 'Rich text content' },
+  { type: 'post-meta', label: 'Post Meta', icon: <Calendar className="h-4 w-4" />, description: 'Author, date & category' },
+  { type: 'ingredients-list', label: 'Ingredients', icon: <ListChecks className="h-4 w-4" />, description: 'Recipe ingredients list' },
   { type: 'image-block', label: 'Image', icon: <Image className="h-4 w-4" />, description: 'Single image with caption' },
   { type: 'image-gallery', label: 'Image Gallery', icon: <Images className="h-4 w-4" />, description: 'Grid of images' },
   
@@ -106,6 +111,11 @@ const components: ComponentItemProps[] = [
   { type: 'divider', label: 'Divider', icon: <Minus className="h-4 w-4" />, description: 'Horizontal line' },
   { type: 'spacer', label: 'Spacer', icon: <Space className="h-4 w-4" />, description: 'Empty space' },
 ];
+
+const componentMetaByType = new Map(components.map((c) => [c.type, c]));
+
+export const getComponentMeta = (type: ComponentType) =>
+  componentMetaByType.get(type);
 
 interface ComponentPaletteProps {
   searchQuery: string;

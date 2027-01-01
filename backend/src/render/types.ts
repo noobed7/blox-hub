@@ -1,0 +1,52 @@
+export type ComponentType =
+    | 'header'
+    | 'hero'
+    | 'navigation'
+    | 'text-block'
+    | 'image-block'
+    | 'image-gallery'
+    | 'category-cards'
+    | 'blog-list'
+    | 'recipe-card'
+    | 'recipe-grid'
+    | 'popular-recipes'
+    | 'sidebar'
+    | 'newsletter'
+    | 'footer'
+    | 'spacer'
+    | 'divider'
+    | 'author-bio'
+    | 'search-bar'
+    | 'social-links'
+    | 'comments-section'
+    | 'announcement-bar'
+    | 'category-tags'
+    | 'recipe-list'
+    | 'pagination'
+    | 'two-column-layout'
+    | 'post-meta'
+    | 'page-header'
+    | 'ingredients-list';
+
+export interface BlogComponent {
+    id: string;
+    type: ComponentType;
+    props: Record<string, unknown>;
+    order: number;
+}
+
+export interface Theme {
+    id: string;
+    name: string;
+    colors: {
+        primary: string;
+        secondary: string;
+        background: string;
+        text: string;
+        accent: string;
+    };
+    fonts: {
+        heading: string;
+        body: string;
+    };
+}

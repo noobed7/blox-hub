@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
@@ -15,33 +16,84 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Upload, Save, ImageIcon } from "lucide-react";
-import { settingsStore, SiteSettings } from "@/lib/settingsStore";
+import { Upload, Save, ImageIcon, Loader2 } from "lucide-react";
 import { MediaPicker } from "@/components/media/MediaPicker";
+import { DomainsManager } from "@/components/settings/DomainsManager";
+import { useSettings, useUpdateSettings } from "@/hooks/useSettings";
+import { usePagesList } from "@/hooks/usePages";
+import { ApiError, type SettingsResponse } from "@/lib/api";
 import { toast } from "sonner";
 
+// Sentinel value for the Select's "use the default home slug" option, since
+// Radix Select items cannot use an empty string value.
+const HOME_DEFAULT = "__default__";
+
 const Settings = () => {
-  const [settings, setSettings] = useState<SiteSettings>(settingsStore.get());
+  const settingsQuery = useSettings();
+  const updateSettings = useUpdateSettings();
+  const pagesQuery = usePagesList({ page: 1, limit: 100 });
+
+  const publishedPages = (pagesQuery.data?.pages ?? []).filter(
+    (page) => page.status === "published"
+  );
+
+  const [form, setForm] = useState<SettingsResponse | null>(null);
   const [showMediaPicker, setShowMediaPicker] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
 
   useEffect(() => {
-    const unsubscribe = settingsStore.subscribe(() => {
-      setSettings(settingsStore.get());
-    });
-    return unsubscribe;
-  }, []);
+    if (settingsQuery.data) {
+      setForm(settingsQuery.data);
+      setHasChanges(false);
+    }
+  }, [settingsQuery.data]);
 
-  const handleChange = (key: keyof SiteSettings, value: any) => {
-    setSettings(prev => ({ ...prev, [key]: value }));
+  const handleChange = <K extends keyof SettingsResponse>(
+    key: K,
+    value: SettingsResponse[K]
+  ) => {
+    setForm((prev) => (prev ? { ...prev, [key]: value } : prev));
     setHasChanges(true);
   };
 
-  const handleSave = () => {
-    settingsStore.update(settings);
-    setHasChanges(false);
-    toast.success("Settings saved successfully!");
+  const handleSave = async () => {
+    if (!form) return;
+    try {
+      await updateSettings.mutateAsync(form);
+      setHasChanges(false);
+      toast.success("Settings saved successfully!");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to save settings");
+    }
   };
+
+  const errorMessage =
+    settingsQuery.error instanceof ApiError
+      ? settingsQuery.error.status === 401
+        ? "Sign in to manage your settings."
+        : settingsQuery.error.message
+      : settingsQuery.error instanceof Error
+        ? settingsQuery.error.message
+        : null;
+
+  if (settingsQuery.isLoading || !form) {
+    return (
+      <AdminLayout title="Settings" subtitle="Configure your blog settings and preferences">
+        {errorMessage ? (
+          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+            {errorMessage}
+          </div>
+        ) : (
+          <div className="space-y-6">
+            <Skeleton className="h-10 w-96" />
+            <Skeleton className="h-64 w-full rounded-lg" />
+            <Skeleton className="h-64 w-full rounded-lg" />
+          </div>
+        )}
+      </AdminLayout>
+    );
+  }
+
   return (
     <AdminLayout title="Settings" subtitle="Configure your blog settings and preferences">
       <div className="space-y-6">
@@ -50,6 +102,7 @@ const Settings = () => {
             <TabsTrigger value="general">General</TabsTrigger>
             <TabsTrigger value="appearance">Appearance</TabsTrigger>
             <TabsTrigger value="notifications">Notifications</TabsTrigger>
+            <TabsTrigger value="domains">Domains</TabsTrigger>
             <TabsTrigger value="advanced">Advanced</TabsTrigger>
           </TabsList>
 
@@ -63,30 +116,30 @@ const Settings = () => {
                 <div className="grid gap-6 md:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="site-title">Site Title</Label>
-                    <Input 
-                      id="site-title" 
-                      placeholder="My Awesome Blog" 
-                      value={settings.siteTitle}
-                      onChange={(e) => handleChange('siteTitle', e.target.value)}
+                    <Input
+                      id="site-title"
+                      placeholder="My Awesome Blog"
+                      value={form.siteTitle}
+                      onChange={(e) => handleChange("siteTitle", e.target.value)}
                     />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="tagline">Tagline</Label>
-                    <Input 
-                      id="tagline" 
+                    <Input
+                      id="tagline"
                       placeholder="A short description of your site"
-                      value={settings.tagline}
-                      onChange={(e) => handleChange('tagline', e.target.value)}
+                      value={form.tagline}
+                      onChange={(e) => handleChange("tagline", e.target.value)}
                     />
                   </div>
                 </div>
-                
+
                 <div className="space-y-2">
                   <Label>Site Icon</Label>
                   <div className="flex items-center gap-4">
                     <div className="flex h-16 w-16 items-center justify-center rounded-lg border-2 border-dashed overflow-hidden">
-                      {settings.siteIcon ? (
-                        <img src={settings.siteIcon} alt="Site icon" className="w-full h-full object-cover" />
+                      {form.siteIcon ? (
+                        <img src={form.siteIcon} alt="Site icon" className="w-full h-full object-cover" />
                       ) : (
                         <Upload className="h-6 w-6 text-muted-foreground" />
                       )}
@@ -104,16 +157,61 @@ const Settings = () => {
                 </div>
 
                 <div className="space-y-2">
+                  <Label htmlFor="homepage">Homepage</Label>
+                  <Select
+                    value={form.homeSlug ?? HOME_DEFAULT}
+                    onValueChange={(v) =>
+                      handleChange("homeSlug", v === HOME_DEFAULT ? null : v)
+                    }
+                  >
+                    <SelectTrigger id="homepage">
+                      <SelectValue placeholder="Select a homepage" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={HOME_DEFAULT}>
+                        Default (page with slug &quot;home&quot;)
+                      </SelectItem>
+                      {publishedPages.map((page) => (
+                        <SelectItem key={page.id} value={page.slug}>
+                          {page.title} (/{page.slug})
+                        </SelectItem>
+                      ))}
+                      {form.homeSlug &&
+                        !publishedPages.some((p) => p.slug === form.homeSlug) && (
+                          <SelectItem value={form.homeSlug}>
+                            {form.homeSlug} (not published)
+                          </SelectItem>
+                        )}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    The published page shown at your site root (/). Falls back to a
+                    page with the slug &quot;home&quot;.
+                  </p>
+                </div>
+
+                <div className="space-y-2">
                   <Label htmlFor="tags">Site Tags / Keywords</Label>
-                  <Input 
-                    id="tags" 
+                  <Input
+                    id="tags"
                     placeholder="blog, tech, tutorials"
-                    value={settings.keywords || ''}
-                    onChange={(e) => handleChange('keywords', e.target.value)}
+                    value={form.keywords ?? ""}
+                    onChange={(e) => handleChange("keywords", e.target.value)}
                   />
                   <p className="text-xs text-muted-foreground">
                     Comma-separated keywords for SEO
                   </p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="meta-description">Meta Description</Label>
+                  <Textarea
+                    id="meta-description"
+                    placeholder="A short description used by search engines"
+                    value={form.metaDescription ?? ""}
+                    onChange={(e) => handleChange("metaDescription", e.target.value)}
+                    rows={3}
+                  />
                 </div>
               </CardContent>
             </Card>
@@ -127,7 +225,7 @@ const Settings = () => {
                 <div className="grid gap-6 md:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="language">Primary Language</Label>
-                    <Select defaultValue="en">
+                    <Select value={form.language} onValueChange={(v) => handleChange("language", v)}>
                       <SelectTrigger>
                         <SelectValue placeholder="Select language" />
                       </SelectTrigger>
@@ -142,15 +240,15 @@ const Settings = () => {
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="timezone">Timezone</Label>
-                    <Select defaultValue="utc">
+                    <Select value={form.timezone} onValueChange={(v) => handleChange("timezone", v)}>
                       <SelectTrigger>
                         <SelectValue placeholder="Select timezone" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="utc">UTC</SelectItem>
-                        <SelectItem value="pst">Pacific Time (PST)</SelectItem>
-                        <SelectItem value="est">Eastern Time (EST)</SelectItem>
-                        <SelectItem value="cet">Central European (CET)</SelectItem>
+                        <SelectItem value="UTC">UTC</SelectItem>
+                        <SelectItem value="America/Los_Angeles">Pacific Time (PST)</SelectItem>
+                        <SelectItem value="America/New_York">Eastern Time (EST)</SelectItem>
+                        <SelectItem value="Europe/Paris">Central European (CET)</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -159,20 +257,24 @@ const Settings = () => {
                 <div className="grid gap-6 md:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="date-format">Date Format</Label>
-                    <Select defaultValue="mdy">
+                    <Select value={form.dateFormat} onValueChange={(v) => handleChange("dateFormat", v)}>
                       <SelectTrigger>
                         <SelectValue placeholder="Select format" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="mdy">MM/DD/YYYY</SelectItem>
-                        <SelectItem value="dmy">DD/MM/YYYY</SelectItem>
-                        <SelectItem value="ymd">YYYY-MM-DD</SelectItem>
+                        <SelectItem value="MMMM d, yyyy">Month d, yyyy</SelectItem>
+                        <SelectItem value="MM/dd/yyyy">MM/DD/YYYY</SelectItem>
+                        <SelectItem value="dd/MM/yyyy">DD/MM/YYYY</SelectItem>
+                        <SelectItem value="yyyy-MM-dd">YYYY-MM-DD</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="results">Search Results Per Page</Label>
-                    <Select defaultValue="10">
+                    <Label htmlFor="results">Posts Per Page</Label>
+                    <Select
+                      value={String(form.postsPerPage)}
+                      onValueChange={(v) => handleChange("postsPerPage", Number(v))}
+                    >
                       <SelectTrigger>
                         <SelectValue placeholder="Select number" />
                       </SelectTrigger>
@@ -183,6 +285,53 @@ const Settings = () => {
                         <SelectItem value="50">50</SelectItem>
                       </SelectContent>
                     </Select>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Social Media</CardTitle>
+                <CardDescription>Links shown on your public site</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="grid gap-6 md:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="facebook">Facebook URL</Label>
+                    <Input
+                      id="facebook"
+                      placeholder="https://facebook.com/yourpage"
+                      value={form.facebookUrl ?? ""}
+                      onChange={(e) => handleChange("facebookUrl", e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="instagram">Instagram URL</Label>
+                    <Input
+                      id="instagram"
+                      placeholder="https://instagram.com/yourhandle"
+                      value={form.instagramUrl ?? ""}
+                      onChange={(e) => handleChange("instagramUrl", e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="twitter">Twitter / X URL</Label>
+                    <Input
+                      id="twitter"
+                      placeholder="https://x.com/yourhandle"
+                      value={form.twitterUrl ?? ""}
+                      onChange={(e) => handleChange("twitterUrl", e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="youtube">YouTube URL</Label>
+                    <Input
+                      id="youtube"
+                      placeholder="https://youtube.com/@yourchannel"
+                      value={form.youtubeUrl ?? ""}
+                      onChange={(e) => handleChange("youtubeUrl", e.target.value)}
+                    />
                   </div>
                 </div>
               </CardContent>
@@ -244,9 +393,9 @@ const Settings = () => {
                         Email me when anyone posts a comment
                       </p>
                     </div>
-                    <Switch 
-                      checked={settings.emailOnComment}
-                      onCheckedChange={(val) => handleChange('emailOnComment', val)}
+                    <Switch
+                      checked={form.emailOnComment}
+                      onCheckedChange={(val) => handleChange("emailOnComment", val)}
                     />
                   </div>
                   <Separator />
@@ -257,9 +406,9 @@ const Settings = () => {
                         Email me when a comment is marked as spam
                       </p>
                     </div>
-                    <Switch 
-                      checked={settings.emailOnSpam}
-                      onCheckedChange={(val) => handleChange('emailOnSpam', val)}
+                    <Switch
+                      checked={form.emailOnSpam}
+                      onCheckedChange={(val) => handleChange("emailOnSpam", val)}
                     />
                   </div>
                   <Separator />
@@ -270,9 +419,9 @@ const Settings = () => {
                         Email me when someone likes a post
                       </p>
                     </div>
-                    <Switch 
-                      checked={settings.emailOnLike}
-                      onCheckedChange={(val) => handleChange('emailOnLike', val)}
+                    <Switch
+                      checked={form.emailOnLike}
+                      onCheckedChange={(val) => handleChange("emailOnLike", val)}
                     />
                   </div>
                   <Separator />
@@ -283,9 +432,9 @@ const Settings = () => {
                         Author must manually approve comments before they appear
                       </p>
                     </div>
-                    <Switch 
-                      checked={settings.requireApproval}
-                      onCheckedChange={(val) => handleChange('requireApproval', val)}
+                    <Switch
+                      checked={form.requireApproval}
+                      onCheckedChange={(val) => handleChange("requireApproval", val)}
                     />
                   </div>
                   <Separator />
@@ -296,14 +445,18 @@ const Settings = () => {
                         Comment author must have a previously approved comment
                       </p>
                     </div>
-                    <Switch 
-                      checked={settings.requirePreviousApproval}
-                      onCheckedChange={(val) => handleChange('requirePreviousApproval', val)}
+                    <Switch
+                      checked={form.requirePreviousApproval}
+                      onCheckedChange={(val) => handleChange("requirePreviousApproval", val)}
                     />
                   </div>
                 </div>
               </CardContent>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="domains" className="space-y-6">
+            <DomainsManager />
           </TabsContent>
 
           <TabsContent value="advanced" className="space-y-6">
@@ -350,8 +503,12 @@ const Settings = () => {
         </Tabs>
 
         <div className="flex justify-end">
-          <Button onClick={handleSave} disabled={!hasChanges}>
-            <Save className="mr-2 h-4 w-4" />
+          <Button onClick={handleSave} disabled={!hasChanges || updateSettings.isPending}>
+            {updateSettings.isPending ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Save className="mr-2 h-4 w-4" />
+            )}
             Save Changes
           </Button>
         </div>
@@ -359,9 +516,10 @@ const Settings = () => {
 
       <MediaPicker
         open={showMediaPicker}
-        onOpenChange={setShowMediaPicker}
-        onSelect={(url) => {
-          handleChange('siteIcon', url);
+        onClose={() => setShowMediaPicker(false)}
+        type="image"
+        onSelect={(media) => {
+          handleChange("siteIcon", media.url);
           setShowMediaPicker(false);
         }}
       />

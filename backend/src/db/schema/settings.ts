@@ -19,6 +19,9 @@ export const settingsTable = pgTable(
         siteTitle: varchar("site_title", { length: 255 }).notNull().default("My Blog"),
         tagline: varchar("tagline", { length: 255 }).notNull().default("Just another blog"),
         siteIcon: varchar("site_icon", { length: 512 }),
+        // Slug of the published page served at the site root ("/"). Null falls
+        // back to the conventional "home" slug.
+        homeSlug: varchar("home_slug", { length: 255 }),
         language: varchar("language", { length: 10 }).notNull().default("en"),
         dateFormat: varchar("date_format", { length: 64 }).notNull().default("MMMM d, yyyy"),
         timeFormat: varchar("time_format", { length: 64 }).notNull().default("HH:mm"),
