@@ -85,3 +85,17 @@ test("setup refuses when the recipes path is taken", async () => {
     // the transaction rolled back: nothing half-created
     assert.deepEqual((await snapshot(G)).pages, []);
 });
+
+test("after setup, her old contact addresses lead to a published contact page", async () => {
+    const { recipeBlogSetupService } = await import("@/services/recipeBlogSetupService");
+    const { pageRepository } = await import("@/repository/pageRepository");
+    const { resolveLegacyRedirect } = await import("@/lib/legacy-redirects");
+    const tenant = await makeTenant("contacts@example.test");
+
+    assert.equal(await resolveLegacyRedirect(tenant, ["contact"]), null);
+    await recipeBlogSetupService.setup(tenant);
+
+    // /contacts/ is served by the page itself; /contact redirects to it.
+    assert.ok(await pageRepository.getPublicBySlug("contacts", tenant));
+    assert.equal(await resolveLegacyRedirect(tenant, ["contact"]), "/contacts");
+});
