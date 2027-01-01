@@ -39,6 +39,10 @@ Steps that need account access, secrets or a person. Do them in order.
       They have only been tested with fake data.
 - [ ] Check recipes whose titles are duplicated (their old links may not redirect).
 - [ ] Rewrite the About and Contacts text and choose the home page content.
+- [ ] Confirm a **Contacts** page is published at `/contacts`. Without one, the old `/contacts/`
+      address and the header link return "not found" (this is the case on the local copy).
+- [ ] Set the site title and description in Settings. Until then, browser titles, link previews
+      and RSS say "My Blog".
 
 ## 5. Check by hand before switching the domain
 
