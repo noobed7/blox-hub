@@ -76,6 +76,10 @@ interface LivePreviewArgs {
   /** When true (archive templates), query components without an explicit
    *  collection resolve against the current/preview collection. */
   implicit?: boolean;
+  /** Category slug of the page being previewed (archive templates). Lists and
+   *  grids without their own category filter show only that category, like a
+   *  category page on the live site. Popular recipes are never filtered. */
+  pageCategory?: string | null;
 }
 
 /**
@@ -92,6 +96,7 @@ export const buildLivePreviewContext = ({
   selectedEntry,
   page = 1,
   implicit = false,
+  pageCategory = null,
 }: LivePreviewArgs): DataContext => {
   const imageField = imageFieldOf(collection);
   const catsById = new Map(categories.map((c) => [c.id, c]));
@@ -159,6 +164,12 @@ export const buildLivePreviewContext = ({
     let list = entryViews;
     if (typeof q.category === "string" && q.category && q.category !== "current") {
       list = list.filter((e) => e.categories.some((c) => c.slug === q.category));
+    } else if (
+      pageCategory &&
+      comp.type !== "popular-recipes" &&
+      (!q.category || q.category === "current")
+    ) {
+      list = list.filter((e) => e.categories.some((c) => c.slug === pageCategory));
     }
 
     const orderBy = q.orderBy ?? "publishedOn";

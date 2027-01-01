@@ -28,7 +28,10 @@ import {
   Heading,
   ListChecks
 } from "lucide-react";
-import { ComponentType } from "./types";
+import { Link2 } from "lucide-react";
+import { ComponentType, BlogComponent } from "./types";
+import { useSharedBlocks } from "@/hooks/useSharedBlocks";
+import { pagesLabel } from "./sharedBlocks";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 
@@ -141,9 +144,18 @@ interface ComponentPaletteProps {
   searchQuery: string;
   /** Called when a component is tapped/clicked (adds it to the page). */
   onAdd?: (type: ComponentType) => void;
+  /** Called when a shared block is tapped: adds a linked instance. */
+  onAddShared?: (block: BlogComponent) => void;
 }
 
-export const ComponentPalette = ({ searchQuery, onAdd }: ComponentPaletteProps) => {
+export const ComponentPalette = ({ searchQuery, onAdd, onAddShared }: ComponentPaletteProps) => {
+  const sharedQuery = useSharedBlocks();
+  const q = searchQuery.toLowerCase();
+  const sharedMatches = (sharedQuery.data ?? []).filter(
+    (b) =>
+      b.name.toLowerCase().includes(q) ||
+      (componentMetaByType.get(b.type)?.label ?? b.type).toLowerCase().includes(q)
+  );
   const canDrag = useMediaQuery("(min-width: 1024px)");
   const filteredComponents = components.filter(
     c => c.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -152,10 +164,49 @@ export const ComponentPalette = ({ searchQuery, onAdd }: ComponentPaletteProps) 
 
   return (
     <div className="space-y-2">
+      {sharedMatches.length > 0 && (
+        <div className="space-y-2 rounded-lg border-2 border-violet-500 bg-violet-50 p-2 dark:bg-violet-950/30">
+          <p className="flex items-center gap-2 px-1 text-sm font-semibold text-violet-900 dark:text-violet-100">
+            <Link2 className="h-4 w-4" /> Shared blocks
+          </p>
+          <p className="px-1 text-xs text-violet-900/80 dark:text-violet-100/80">
+            Tap to add a linked copy. Editing it later changes every page that uses it.
+          </p>
+          {sharedMatches.map((b) => {
+            const meta = componentMetaByType.get(b.type);
+            return (
+              <button
+                key={b.id}
+                type="button"
+                onClick={() =>
+                  onAddShared?.({
+                    id: `shared-${b.id}`,
+                    type: b.type,
+                    props: b.props,
+                    order: 0,
+                    sharedId: b.id,
+                  })
+                }
+                className="flex min-h-14 w-full items-center gap-3 rounded-lg border border-violet-500 bg-card p-3 text-left hover:bg-accent/50 active:bg-accent"
+              >
+                <span className="rounded-md bg-violet-600 p-2 text-white">
+                  <Link2 className="h-4 w-4" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{b.name}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {meta?.label ?? b.type} · on {pagesLabel(b.pages.length)}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
       {filteredComponents.map((component) => (
         <DraggableComponent key={component.type} {...component} onAdd={onAdd} canDrag={canDrag} />
       ))}
-      {filteredComponents.length === 0 && (
+      {filteredComponents.length === 0 && sharedMatches.length === 0 && (
         <p className="text-sm text-muted-foreground text-center py-4">
           No components found
         </p>

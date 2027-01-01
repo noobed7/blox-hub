@@ -326,6 +326,37 @@ const BlogBuilder = () => {
     }
   }, [previewEntries, selectedEntryId]);
 
+  // Archive template: which category the preview pretends to be ("" = all entries).
+  const [previewCategorySlug, setPreviewCategorySlug] = useState("");
+  useEffect(() => {
+    if (
+      previewCategorySlug &&
+      !previewCategories.some((c) => c.slug === previewCategorySlug)
+    ) {
+      setPreviewCategorySlug("");
+    }
+  }, [previewCategories, previewCategorySlug]);
+  const previewCategory =
+    previewCategories.find((c) => c.slug === previewCategorySlug) ?? null;
+
+  // Single template: is any block filled from the recipe being shown?
+  const hasEntryBlock = useMemo(() => {
+    const walk = (list: BlogComponent[]): boolean =>
+      list.some((c) => {
+        const b = getBinding(c.props);
+        if (b?.mode === "field") return true;
+        if (c.type === "post-meta" && b?.mode !== "static") return true;
+        if (c.type === "two-column-layout") {
+          return (
+            walk((c.props.leftContent as BlogComponent[]) ?? []) ||
+            walk((c.props.rightContent as BlogComponent[]) ?? [])
+          );
+        }
+        return false;
+      });
+    return walk(components);
+  }, [components]);
+
   const selectedEntry = useMemo(
     () => previewEntries.find((e) => e.id === selectedEntryId) ?? null,
     [previewEntries, selectedEntryId]
@@ -345,6 +376,7 @@ const BlogBuilder = () => {
       components,
       selectedEntry,
       implicit: templateRole === "archive",
+      pageCategory: templateRole === "archive" ? previewCategorySlug || null : null,
     });
   }, [
     previewCollection,
@@ -354,6 +386,7 @@ const BlogBuilder = () => {
     previewCategories,
     components,
     selectedEntry,
+    previewCategorySlug,
   ]);
 
   // Remember the shared version each linked block on the page was loaded at.
@@ -1154,7 +1187,11 @@ const BlogBuilder = () => {
         <TabsContent value="components" className="flex-1 m-0 overflow-hidden">
           <ScrollArea className="h-full">
             <div className="p-3">
-              <ComponentPalette searchQuery={searchQuery} onAdd={handleAddComponent} />
+              <ComponentPalette
+                searchQuery={searchQuery}
+                onAdd={handleAddComponent}
+                onAddShared={(b) => handleCopyBlock(b, { replace: false, linked: true })}
+              />
             </div>
           </ScrollArea>
         </TabsContent>
@@ -1341,18 +1378,40 @@ const BlogBuilder = () => {
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <Database className="h-4 w-4 text-primary" />
                   <span>
-                    Editing the{" "}
                     <span className="font-medium">
-                      {templateRole === "archive" ? "archive" : "single"}
-                    </span>{" "}
-                    template for{" "}
-                    <span className="font-medium">{templateCollection.namePlural}</span>.
+                      {templateRole === "archive"
+                        ? `This page lists all ${templateCollection.namePlural.toLowerCase()}`
+                        : `This page shows one ${templateCollection.name.toLowerCase()}`}
+                    </span>
+                    . You are editing its template.
                   </span>
-                  {previewEntries.length > 0 ? (
+                  {previewEntries.length === 0 ? (
+                    <Badge variant="outline" className="font-normal">
+                      No entries yet — showing sample data
+                    </Badge>
+                  ) : templateRole === "archive" ? (
                     <div className="flex items-center gap-1.5">
-                      <span className="text-xs text-muted-foreground">
-                        Preview entry:
-                      </span>
+                      <span className="text-xs text-muted-foreground">Preview:</span>
+                      <Select
+                        value={previewCategorySlug || "__all"}
+                        onValueChange={(v) => setPreviewCategorySlug(v === "__all" ? "" : v)}
+                      >
+                        <SelectTrigger className="h-11 lg:h-8 w-full max-w-[220px] lg:w-[200px]">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__all">All {templateCollection.namePlural.toLowerCase()}</SelectItem>
+                          {previewCategories.map((c) => (
+                            <SelectItem key={c.id} value={c.slug}>
+                              {c.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs text-muted-foreground">Preview with:</span>
                       <Select
                         value={selectedEntryId ?? undefined}
                         onValueChange={setSelectedEntryId}
@@ -1369,10 +1428,6 @@ const BlogBuilder = () => {
                         </SelectContent>
                       </Select>
                     </div>
-                  ) : (
-                    <Badge variant="outline" className="font-normal">
-                      No entries yet — showing sample data
-                    </Badge>
                   )}
                 </div>
                 <Button
@@ -1391,13 +1446,24 @@ const BlogBuilder = () => {
                     const url =
                       templateRole === "single" && selectedEntry
                         ? `${publicBase}/${templateCollection.basePath}/${selectedEntry.slug}`
-                        : `${publicBase}/${templateCollection.basePath}`;
+                        : previewCategory
+                          ? `${publicBase}/${templateCollection.basePath}/${templateCollection.categoryBasePath}/${previewCategory.slug}`
+                          : `${publicBase}/${templateCollection.basePath}`;
                     window.open(url, "_blank", "noopener,noreferrer");
                   }}
                 >
                   <ExternalLink className="mr-2 h-4 w-4" />
                   View live
                 </Button>
+              </div>
+            )}
+
+            {templateCollection && templateRole === "single" && !hasEntryBlock && (
+              <div className="mb-3 rounded-lg border-2 border-amber-500 bg-amber-50 px-4 py-2.5 text-sm text-amber-950 dark:bg-amber-950/30 dark:text-amber-100">
+                Nothing on this page is connected to the {templateCollection.name.toLowerCase()}, so every{" "}
+                {templateCollection.name.toLowerCase()} will look the same and changing the preview does nothing.
+                To fix it, select a block (for example a title, image or text), open its settings and
+                connect it to a {templateCollection.name.toLowerCase()} field.
               </div>
             )}
 
