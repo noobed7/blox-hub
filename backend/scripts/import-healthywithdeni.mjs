@@ -1,0 +1,299 @@
+/**
+ * One-off / re-runnable importer that mirrors the content of the WordPress blog
+ * healthywithdeni.com into the local "Recipe" collection.
+ *
+ * It reads the site's public WP REST API (no auth needed), maps posts ->
+ * collection entries, categories -> categories, and the post<->category links
+ * -> entry_categories. Images are hot-linked to their original URLs.
+ *
+ * Idempotent: entries/categories are upserted on their (tenant, collection,
+ * slug) unique index, so running it again refreshes content in place.
+ *
+ * Usage (from backend/):  node --env-file=.env scripts/import-healthywithdeni.mjs <clientGuid>
+ */
+import pg from "pg";
+
+const API = "https://healthywithdeni.com/wp-json/wp/v2";
+const COLLECTION_SLUG = "recipe";
+
+// ---------------------------------------------------------------- helpers ---
+
+const BG_MAP = {
+  а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ж: "zh", з: "z", и: "i",
+  й: "y", к: "k", л: "l", м: "m", н: "n", о: "o", п: "p", р: "r", с: "s",
+  т: "t", у: "u", ф: "f", х: "h", ц: "ts", ч: "ch", ш: "sh", щ: "sht",
+  ъ: "a", ь: "y", ю: "yu", я: "ya",
+};
+
+const slugify = (input) => {
+  const s = (input || "")
+    .toLowerCase()
+    .split("")
+    .map((ch) => (BG_MAP[ch] !== undefined ? BG_MAP[ch] : ch))
+    .join("");
+  return s
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 200);
+};
+
+const uniqueSlug = (base, used) => {
+  let slug = base || "item";
+  let n = 2;
+  while (used.has(slug)) slug = `${base}-${n++}`;
+  used.add(slug);
+  return slug;
+};
+
+const NAMED = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", hellip: "…",
+  ndash: "–", mdash: "—", lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”",
+  laquo: "«", raquo: "»",
+};
+
+const decodeEntities = (s) =>
+  (s || "")
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)))
+    .replace(/&([a-zA-Z]+);/g, (m, n) =>
+      NAMED[n.toLowerCase()] !== undefined ? NAMED[n.toLowerCase()] : m
+    );
+
+const stripTags = (html) =>
+  decodeEntities((html || "").replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+
+const firstImg = (html) => {
+  const m = (html || "").match(/<img[^>]+src=["']([^"']+)["']/i);
+  return m ? m[1] : "";
+};
+
+/**
+ * Best-effort extraction of the "Нужните продукти" ingredient list. Her posts
+ * use the WP block editor: a bold/italic label paragraph, then one italic
+ * <p><em>…</em></p> per ingredient, ending at the first plain (non-italic,
+ * longer) instructions paragraph. Falls back to <ul>/<br> splitting.
+ */
+const parseIngredients = (html) => {
+  let items = [];
+  const idx = html.search(/Нужн[^<:]*продукт/i);
+
+  if (idx >= 0) {
+    // Skip past the label paragraph itself.
+    let rest = html.slice(idx);
+    const firstClose = rest.indexOf("</p>");
+    if (firstClose >= 0) rest = rest.slice(firstClose + 4);
+
+    const pRe = /<p\b[^>]*>([\s\S]*?)<\/p>/gi;
+    let m;
+    while ((m = pRe.exec(rest))) {
+      const inner = m[1];
+      const text = stripTags(inner);
+      if (!text) continue;
+      const hasEm = /<em\b/i.test(inner);
+      const outside = stripTags(inner.replace(/<em\b[^>]*>[\s\S]*?<\/em>/gi, " "));
+      const isItalic = hasEm && outside.length <= 2; // essentially fully italic
+      const looksLikeIngredient = isItalic || text.length <= 70;
+      if (looksLikeIngredient) {
+        items.push(text);
+        if (items.length >= 60) break;
+      } else {
+        break; // instructions paragraph reached
+      }
+    }
+  }
+
+  if (items.length < 2) {
+    const ul = html.match(/<ul[^>]*>([\s\S]*?)<\/ul>/i);
+    if (ul) {
+      const lis = [...ul[1].matchAll(/<li[^>]*>([\s\S]*?)<\/li>/gi)]
+        .map((m) => stripTags(m[1]))
+        .filter(Boolean);
+      if (lis.length >= 2) items = lis;
+    }
+  }
+
+  return items.slice(0, 60).map((t) => ({ text: t.slice(0, 400) }));
+};
+
+const fetchJson = async (url, tries = 3) => {
+  for (let attempt = 1; attempt <= tries; attempt++) {
+    try {
+      const r = await fetch(url, { headers: { accept: "application/json" } });
+      if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+      return { data: await r.json(), headers: r.headers };
+    } catch (err) {
+      if (attempt === tries) throw new Error(`GET ${url} failed: ${err.message}`);
+      await new Promise((res) => setTimeout(res, 500 * attempt));
+    }
+  }
+};
+
+// ------------------------------------------------------------------- main ---
+
+const main = async () => {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL is not set");
+  const local = url.includes("localhost") || url.includes("127.0.0.1");
+  const client = new pg.Client({
+    connectionString: url,
+    ssl: local ? false : { rejectUnauthorized: false },
+  });
+  await client.connect();
+
+  const tenant = process.argv[2];
+  if (!tenant) throw new Error("Usage: import-healthywithdeni.mjs <clientGuid>");
+
+  const col = (
+    await client.query(
+      "select id, client_guid from collections where slug = $1 and client_guid = $2 limit 1",
+      [COLLECTION_SLUG, tenant]
+    )
+  ).rows[0];
+  if (!col) throw new Error(`Collection "${COLLECTION_SLUG}" not found`);
+  const collectionId = col.id;
+  const clientGuid = col.client_guid;
+  console.log(`Target collection ${collectionId} (tenant ${clientGuid})`);
+
+  // 1) Categories -----------------------------------------------------------
+  const { data: wpCats } = await fetchJson(
+    `${API}/categories?per_page=100&_fields=id,name,slug,count,description`
+  );
+  const catMap = new Map(); // wpId -> { uuid, slug }
+  const usedCatSlugs = new Set();
+  let catCount = 0;
+  for (const c of wpCats) {
+    if (!c.count) continue; // skip empty terms (e.g. the "За мен" page term)
+    const name = decodeEntities(c.name).trim().slice(0, 255);
+    const slug = uniqueSlug(slugify(decodeURIComponent(c.slug) || name), usedCatSlugs);
+    const description = c.description
+      ? decodeEntities(stripTags(c.description)).slice(0, 1024)
+      : null;
+    const res = await client.query(
+      `insert into categories (client_guid, collection_id, name, slug, description)
+       values ($1, $2, $3, $4, $5)
+       on conflict (client_guid, collection_id, slug)
+         do update set name = excluded.name, description = excluded.description
+       returning id`,
+      [clientGuid, collectionId, name, slug, description]
+    );
+    catMap.set(c.id, { uuid: res.rows[0].id, slug });
+    catCount++;
+  }
+  console.log(`Categories upserted: ${catCount}`);
+
+  // 2) Posts (paginated) ----------------------------------------------------
+  const posts = [];
+  let page = 1;
+  let totalPages = 1;
+  do {
+    const { data, headers } = await fetchJson(
+      `${API}/posts?per_page=100&page=${page}` +
+        `&_fields=id,slug,title,excerpt,content,date,date_gmt,categories,featured_media`
+    );
+    if (page === 1) totalPages = parseInt(headers.get("x-wp-totalpages") || "1", 10);
+    posts.push(...data);
+    if (data.length < 100) break;
+    page++;
+  } while (page <= totalPages);
+  console.log(`Posts fetched: ${posts.length}`);
+
+  // 3) Featured media -------------------------------------------------------
+  const mediaIds = [...new Set(posts.map((p) => p.featured_media).filter(Boolean))];
+  const mediaMap = new Map();
+  for (let i = 0; i < mediaIds.length; i += 100) {
+    const chunk = mediaIds.slice(i, i + 100);
+    const { data } = await fetchJson(
+      `${API}/media?include=${chunk.join(",")}&per_page=100&_fields=id,source_url`
+    );
+    for (const m of data) mediaMap.set(m.id, m.source_url);
+  }
+  console.log(`Featured images resolved: ${mediaMap.size}`);
+
+  // 4) Entries + links ------------------------------------------------------
+  const usedEntrySlugs = new Set();
+  const catFirstImage = new Map();
+  let entryCount = 0;
+  let withImage = 0;
+  let withIngredients = 0;
+
+  for (const p of posts) {
+    const title = (decodeEntities(p.title?.rendered).trim() || "Untitled").slice(0, 255);
+    const slugBase = slugify(decodeURIComponent(p.slug || "") || title) || "recipe";
+    const slug = uniqueSlug(slugBase, usedEntrySlugs);
+    const excerpt =
+      decodeEntities(stripTags(p.excerpt?.rendered)).trim().slice(0, 1000) || null;
+    const contentHtml = p.content?.rendered || "";
+    const picture =
+      (p.featured_media && mediaMap.get(p.featured_media)) || firstImg(contentHtml) || "";
+    const ingredients = parseIngredients(contentHtml);
+    if (picture) withImage++;
+    if (ingredients.length) withIngredients++;
+
+    const data = {
+      picture,
+      image: picture,
+      body: contentHtml,
+      prepTime: "",
+      servings: "",
+      ingredients,
+    };
+    const publishedOn = p.date_gmt
+      ? new Date(`${p.date_gmt}Z`)
+      : p.date
+        ? new Date(p.date)
+        : new Date();
+
+    const res = await client.query(
+      `insert into collection_entries
+         (client_guid, collection_id, slug, title, excerpt, status, data, published_on, created_on, edited_on)
+       values ($1, $2, $3, $4, $5, 'published', $6::jsonb, $7, now(), now())
+       on conflict (client_guid, collection_id, slug)
+         do update set title = excluded.title, excerpt = excluded.excerpt,
+                       status = 'published', data = excluded.data,
+                       published_on = excluded.published_on, edited_on = now()
+       returning id`,
+      [clientGuid, collectionId, slug, title, excerpt, JSON.stringify(data), publishedOn]
+    );
+    const entryId = res.rows[0].id;
+
+    await client.query("delete from entry_categories where entry_id = $1", [entryId]);
+    for (const wpCatId of p.categories || []) {
+      const cat = catMap.get(wpCatId);
+      if (!cat) continue;
+      await client.query(
+        `insert into entry_categories (entry_id, category_id, client_guid)
+         values ($1, $2, $3) on conflict do nothing`,
+        [entryId, cat.uuid, clientGuid]
+      );
+      if (picture && !catFirstImage.has(cat.uuid)) catFirstImage.set(cat.uuid, picture);
+    }
+    entryCount++;
+    if (entryCount % 50 === 0) console.log(`  ...${entryCount}/${posts.length}`);
+  }
+
+  // 5) Give each category a cover image (first recipe found in it) -----------
+  let catImages = 0;
+  for (const [uuid, img] of catFirstImage) {
+    const r = await client.query(
+      "update categories set image = $1 where id = $2 and (image is null or image = '')",
+      [img, uuid]
+    );
+    catImages += r.rowCount || 0;
+  }
+
+  await client.end();
+
+  console.log("\n=== Import complete ===");
+  console.log(`Categories:        ${catCount}`);
+  console.log(`Category covers:   ${catImages}`);
+  console.log(`Entries:           ${entryCount}`);
+  console.log(`  with image:      ${withImage}`);
+  console.log(`  with ingredients:${withIngredients}`);
+};
+
+main().catch((err) => {
+  console.error("Import failed:", err);
+  process.exit(1);
+});

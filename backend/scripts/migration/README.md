@@ -1,0 +1,88 @@
+# healthywithdeni.com migration scripts
+
+Run all commands from `backend/`. Every script needs `--tenant <client_guid>`
+and is a **dry-run unless `--apply` is passed**. Env comes from your shell or
+`node --env-file=<file>` (the scripts never read env files themselves).
+
+| Script | Purpose |
+| --- | --- |
+| `../import-healthywithdeni.mjs` | Existing content import (categories, entries). Hot-links images. |
+| `migrate-images.mjs` | Copy images into R2/MinIO, register in `media`, rewrite entries/categories/pages. |
+| `import-comments.mjs` | Import WP comments into `comments`, attached to entries. |
+
+## Order
+
+```bash
+T=<tenant client_guid>
+node --env-file=.env scripts/import-healthywithdeni.mjs $T            # if not already done
+node --env-file=.env scripts/migration/migrate-images.mjs --tenant $T           # dry-run
+node --env-file=.env scripts/migration/migrate-images.mjs --tenant $T --apply
+node --env-file=.env scripts/migration/import-comments.mjs --tenant $T          # dry-run
+node --env-file=.env scripts/migration/import-comments.mjs --tenant $T --apply
+```
+
+Re-running `import-healthywithdeni.mjs` overwrites entry `data` with hot-linked
+URLs again; just re-run `migrate-images.mjs --apply` afterwards (already
+uploaded images are reused, nothing is re-downloaded).
+
+## Environment
+
+- `DATABASE_URL` (both scripts).
+- `--apply` for images additionally: `R2_BUCKET_NAME`, `R2_ACCESS_KEY_ID`,
+  `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_DOMAIN`, and `R2_ENDPOINT` (MinIO) or
+  `R2_ACCOUNT_ID` (R2); optional `R2_REGION`. Same meaning as `src/lib/config.ts`.
+  Use the same `R2_PUBLIC_DOMAIN` the app uses, since media URLs are
+  `${R2_PUBLIC_DOMAIN}/${objectKey}` (as `mediaService.saveMedia`).
+- Dry-run never touches storage; it only reads the DB (session forced
+  `default_transaction_read_only`) and does not download anything.
+
+## Options
+
+Common: `--collection recipe` (default), `--source-hosts healthywithdeni.com,www.healthywithdeni.com`
+(the only hosts any request may hit, including every redirect hop; https only).
+Images: `--max-bytes 15728640`, `--concurrency 4`. Comments: `--wp-base https://healthywithdeni.com/wp-json/wp/v2`.
+
+## Images: behaviour
+
+- Scans `collection_entries.data` (all fields, including rich HTML `src`/`srcset`/`href`),
+  `categories.image`, and every page's `content` JSON for URLs on the source hosts
+  under `/wp-content/uploads/`. Each distinct URL (WP size variants like `-300x200` are
+  distinct files) becomes one object.
+- Object key `uploads/<tenant>/wp-<sha256(url)[:32]><ext>` is deterministic, so it
+  passes `verifyMediaOwnership` and reruns find the same object/row. `media.metadata`
+  gets `filename`, `mimeType`, `size` (no schema change).
+- Resumable: media row exists -> reuse; object exists in storage but no row -> register
+  it (no re-download); else download, upload, register. DB rows are rewritten only after
+  their images succeed; a failed image keeps its original URL and is listed in the
+  report (exit code 2); rerun retries just those.
+- Row updates are optimistic (`WHERE data = <value read>`), so a concurrent admin edit
+  is skipped (`rowsSkippedConflict`) rather than overwritten; rerun to pick it up.
+  `edited_on` is left untouched.
+- Download safety: https + allowlisted host on every redirect (max 5), declared
+  content-type must be jpeg/png/gif/webp/avif (SVG rejected), 15 MiB cap checked on
+  header and while streaming, magic bytes must match an image; stored type is the sniffed one.
+
+## Comments: behaviour
+
+- WP public API `/posts` and `/comments` (paginated). Post -> entry by slug
+  (percent-decoded, transliterated exactly like the importer; falls back to title slug).
+  Unmatched posts are listed.
+- Inserted with `entry_id` = entry, `page_id` = the collection's
+  `single_template_page_id`, `status = approved` (the public API only returns approved),
+  `email = ''` (never invented; same as admin replies), plain-text content (tags
+  stripped, `<br>`/`</p>` -> newlines, entities decoded), author from `author_name`
+  (`Anonymous` if blank), `created_on` = `date_gmt` (UTC, like drizzle writes it).
+- One level of threading: replies to replies attach to the top-level ancestor
+  (matches "Cannot reply to a reply"); orphaned parents become top-level (listed in `notes`).
+- Idempotency: `comments` has no external id column, so a comment counts as present if
+  (entry, author, created_on, content) already exists. Each entry is imported in one
+  transaction. Do not run two `--apply` runs concurrently. Editing an imported
+  comment's text will cause a duplicate on rerun.
+
+## Tests
+
+```bash
+node --test "scripts/migration/test/*.test.mjs"
+```
+
+Uses fixtures and in-memory fake store/storage/fetch; no network, DB or env needed.
