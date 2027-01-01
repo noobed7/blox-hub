@@ -51,6 +51,7 @@ import {
   useUpdateCollection,
 } from "@/hooks/useCollections";
 import { usePagesList } from "@/hooks/usePages";
+import { useRecipeBlogSetup } from "@/hooks/useRecipeBlogSetup";
 import { useDomainsList } from "@/hooks/useDomains";
 import { ApiError } from "@/lib/api";
 import { API_BASE_URL } from "@/lib/api/client";
@@ -111,6 +112,7 @@ const Collections = () => {
   const createCollection = useCreateCollection();
   const updateCollection = useUpdateCollection();
   const deleteCollection = useDeleteCollection();
+  const recipeSetup = useRecipeBlogSetup();
 
   const [showDialog, setShowDialog] = useState(false);
   const [editing, setEditing] = useState<CollectionRecord | null>(null);
@@ -307,10 +309,32 @@ const Collections = () => {
                     render them with a shared template.
                   </p>
                 </div>
-                <Button onClick={openCreate}>
-                  <Plus className="mr-2 h-4 w-4" />
-                  New Collection
-                </Button>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button
+                    disabled={recipeSetup.isPending}
+                    onClick={() =>
+                      recipeSetup.mutate(undefined, {
+                        onSuccess: () =>
+                          toast.success(
+                            "Recipe blog is ready: recipes, home, About and Contacts pages were created."
+                          ),
+                        onError: (e) =>
+                          toast.error(e instanceof ApiError ? e.message : "Setup failed"),
+                      })
+                    }
+                  >
+                    {recipeSetup.isPending ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <LayoutTemplate className="mr-2 h-4 w-4" />
+                    )}
+                    Set up recipe blog
+                  </Button>
+                  <Button variant="outline" onClick={openCreate}>
+                    <Plus className="mr-2 h-4 w-4" />
+                    New Collection
+                  </Button>
+                </div>
               </div>
             ) : (
               (collections ?? []).map((c) => (

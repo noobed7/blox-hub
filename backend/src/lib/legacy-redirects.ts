@@ -2,6 +2,8 @@ import { ENTRY_STATUS } from "@/constants/entryStatus";
 import { categoryRepository } from "@/repository/categoryRepository";
 import { collectionRepository } from "@/repository/collectionRepository";
 import { entryRepository } from "@/repository/entryRepository";
+import { pageRepository } from "@/repository/pageRepository";
+import { CONTACT_PAGE_SLUGS, RECIPE_COLLECTION } from "@/lib/recipe-blog-layouts";
 import { slugify } from "@/utils/helpers";
 
 /**
@@ -13,6 +15,8 @@ import { slugify } from "@/utils/helpers";
  *   /category/<slug>/page/<n>/      -> same, with ?page=<n>
  *   /page/<n>/                      -> /?page=<n>                    (home list)
  *   /feed/                          -> /feed.xml
+ *   /contacts/ (and /contact/)      -> the published contact page, if its slug differs
+ *   /drinks/                        -> the drinks category, else the recipe archive
  *
  * Returned targets are always built from tenant data and local paths, so the
  * result can never point off-site.
@@ -110,6 +114,26 @@ const findCategoryTarget = async (
     return null;
 };
 
+/** Old static "Contacts" page -> whichever contact page this tenant published. */
+const findContactTarget = async (clientGuid: string): Promise<string | null> => {
+    for (const slug of CONTACT_PAGE_SLUGS) {
+        if (await pageRepository.getPublicBySlug(slug, clientGuid)) return `/${slug}`;
+    }
+    return null;
+};
+
+/** Old /drinks/ section: a matching category, otherwise the recipe archive. */
+const findDrinksTarget = async (clientGuid: string): Promise<string | null> => {
+    for (const segment of ["drinks", "napitki", "напитки"]) {
+        const target = await findCategoryTarget(clientGuid, segment, 1);
+        if (target) return target;
+    }
+    const collections = await collectionRepository.list(clientGuid);
+    const recipes =
+        collections.find((c) => c.slug === RECIPE_COLLECTION.slug) ?? collections[0];
+    return recipes ? `/${recipes.basePath}` : null;
+};
+
 /**
  * Returns the new local URL (path plus optional query) for a legacy WordPress
  * path, or null when the path is not a known legacy pattern or nothing matches.
@@ -123,6 +147,10 @@ export const resolveLegacyRedirect = async (
 
     if (segments.length === 1 && segments[0] === "feed") {
         target = "/feed.xml";
+    } else if (segments.length === 1 && ["contacts", "contact"].includes(segments[0])) {
+        target = await findContactTarget(clientGuid);
+    } else if (segments.length === 1 && segments[0] === "drinks") {
+        target = await findDrinksTarget(clientGuid);
     } else if (segments.length === 2 && segments[0] === "page") {
         const page = parsePage(segments[1]);
         if (page) target = page > 1 ? `/?page=${page}` : "/";

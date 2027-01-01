@@ -9,6 +9,7 @@ import {
     resolvePublicRoute,
 } from "@/lib/public-collection-loader";
 import { resolveLegacyRedirect } from "@/lib/legacy-redirects";
+import { defaultCollectionLayout } from "@/lib/recipe-blog-layouts";
 import {
     absoluteImageUrl,
     absoluteUrl,
@@ -225,10 +226,15 @@ export default async function PublicSlugPage({ params, searchParams }: PageParam
     }
 
     // Collection route (archive / category / entry) rendered via a template page.
+    // With no template assigned (or a deleted one), fall back to the built-in
+    // layout so collection URLs never 404.
     const template = await loadTemplatePage(route.templatePageId);
-    if (!template) notFound();
-
-    const components = (template.content as unknown as BlogComponent[]) ?? [];
+    const components: BlogComponent[] = template
+        ? ((template.content as unknown as BlogComponent[]) ?? [])
+        : defaultCollectionLayout(
+              route.kind,
+              (await loadSettings())?.siteTitle || route.collection.namePlural
+          );
     const dataContext = await buildDataContext(components, {
         collection: route.collection,
         category: route.category,
@@ -270,10 +276,10 @@ export default async function PublicSlugPage({ params, searchParams }: PageParam
             )}
             <PublicPage
                 components={components}
-                theme={template.theme}
+                theme={template?.theme}
                 // Only entry pages get a comment thread (keyed per entry); archive
                 // and category pages must not share one.
-                pageId={route.kind === "entry" ? template.id : undefined}
+                pageId={route.kind === "entry" ? template?.id : undefined}
                 entryId={route.kind === "entry" ? route.entry?.id : undefined}
                 dataContext={dataContext}
             />
