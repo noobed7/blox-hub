@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { normalizeRecipe } from "@/types/recipe";
 import { recipeSchemaFields } from "@/lib/recipe-format";
 import { PublicPage } from "@/render/PublicPage";
+import { notFoundDocumentTitle } from "@/render/i18n";
 import type { BlogComponent } from "@/render/types";
 import { loadPage, loadSettings, resolveHostClient } from "@/lib/public-page-loader";
 import {
@@ -80,7 +81,7 @@ export async function generateMetadata({ params, searchParams }: PageParams): Pr
     const settings = await loadSettings();
     const siteTitle = settings?.siteTitle;
     const withSite = (title: string) => (siteTitle ? `${title} · ${siteTitle}` : title);
-    const fallback = { title: siteTitle ?? "Not found" } satisfies Metadata;
+    const fallback = { title: notFoundDocumentTitle(settings) } satisfies Metadata;
 
     const { host, clientGuid } = await resolveHostClient();
     const origin = clientGuid ? siteOrigin(host) : null;

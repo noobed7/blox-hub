@@ -1,7 +1,13 @@
 import { loadPublicChrome } from "@/lib/public-chrome";
 import { PublicShell } from "@/render/PublicShell";
 import { SearchForm } from "@/render/SearchForm";
-import { t } from "@/render/i18n";
+import { loadSettings } from "@/lib/public-page-loader";
+import { notFoundDocumentTitle, t } from "@/render/i18n";
+import type { Metadata } from "next";
+
+export async function generateMetadata(): Promise<Metadata> {
+    return { title: notFoundDocumentTitle(await loadSettings()) };
+}
 
 /** Tenant-aware 404: the site's header and footer, a message and a search box. */
 export default async function NotFound() {

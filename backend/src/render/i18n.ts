@@ -46,6 +46,15 @@ export const resolveI18n = (
     authorName: settings?.authorName?.trim() || settings?.siteTitle?.trim() || undefined,
 });
 
+/** Document title of the not-found page: the localised heading, then the site title. */
+export const notFoundDocumentTitle = (
+    settings?: { language?: string | null; siteTitle?: string | null } | null
+): string => {
+    const heading = STRINGS[normalizeLanguage(settings?.language)].notFoundTitle;
+    const site = settings?.siteTitle?.trim();
+    return site ? `${heading} · ${site}` : heading;
+};
+
 export const DEFAULT_I18N: PublicI18n = resolveI18n(null);
 
 const STRINGS = {
