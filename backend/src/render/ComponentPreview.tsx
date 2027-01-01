@@ -18,8 +18,25 @@ import {
     Image as ImageIcon,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { SocialIcon } from "./SocialIcon";
 import { Button } from "./ui";
 import { Badge } from "./ui";
+
+/** Picks dark or light text so copy stays readable on an author-chosen background colour. */
+const readableOn = (bg?: string): { fg: string; soft: string } | null => {
+    const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec((bg ?? '').trim());
+    if (!m) return null;
+    const hex = m[1].length === 3 ? m[1].split('').map((c) => c + c).join('') : m[1];
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const dark = (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.6;
+    return dark ? { fg: '#ffffff', soft: 'rgba(255,255,255,0.8)' } : { fg: '#111111', soft: 'rgba(17,17,17,0.75)' };
+};
+
+/** Only lets through links that are safe to put in an href. */
+const safeHref = (url?: string): string | undefined => {
+    const u = (url ?? '').trim();
+    return /^(https?:|mailto:|tel:|\/|#)/i.test(u) ? u : undefined;
+};
 
 /**
  * Renders an image, or a neutral placeholder when the source is missing. This
@@ -44,6 +61,23 @@ const SafeImage = ({
         </div>
     );
 };
+/** Wraps children in a link when an href exists; otherwise renders them as-is. */
+const MaybeLink = ({
+    href,
+    className,
+    children,
+}: {
+    href?: string;
+    className?: string;
+    children: React.ReactNode;
+}) =>
+    href ? (
+        <a href={href} className={className}>
+            {children}
+        </a>
+    ) : (
+        <span className={className}>{children}</span>
+    );
 import { StyledBlock } from "./StyledBlock";
 import { PublicComments } from "./PublicComments";
 import { NewsletterForm } from "./NewsletterForm";
@@ -107,7 +141,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 const heroBlockAlign = heroAlign === 'left' ? '' : heroAlign === 'right' ? 'ml-auto' : 'mx-auto';
                 return (
                     <div
-                        className={cn("relative py-16 px-4", heroAlignClass)}
+                        className={cn("relative py-12 px-4 md:py-16", heroAlignClass)}
                         style={{
                             backgroundImage: props.backgroundImage
                                 ? `linear-gradient(to bottom, hsl(var(--primary) / 0.1), hsl(var(--background))), url(${props.backgroundImage})`
@@ -119,19 +153,21 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                         {!!props.backgroundImage && (
                             <div
                                 className="absolute inset-0"
-                                style={{ backgroundColor: 'hsl(var(--background))', opacity: (props.overlayOpacity as number) || 0.6 }}
+                                style={{ backgroundColor: 'hsl(var(--background))', opacity: (props.overlayOpacity as number) ?? 0.6 }}
                             />
                         )}
                         <div className="relative z-10">
-                            <h1 className="text-3xl md:text-4xl font-bold mb-4" style={{ fontFamily: 'var(--font-heading, serif)', color: 'hsl(var(--foreground))' }}>
-                                {(props.title as string) || 'Welcome to Our Blog'}
+                            <h1 className="text-3xl md:text-4xl font-bold mb-4 break-words" style={{ fontFamily: 'var(--font-heading, serif)', color: 'hsl(var(--foreground))' }}>
+                                {props.title as string}
                             </h1>
-                            <p className={cn("text-lg max-w-2xl", heroBlockAlign)} style={{ color: 'hsl(var(--foreground) / 0.7)' }}>
-                                {(props.subtitle as string) || 'Discover amazing content and stories'}
-                            </p>
+                            {!!props.subtitle && (
+                                <p className={cn("text-base md:text-lg max-w-2xl", heroBlockAlign)} style={{ color: 'hsl(var(--foreground) / 0.7)' }}>
+                                    {props.subtitle as string}
+                                </p>
+                            )}
                             {(props.showSearch as boolean) !== false && (
-                                <div className="mt-6">
-                                    <SearchBar i18n={dataContext?.i18n} />
+                                <div className={cn("mt-6 max-w-md", heroBlockAlign)}>
+                                    <SearchBar i18n={dataContext?.i18n} bare />
                                 </div>
                             )}
                         </div>
@@ -144,7 +180,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 const navVertical = props.style === 'vertical';
                 return (
                     <nav className={cn(
-                        "flex gap-4 p-4 border-b",
+                        "flex gap-x-5 gap-y-0 px-4 py-1 border-b",
                         navVertical ? "flex-col" : "flex-wrap",
                         props.alignment === 'center' && "justify-center items-center",
                         props.alignment === 'right' && "justify-end items-end"
@@ -153,7 +189,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                             <a
                                 key={i}
                                 href={item.link}
-                                className="text-sm font-medium uppercase tracking-wide transition-colors"
+                                className="inline-flex min-h-11 items-center text-sm font-medium uppercase tracking-wide transition-colors"
                                 style={{ color: 'hsl(var(--foreground) / 0.7)', fontFamily: 'var(--font-body, sans-serif)' }}
                             >
                                 {item.label}
@@ -188,13 +224,12 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                     )}>
                         <img
                             src={props.src as string}
-                            alt={(props.alt as string) || 'Image'}
+                            alt={(props.alt as string) || (props.caption as string) || ''}
                             className={cn(
-                                "rounded-lg object-cover inline-block max-w-full",
-                                props.size === 'small' && "max-w-xs",
-                                props.size === 'medium' && "max-w-md",
-                                props.size === 'large' && "max-w-2xl",
-                                props.size === 'full' && "w-full"
+                                "rounded-lg h-auto inline-block w-full",
+                                (props.size === 'small') && "max-w-xs",
+                                (!props.size || props.size === 'medium') && "max-w-md",
+                                props.size === 'large' && "max-w-2xl"
                             )}
                         />
                         {!!props.caption && (
@@ -215,10 +250,10 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                         columns === 3 && "grid-cols-2 md:grid-cols-3",
                         columns === 4 && "grid-cols-2 md:grid-cols-4"
                     )}>
-                        {galleryImages.map((img, i) => (
+                        {galleryImages.filter((img) => !!img.src).map((img, i) => (
                             <div key={i} className="relative group overflow-hidden rounded-lg aspect-square">
-                                <img src={img.src} alt={img.alt} className="w-full h-full object-cover transition-transform group-hover:scale-105" />
-                                {(props.showOverlay as boolean) !== false && (
+                                <img src={img.src} alt={img.alt || img.category || ''} loading="lazy" className="w-full h-full object-cover transition-transform group-hover:scale-105" />
+                                {(props.showOverlay as boolean) !== false && !!img.category && (
                                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex items-end p-4">
                                         <span className="text-white font-medium uppercase tracking-wide text-sm">{img.category}</span>
                                     </div>
@@ -234,7 +269,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 const catColumns = (props.columns as number) || 3;
                 return (
                     <div className={cn(
-                        "grid gap-4 p-4",
+                        "grid gap-3 sm:gap-4 p-4",
                         catColumns === 2 && "grid-cols-2",
                         catColumns === 3 && "grid-cols-2 md:grid-cols-3",
                         catColumns === 4 && "grid-cols-2 md:grid-cols-4"
@@ -243,7 +278,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                             <a key={i} href={cat.link} className="relative group overflow-hidden rounded-lg aspect-[4/3]">
                                 <SafeImage src={cat.image} alt={cat.name} className="w-full h-full object-cover transition-transform group-hover:scale-105" />
                                 <div className="absolute inset-0 bg-black/40 flex flex-col items-center justify-center text-center p-3">
-                                    <span className="text-white text-lg font-medium uppercase tracking-wider">{cat.name}</span>
+                                    <span className="text-white text-base sm:text-lg font-medium uppercase tracking-wider break-words max-w-full">{cat.name}</span>
                                     {cat.description && (
                                         <span className="text-white/80 text-xs mt-1 line-clamp-2">{cat.description}</span>
                                     )}
@@ -256,7 +291,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
 
             case 'blog-list': {
                 const layout = (props.layout as string) || 'list';
-                const posts = (props.posts as { title: string; excerpt: string; image: string; category: string; date: string }[]) || [];
+                const posts = (props.posts as { title: string; excerpt: string; image: string; category: string; date: string; link?: string }[]) || [];
                 return (
                     <div className={cn(
                         "p-4",
@@ -269,21 +304,25 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                 layout === 'grid' && "space-y-3"
                             )}>
                                 {(props.showImage as boolean) !== false && (
-                                    <SafeImage
-                                        src={post.image}
-                                        alt={post.title}
-                                        className={cn(
-                                            "object-cover rounded-lg",
-                                            layout === 'list' && "w-full h-48 sm:w-48 sm:h-32 flex-shrink-0",
-                                            layout === 'grid' && "w-full aspect-video"
-                                        )}
-                                    />
+                                    <MaybeLink href={post.link} className={cn(layout === 'list' && "flex-shrink-0")}>
+                                        <SafeImage
+                                            src={post.image}
+                                            alt={post.title}
+                                            className={cn(
+                                                "object-cover rounded-lg",
+                                                layout === 'list' && "w-full h-48 sm:w-48 sm:h-32",
+                                                layout === 'grid' && "w-full aspect-video"
+                                            )}
+                                        />
+                                    </MaybeLink>
                                 )}
                                 <div className="flex-1">
                                     {(props.showCategory as boolean) !== false && (
                                         <span className="text-xs uppercase tracking-wider text-muted-foreground">{post.category}</span>
                                     )}
-                                    <h3 className="text-xl font-serif font-bold text-foreground mt-1">{post.title}</h3>
+                                    <h3 className="text-xl font-serif font-bold text-foreground mt-1 break-words">
+                                        <MaybeLink href={post.link} className="hover:underline">{post.title}</MaybeLink>
+                                    </h3>
                                     {(props.showExcerpt as boolean) !== false && (
                                         <p className="text-sm text-muted-foreground mt-2 line-clamp-2">{post.excerpt}</p>
                                     )}
@@ -304,12 +343,12 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                     <aside className="p-4 space-y-6 bg-muted/30 rounded-lg">
                         <div>
                             <h4 className="font-semibold text-foreground uppercase tracking-wide text-sm mb-3">
-                                {(props.title as string) || 'Popular Posts'}
+                                {props.title as string}
                             </h4>
-                            <ul className="space-y-2">
+                            <ul>
                                 {sidebarLinks.map((item, i) => (
                                     <li key={i}>
-                                        <a href={item.link} className="text-sm text-muted-foreground hover:text-foreground cursor-pointer">{item.label}</a>
+                                        <a href={item.link} className="flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground cursor-pointer">{item.label}</a>
                                     </li>
                                 ))}
                             </ul>
@@ -323,9 +362,9 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                         <User className="w-full h-full p-6 text-muted-foreground" />
                                     )}
                                 </div>
-                                <h4 className="font-semibold text-foreground">{(props.aboutTitle as string) || 'About Me'}</h4>
+                                <h4 className="font-semibold text-foreground">{props.aboutTitle as string}</h4>
                                 <p className="text-sm text-muted-foreground mt-1">
-                                    {(props.aboutText as string) || 'A short bio about the author goes here.'}
+                                    {props.aboutText as string}
                                 </p>
                             </div>
                         )}
@@ -333,35 +372,40 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 );
             }
 
-            case 'newsletter':
+            case 'newsletter': {
+                const nlTone = readableOn(props.backgroundColor as string);
                 return (
-                    <div className="p-8 md:p-12 text-center" style={{ backgroundColor: (props.backgroundColor as string) || 'hsl(var(--primary))' }}>
+                    <div className="p-6 sm:p-8 md:p-12 text-center" style={{ backgroundColor: (props.backgroundColor as string) || 'hsl(var(--primary))' }}>
                         <div className="max-w-xl mx-auto">
                             {(props.showImage as boolean) && props.image ? (
                                 <img src={props.image as string} alt="" className="w-24 h-24 object-cover rounded-full mx-auto mb-4" />
                             ) : null}
-                            <h3 className="text-2xl font-bold mb-2" style={{ fontFamily: 'var(--font-heading, serif)', color: 'hsl(var(--primary-foreground, var(--background)))' }}>
+                            <h3 className="text-2xl font-bold mb-2" style={{ fontFamily: 'var(--font-heading, serif)', color: nlTone?.fg ?? 'hsl(var(--primary-foreground, var(--background)))' }}>
                                 {(props.title as string) || 'Sign up for email updates'}
                             </h3>
-                            <p className="mb-6" style={{ color: 'hsl(var(--primary-foreground, var(--background)) / 0.8)' }}>
+                            <p className="mb-6" style={{ color: nlTone?.soft ?? 'hsl(var(--primary-foreground, var(--background)) / 0.8)' }}>
                                 {(props.subtitle as string) || 'Get the latest recipes delivered to your inbox'}
                             </p>
                             <NewsletterForm
                                 placeholder={(props.placeholder as string) || 'Enter your email'}
                                 buttonText={(props.buttonText as string) || 'Sign Up'}
                                 i18n={dataContext?.i18n}
+                                textColor={nlTone?.soft}
                             />
                         </div>
                     </div>
                 );
+            }
 
             case 'contact-form':
                 return (
                     <div className="p-6 md:p-10" style={props.backgroundColor ? { backgroundColor: props.backgroundColor as string } : undefined}>
                         <div className="max-w-xl mx-auto">
-                            <h3 className="text-2xl font-bold mb-2 text-center" style={{ fontFamily: 'var(--font-heading, serif)' }}>
-                                {(props.title as string) || ''}
-                            </h3>
+                            {!!props.title && (
+                                <h3 className="text-2xl font-bold mb-2 text-center" style={{ fontFamily: 'var(--font-heading, serif)' }}>
+                                    {props.title as string}
+                                </h3>
+                            )}
                             {props.subtitle ? (
                                 <p className="mb-6 text-center text-muted-foreground">{props.subtitle as string}</p>
                             ) : null}
@@ -454,8 +498,8 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                     authorAlignment === 'center' && 'justify-center',
                                     authorAlignment === 'right' && 'justify-end',
                                 )}>
-                                    {authorSocialLinks.map((link, index) => (
-                                        <a key={index} href={link.url} target="_blank" rel="noopener noreferrer" className="hover:opacity-70 transition-opacity" aria-label={link.platform}>
+                                    {authorSocialLinks.filter((link) => !!safeHref(link.url)).map((link, index) => (
+                                        <a key={index} href={safeHref(link.url)} target="_blank" rel="noopener noreferrer" className="p-2 -m-1 hover:opacity-70 transition-opacity" aria-label={link.platform}>
                                             <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" style={{ color: authorNameColor }}>
                                                 <path d={socialIcons[link.platform] || socialIcons['Website']} />
                                             </svg>
@@ -484,16 +528,15 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 const iconSize = socialSize === 'small' ? 'h-4 w-4' : socialSize === 'large' ? 'h-6 w-6' : 'h-5 w-5';
                 return (
                     <div className={cn(
-                        "p-4 flex items-center gap-4",
+                        "p-4 flex flex-wrap items-center gap-1",
                         socialAlign === 'center' && 'justify-center',
                         socialAlign === 'left' && 'justify-start',
                         socialAlign === 'right' && 'justify-end'
                     )}>
                         {socialItems.map((item, i) => {
-                            const Icon = SOCIAL_ICON_MAP[item.platform] || Link2;
                             return (
-                                <a key={i} href={item.url || '#'} className="text-muted-foreground hover:text-foreground transition-colors" aria-label={item.platform}>
-                                    <Icon className={iconSize} />
+                                <a key={i} href={item.url || '#'} className="flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-foreground transition-colors" aria-label={item.platform}>
+                                    <SocialIcon platform={item.platform} className={iconSize} />
                                 </a>
                             );
                         })}
@@ -527,7 +570,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 );
 
             case 'spacer':
-                return <div style={{ height: `${(props.height as number) || 40}px` }} />;
+                return <div style={{ height: `${(props.height as number) ?? 40}px` }} />;
 
             case 'recipe-card': {
                 const recipe = (props.recipe as RecipeItem) || {};
@@ -570,29 +613,31 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 const recipeColumns = (props.columns as number) || 3;
                 return (
                     <div className={cn(
-                        "grid gap-6 p-4",
+                        "grid gap-4 sm:gap-6 p-4",
                         recipeColumns === 2 && "grid-cols-1 sm:grid-cols-2",
                         recipeColumns === 3 && "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
                         recipeColumns === 4 && "grid-cols-2 md:grid-cols-4"
                     )}>
-                        {recipes.slice(0, recipeColumns).map((rec, i) => (
+                        {recipes.map((rec, i) => (
                             <article key={i} className="rounded-lg overflow-hidden bg-card border border-border">
+                                <MaybeLink href={rec.link} className="block">
                                 <SafeImage src={rec.image} alt={rec.title} className="w-full aspect-[4/3] object-cover" />
-                                <div className="p-4 space-y-2">
+                                <div className="p-3 sm:p-4 space-y-2">
                                     {(props.showCategory as boolean) !== false && rec.category && (
                                         <Badge variant="secondary" className="text-xs uppercase">{rec.category}</Badge>
                                     )}
-                                    <h3 className="text-lg font-serif font-bold text-foreground">{rec.title}</h3>
+                                    <h3 className="text-lg font-serif font-bold text-foreground break-words">{rec.title}</h3>
                                     {(props.showExcerpt as boolean) !== false && (
                                         <p className="text-sm text-muted-foreground line-clamp-2">{rec.excerpt}</p>
                                     )}
                                     {(props.showMeta as boolean) === true && (rec.prepTime || rec.servings) && (
-                                        <div className="flex items-center gap-4 text-xs text-muted-foreground pt-1">
+                                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground pt-1">
                                             {rec.prepTime && (<span className="flex items-center gap-1"><Clock className="h-3 w-3" />{rec.prepTime}</span>)}
                                             {rec.servings && (<span className="flex items-center gap-1"><Users className="h-3 w-3" />{rec.servings}</span>)}
                                         </div>
                                     )}
                                 </div>
+                                </MaybeLink>
                             </article>
                         ))}
                     </div>
@@ -610,11 +655,13 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                         </h4>
                         <ul className="space-y-3">
                             {popularRecipes.slice(0, maxItems).map((rec, i) => (
-                                <li key={i} className="flex items-center gap-3 group cursor-pointer">
-                                    {showThumbnails && (
-                                        <SafeImage src={rec.image} alt={rec.title} className="w-12 h-12 rounded object-cover flex-shrink-0" />
-                                    )}
-                                    <span className="text-sm text-muted-foreground group-hover:text-foreground transition-colors">{rec.title}</span>
+                                <li key={i}>
+                                    <MaybeLink href={rec.link} className="flex items-center gap-3 group py-1 min-h-[48px]">
+                                        {showThumbnails && (
+                                            <SafeImage src={rec.image} alt={rec.title} className="w-12 h-12 rounded object-cover flex-shrink-0" />
+                                        )}
+                                        <span className="text-sm text-muted-foreground group-hover:text-foreground transition-colors break-words min-w-0">{rec.title}</span>
+                                    </MaybeLink>
                                 </li>
                             ))}
                         </ul>
@@ -629,26 +676,25 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 return (
                     <footer className={cn("p-6 border-t border-border", !footerBg && "bg-card")} style={footerBg ? { backgroundColor: footerBg } : undefined}>
                         {(props.showNavigation as boolean) === true && footerNav.length > 0 && (
-                            <nav className="flex flex-wrap items-center justify-center gap-4 mb-4">
+                            <nav className="flex flex-wrap items-center justify-center gap-x-5 mb-2">
                                 {footerNav.map((item, i) => (
-                                    <a key={i} href={item.link} className="text-sm text-muted-foreground hover:text-foreground transition-colors">{item.label}</a>
+                                    <a key={i} href={item.link} className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground transition-colors">{item.label}</a>
                                 ))}
                             </nav>
                         )}
                         {(props.showSocialLinks as boolean) !== false && footerSocial.length > 0 && (
-                            <div className="flex items-center justify-center gap-4 mb-4">
+                            <div className="flex flex-wrap items-center justify-center gap-1 mb-2">
                                 {footerSocial.map((item, i) => {
-                                    const Icon = SOCIAL_ICON_MAP[item.platform] || Link2;
                                     return (
-                                        <a key={i} href={item.url || '#'} aria-label={item.platform}>
-                                            <Icon className="h-4 w-4 text-muted-foreground hover:text-foreground transition-colors" />
+                                        <a key={i} href={item.url || '#'} aria-label={item.platform} className="flex h-11 w-11 items-center justify-center">
+                                            <SocialIcon platform={item.platform} className="h-5 w-5 text-muted-foreground hover:text-foreground transition-colors" />
                                         </a>
                                     );
                                 })}
                             </div>
                         )}
                         <p className="text-center text-sm text-muted-foreground">
-                            {(props.copyrightText as string) || '© 2026 Blog Name. All rights reserved.'}
+                            {props.copyrightText as string}
                         </p>
                     </footer>
                 );
@@ -656,12 +702,14 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
 
             case 'announcement-bar':
                 return (
-                    <div className="py-2 px-4 text-center text-sm" style={{ backgroundColor: (props.backgroundColor as string) || 'hsl(var(--primary))', color: (props.textColor as string) || 'hsl(var(--primary-foreground))' }}>
+                    <div className="py-1 px-4 text-center text-sm" style={{ backgroundColor: (props.backgroundColor as string) || 'hsl(var(--primary))', color: (props.textColor as string) || 'hsl(var(--primary-foreground))' }}>
                         {(props.showIcon as boolean) === true && (<Megaphone className="inline-block h-4 w-4 mr-2 -mt-0.5" />)}
-                        <span className="mr-2">{(props.text as string) || 'Announcement text here'}</span>
-                        <a href={(props.linkUrl as string) || '#'} className="underline font-medium hover:opacity-80 transition-opacity">
-                            {(props.linkText as string) || 'Learn more'}
-                        </a>
+                        <span className="mr-2">{props.text as string}</span>
+                        {!!props.linkText && (
+                            <a href={(props.linkUrl as string) || '#'} className="inline-block py-2 underline font-medium hover:opacity-80 transition-opacity">
+                                {props.linkText as string}
+                            </a>
+                        )}
                     </div>
                 );
 
@@ -674,7 +722,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
 
                 return (
                     <div className={cn(
-                        "py-6 px-4 flex flex-wrap",
+                        "py-4 sm:py-6 px-4 flex flex-wrap",
                         tagGap,
                         tagAlignment === 'center' && 'justify-center',
                         tagAlignment === 'left' && 'justify-start',
@@ -685,7 +733,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                 key={i}
                                 href={tag.link}
                                 className={cn(
-                                    "text-sm transition-colors",
+                                    "text-sm transition-colors inline-flex items-center min-h-[40px]",
                                     tagStyle === 'pills' && "px-4 py-2 rounded-full bg-muted hover:bg-muted/80",
                                     tagStyle === 'underline' && "hover:underline",
                                     tagStyle === 'minimal' && "uppercase tracking-wide hover:text-primary"
@@ -709,7 +757,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 const imagePos = (props.imagePosition as string) || 'left';
 
                 return (
-                    <div className="space-y-8">
+                    <div className="space-y-8 p-4">
                         {recipeListRecipes.map((recipe, i) => (
                             <article
                                 key={i}
@@ -725,7 +773,9 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                         "flex-shrink-0 overflow-hidden rounded-lg",
                                         recipeLayout === 'list' && imagePos === 'left' && "w-full h-56 sm:w-48 sm:h-48"
                                     )}>
-                                        <SafeImage src={recipe.image} alt={recipe.title} className="w-full h-full object-cover hover:scale-105 transition-transform duration-300" />
+                                        <MaybeLink href={recipe.link} className="block w-full h-full">
+                                            <SafeImage src={recipe.image} alt={recipe.title} className="w-full h-full object-cover hover:scale-105 transition-transform duration-300" />
+                                        </MaybeLink>
                                     </div>
                                 )}
                                 <div className="flex-1 space-y-2">
@@ -734,12 +784,12 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                             {recipe.category}
                                         </Badge>
                                     )}
-                                    <h3 className="text-2xl font-bold hover:text-primary transition-colors cursor-pointer" style={{ fontFamily: 'var(--font-heading, serif)', color: 'hsl(var(--foreground))' }}>
-                                        {recipe.title}
+                                    <h3 className="text-xl sm:text-2xl font-bold hover:text-primary transition-colors break-words" style={{ fontFamily: 'var(--font-heading, serif)', color: 'hsl(var(--foreground))' }}>
+                                        <MaybeLink href={recipe.link}>{recipe.title}</MaybeLink>
                                     </h3>
                                     {showRecipeExcerpt && (<p className="text-muted-foreground leading-relaxed">{recipe.excerpt}</p>)}
                                     {showRecipeDate && recipe.date && (<span className="block text-xs text-muted-foreground">{recipe.date}</span>)}
-                                    <a href={recipe.link || '#'} className="inline-block text-sm font-medium hover:underline" style={{ color: 'hsl(var(--primary))' }}>
+                                    <a href={recipe.link || '#'} className="inline-flex items-center min-h-[44px] text-sm font-medium hover:underline" style={{ color: 'hsl(var(--primary))' }}>
                                         View recipe →
                                     </a>
                                 </div>
@@ -751,13 +801,18 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
 
             case 'pagination': {
                 const currentPage = (props.currentPage as number) || 1;
-                const totalPages = (props.totalPages as number) || 10;
+                const totalPages = (props.totalPages as number) || 1;
+                // Only real, multi-page results are shown on the live site; a
+                // block that is not linked to data would show made-up pages.
+                const paginationBound = (props.binding as { mode?: string } | undefined)?.mode === 'query';
+                if (!paginationBound || totalPages <= 1) return null;
                 const paginationStyle = (props.style as string) || 'numbers';
                 const showPageNums = (props.showPageNumbers as boolean) !== false;
                 const maxVisible = (props.maxVisiblePages as number) || 5;
                 // When bound to a real query these become live links; otherwise
                 // (static/builder) they behave as plain anchors that no-op.
                 const pageHref = (n: number) => `?page=${n}`;
+                const PAGE_LINK = "inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-3 rounded hover:bg-muted";
 
                 const renderPageNumbers = () => {
                     const pages: React.ReactNode[] = [];
@@ -765,13 +820,13 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                     const endPage = Math.min(totalPages, startPage + maxVisible - 1);
 
                     if (startPage > 1) {
-                        pages.push(<a key="1" href={pageHref(1)} className="px-3 py-1 rounded hover:bg-muted">1</a>);
+                        pages.push(<a key="1" href={pageHref(1)} className={PAGE_LINK}>1</a>);
                         if (startPage > 2) pages.push(<span key="dots1" className="px-2">…</span>);
                     }
 
                     for (let i = startPage; i <= endPage; i++) {
                         pages.push(
-                            <a key={i} href={pageHref(i)} className={cn("px-3 py-1 rounded", i === currentPage ? "bg-primary text-primary-foreground font-medium" : "hover:bg-muted")}>
+                            <a key={i} href={pageHref(i)} aria-current={i === currentPage ? "page" : undefined} className={cn(PAGE_LINK, i === currentPage ? "bg-primary text-primary-foreground font-medium" : "hover:bg-muted")}>
                                 {i}
                             </a>
                         );
@@ -779,7 +834,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
 
                     if (endPage < totalPages) {
                         if (endPage < totalPages - 1) pages.push(<span key="dots2" className="px-2">…</span>);
-                        pages.push(<a key={totalPages} href={pageHref(totalPages)} className="px-3 py-1 rounded hover:bg-muted">{totalPages}</a>);
+                        pages.push(<a key={totalPages} href={pageHref(totalPages)} className={PAGE_LINK}>{totalPages}</a>);
                     }
 
                     return pages;
@@ -789,11 +844,11 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 const nextDisabled = currentPage >= totalPages;
 
                 return (
-                    <div className="flex items-center justify-center gap-2 py-8">
+                    <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-2 py-6 sm:py-8 px-2">
                         {paginationStyle !== 'load-more' && (
                             <a
                                 href={prevDisabled ? undefined : pageHref(currentPage - 1)}
-                                className={cn("px-4 py-2 rounded hover:bg-muted", prevDisabled && "pointer-events-none opacity-50")}
+                                className={cn("inline-flex items-center min-h-[44px] px-3 sm:px-4 rounded hover:bg-muted", prevDisabled && "pointer-events-none opacity-50")}
                             >
                                 {t(dataContext?.i18n, 'previous')}
                             </a>
@@ -806,7 +861,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                         ) : (
                             <a
                                 href={nextDisabled ? undefined : pageHref(currentPage + 1)}
-                                className={cn("px-4 py-2 rounded hover:bg-muted", nextDisabled && "pointer-events-none opacity-50")}
+                                className={cn("inline-flex items-center min-h-[44px] px-3 sm:px-4 rounded hover:bg-muted", nextDisabled && "pointer-events-none opacity-50")}
                             >
                                 {t(dataContext?.i18n, 'nextPage')}
                             </a>
@@ -817,8 +872,8 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
 
             case 'two-column-layout': {
                 const leftWidth = (props.leftWidth as number) || 70;
-                const rightWidth = (props.rightWidth as number) || 30;
-                const gap = (props.gap as number) || 40;
+                const rightWidth = 100 - leftWidth;
+                const gap = (props.gap as number) ?? 40;
                 const leftContent = (props.leftContent as BlogComponent[]) || [];
                 const rightContent = (props.rightContent as BlogComponent[]) || [];
                 const reverseOnMobile = (props.reverseOnMobile as boolean) === true;
@@ -831,7 +886,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 const rightBasis = `calc(${rightWidth}% - ${((gap * rightWidth) / totalWidth).toFixed(2)}px)`;
 
                 return (
-                    <div className={cn("flex gap-8", columnDirection)} style={{ gap: `${gap}px` }}>
+                    <div className={cn("flex gap-y-6 lg:gap-y-0", columnDirection)} style={{ columnGap: `${gap}px` }}>
                         <div style={{ flex: `0 1 ${leftBasis}` }} className="w-full min-w-0 lg:w-auto">
                             {leftContent.length > 0 && (
                                 <div className="space-y-2">
@@ -861,11 +916,11 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 return (
                     <div className="px-4 py-3 space-y-2">
                         {showCat && !!props.category && (
-                            <a href="#" className="inline-block text-xs uppercase tracking-widest font-medium" style={{ color: 'hsl(var(--primary))' }}>
+                            <a href={(props.categoryLink as string) || '#'} className="inline-block text-xs uppercase tracking-widest font-medium" style={{ color: 'hsl(var(--primary))' }}>
                                 {props.category as string}
                             </a>
                         )}
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
                             {showAuthor && !!props.author && (
                                 <span className="flex items-center gap-1.5">
                                     <User className="h-4 w-4" />
@@ -885,16 +940,16 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
             case 'page-header': {
                 const phAlign = (props.align as string) || 'left';
                 const phSize = (props.size as string) || '2xl';
-                const phSizeClass: Record<string, string> = { lg: 'text-2xl', xl: 'text-3xl', '2xl': 'text-4xl', '3xl': 'text-5xl' };
+                const phSizeClass: Record<string, string> = { lg: 'text-2xl', xl: 'text-2xl sm:text-3xl', '2xl': 'text-3xl sm:text-4xl', '3xl': 'text-4xl sm:text-5xl' };
                 return (
                     <div className={cn("px-4 py-10", phAlign === 'center' && 'text-center', phAlign === 'right' && 'text-right')}>
-                        <h1 className={cn("font-bold", phSizeClass[phSize] || 'text-4xl')} style={{ fontFamily: 'var(--font-heading, serif)', color: 'hsl(var(--foreground))' }}>
+                        <h1 className={cn("font-bold break-words", phSizeClass[phSize] || 'text-4xl')} style={{ fontFamily: 'var(--font-heading, serif)', color: 'hsl(var(--foreground))' }}>
                             {(props.title as string) || 'Page Title'}
                         </h1>
                         {!!props.description && (
                             <p className="mt-3 text-lg text-muted-foreground max-w-2xl" style={{
-                                marginLeft: phAlign === 'center' ? 'auto' : undefined,
-                                marginRight: phAlign === 'center' ? 'auto' : phAlign === 'right' ? '0' : undefined,
+                                marginRight: phAlign === 'center' ? 'auto' : undefined,
+                                marginLeft: phAlign === 'center' || phAlign === 'right' ? 'auto' : undefined,
                             }}>
                                 {props.description as string}
                             </p>

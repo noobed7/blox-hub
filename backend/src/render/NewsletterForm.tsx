@@ -8,6 +8,8 @@ interface NewsletterFormProps {
     placeholder: string;
     buttonText: string;
     i18n?: PublicI18n;
+    /** Colour for the consent line; defaults to the theme's on-primary colour. */
+    textColor?: string;
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -17,7 +19,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * resolved from the host). Includes a hidden honeypot field and shows the same
  * confirmation whether or not the address was already subscribed.
  */
-export const NewsletterForm = ({ placeholder, buttonText, i18n = DEFAULT_I18N }: NewsletterFormProps) => {
+export const NewsletterForm = ({ placeholder, buttonText, i18n = DEFAULT_I18N, textColor }: NewsletterFormProps) => {
     const [email, setEmail] = useState("");
     const [website, setWebsite] = useState("");
     const [submitting, setSubmitting] = useState(false);
@@ -57,7 +59,7 @@ export const NewsletterForm = ({ placeholder, buttonText, i18n = DEFAULT_I18N }:
 
     return (
         <form onSubmit={handleSubmit} noValidate className="relative max-w-md mx-auto">
-            <div className="flex gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row">
                 <Input
                     type="email"
                     name="email"
@@ -90,10 +92,10 @@ export const NewsletterForm = ({ placeholder, buttonText, i18n = DEFAULT_I18N }:
                 />
             </div>
             <div role="status" aria-live="polite" className="mt-3 text-sm">
-                {error && <p style={{ color: "#fecaca" }}>{error}</p>}
-                {notice && <p style={{ color: "#bbf7d0" }}>{notice}</p>}
+                {error && <p className="rounded-md bg-background px-3 py-2 text-destructive">{error}</p>}
+                {notice && <p className="rounded-md bg-background px-3 py-2 text-green-700">{notice}</p>}
             </div>
-            <p className="mt-2 text-xs opacity-70" style={{ color: "hsl(var(--primary-foreground, var(--background)))" }}>
+            <p className="mt-2 text-xs opacity-70" style={{ color: textColor ?? "hsl(var(--primary-foreground, var(--background)))" }}>
                 {t(i18n, "newsletterConsent")}
             </p>
         </form>

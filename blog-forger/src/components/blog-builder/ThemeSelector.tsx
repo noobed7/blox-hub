@@ -102,13 +102,14 @@ interface ThemeSelectorProps {
 
 export const ThemeSelector = ({ selectedTheme, onSelect }: ThemeSelectorProps) => {
   return (
-    <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+    <div className="grid grid-cols-2 gap-3">
       {themes.map((theme) => (
         <button
+          type="button"
           key={theme.id}
           onClick={() => onSelect(theme)}
           className={cn(
-            "relative p-3 rounded-lg border-2 transition-all text-left",
+            "relative p-3 min-h-14 rounded-lg border-2 transition-all text-left",
             selectedTheme === theme.id
               ? "border-primary bg-primary/5"
               : "border-border hover:border-primary/50"

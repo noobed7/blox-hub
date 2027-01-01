@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { ComponentType } from "./types";
 import { cn } from "@/lib/utils";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 interface ComponentItemProps {
   type: ComponentType;
@@ -38,7 +39,14 @@ interface ComponentItemProps {
   description: string;
 }
 
-const DraggableComponent = ({ type, label, icon, description }: ComponentItemProps) => {
+const DraggableComponent = ({
+  type,
+  label,
+  icon,
+  description,
+  onAdd,
+  canDrag,
+}: ComponentItemProps & { onAdd?: (type: ComponentType) => void; canDrag: boolean }) => {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `palette-${type}`,
     data: { type, isNew: true },
@@ -50,12 +58,23 @@ const DraggableComponent = ({ type, label, icon, description }: ComponentItemPro
   return (
     <div
       ref={setNodeRef}
-      style={{ touchAction: "none" }}
-      {...listeners}
+      // Only block touch scrolling when drag is enabled (desktop). On touch
+      // devices the list must scroll, and tapping adds the block.
+      style={canDrag ? { touchAction: "none" } : undefined}
+      {...(canDrag ? listeners : {})}
       {...attributes}
+      role="button"
+      onClick={() => onAdd?.(type)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onAdd?.(type);
+        }
+      }}
       className={cn(
-        "flex items-center gap-3 p-3 rounded-lg border border-border/50 bg-card",
-        "hover:border-primary/50 hover:bg-accent/50 cursor-grab transition-colors",
+        "flex items-center gap-3 p-3 min-h-14 rounded-lg border border-border/50 bg-card",
+        "hover:border-primary/50 hover:bg-accent/50 active:bg-accent transition-colors",
+        canDrag ? "cursor-grab" : "cursor-pointer",
         isDragging && "opacity-40"
       )}
     >
@@ -120,9 +139,12 @@ export const getComponentMeta = (type: ComponentType) =>
 
 interface ComponentPaletteProps {
   searchQuery: string;
+  /** Called when a component is tapped/clicked (adds it to the page). */
+  onAdd?: (type: ComponentType) => void;
 }
 
-export const ComponentPalette = ({ searchQuery }: ComponentPaletteProps) => {
+export const ComponentPalette = ({ searchQuery, onAdd }: ComponentPaletteProps) => {
+  const canDrag = useMediaQuery("(min-width: 1024px)");
   const filteredComponents = components.filter(
     c => c.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
          c.description.toLowerCase().includes(searchQuery.toLowerCase())
@@ -131,7 +153,7 @@ export const ComponentPalette = ({ searchQuery }: ComponentPaletteProps) => {
   return (
     <div className="space-y-2">
       {filteredComponents.map((component) => (
-        <DraggableComponent key={component.type} {...component} />
+        <DraggableComponent key={component.type} {...component} onAdd={onAdd} canDrag={canDrag} />
       ))}
       {filteredComponents.length === 0 && (
         <p className="text-sm text-muted-foreground text-center py-4">

@@ -78,32 +78,26 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       ],
     },
     fields: [
-      { key: "title", label: "Site title", control: "text" },
+      { key: "title", label: "Blog name", control: "text" },
       { key: "logo", label: "Logo", control: "image" },
       { key: "titleSize", label: "Title size", control: "select", options: TITLE_SIZE },
       { key: "titleFont", label: "Title font", control: "select", options: FONT_FAMILY },
       { key: "titleColor", label: "Title color", control: "color" },
-      { key: "titleAlign", label: "Title align", control: "select", options: ALIGN },
+      { key: "titleAlign", label: "Name position", control: "select", options: ALIGN },
       { key: "logoSize", label: "Logo size", control: "select", options: [
         { label: "Small", value: "sm" }, { label: "Medium", value: "md" }, { label: "Large", value: "lg" }, { label: "XL", value: "xl" },
       ] },
-      { key: "logoSpacing", label: "Logo spacing", control: "select", options: [
-        { label: "Tight", value: "tight" }, { label: "Normal", value: "normal" }, { label: "Relaxed", value: "relaxed" }, { label: "Loose", value: "loose" },
-      ] },
-      { key: "leftWidth", label: "Left width %", control: "slider", min: 0, max: 100, step: 5, group: "Layout" },
-      { key: "centerWidth", label: "Center width %", control: "slider", min: 0, max: 100, step: 5, group: "Layout" },
-      { key: "rightWidth", label: "Right width %", control: "slider", min: 0, max: 100, step: 5, group: "Layout" },
       { key: "backgroundColor", label: "Background", control: "color" },
-      { key: "showMenu", label: "Show menu", control: "switch", group: "Layout" },
+      { key: "showMenu", label: "Show menu button", control: "switch", group: "Layout" },
       { key: "showSearch", label: "Show search", control: "switch", group: "Layout" },
-      { key: "sticky", label: "Sticky header", control: "switch", group: "Layout" },
+      { key: "sticky", label: "Keep header visible when scrolling", control: "switch", group: "Layout" },
       {
         key: "navItems", label: "Menu items", control: "list", addLabel: "Add item",
         newItem: linkItem,
         itemLabel: (item) => (item.label as string) || "Item",
         itemFields: [
-          { key: "label", label: "Label", control: "text" },
-          { key: "link", label: "Link", control: "text" },
+          { key: "label", label: "Text", control: "text" },
+          { key: "link", label: "Page address", control: "text", placeholder: "/recipes or https://..." },
         ],
       },
     ],
@@ -124,7 +118,7 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       { key: "title", label: "Title", control: "text" },
       { key: "subtitle", label: "Subtitle", control: "textarea" },
       { key: "backgroundImage", label: "Background image", control: "image" },
-      { key: "overlayOpacity", label: "Overlay opacity", control: "slider", min: 0, max: 1, step: 0.05 },
+      { key: "overlayOpacity", label: "Fade background image", control: "slider", min: 0, max: 1, step: 0.05 },
       { key: "alignment", label: "Alignment", control: "select", options: ALIGN },
       { key: "showSearch", label: "Show search", control: "switch" },
     ],
@@ -144,16 +138,16 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       alignment: "left",
     },
     fields: [
-      { key: "style", label: "Orientation", control: "select", options: [
-        { label: "Horizontal", value: "horizontal" }, { label: "Vertical", value: "vertical" },
+      { key: "style", label: "Direction", control: "select", options: [
+        { label: "In a row", value: "horizontal" }, { label: "In a column", value: "vertical" },
       ] },
       { key: "alignment", label: "Alignment", control: "select", options: ALIGN },
       {
         key: "items", label: "Links", control: "list", addLabel: "Add link", newItem: linkItem,
         itemLabel: (item) => (item.label as string) || "Link",
         itemFields: [
-          { key: "label", label: "Label", control: "text" },
-          { key: "link", label: "Link", control: "text" },
+          { key: "label", label: "Text", control: "text" },
+          { key: "link", label: "Page address", control: "text", placeholder: "/recipes or https://..." },
         ],
       },
     ],
@@ -169,10 +163,10 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
     },
     fields: [
       { key: "content", label: "Content", control: "richtext" },
-      { key: "fontSize", label: "Font size", control: "select", options: [
+      { key: "fontSize", label: "Text size", control: "select", options: [
         { label: "Small", value: "small" }, { label: "Medium", value: "medium" }, { label: "Large", value: "large" },
       ] },
-      { key: "maxWidth", label: "Max width", control: "select", options: [
+      { key: "maxWidth", label: "Width", control: "select", options: [
         { label: "Full", value: "full" }, { label: "Medium", value: "medium" }, { label: "Narrow", value: "narrow" },
       ] },
     ],
@@ -184,7 +178,7 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
     defaults: { src: "", alt: "", caption: "", size: "medium", alignment: "left" },
     fields: [
       { key: "src", label: "Image", control: "image" },
-      { key: "alt", label: "Alt text", control: "text" },
+      { key: "alt", label: "Image description", control: "text", help: "Read aloud for people who cannot see the photo" },
       { key: "caption", label: "Caption", control: "text" },
       { key: "size", label: "Size", control: "select", options: [
         { label: "Small", value: "small" }, { label: "Medium", value: "medium" }, { label: "Large", value: "large" }, { label: "Full", value: "full" },
@@ -208,15 +202,15 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
     },
     fields: [
       { key: "columns", label: "Columns", control: "select", options: COLUMNS_2_4 },
-      { key: "showOverlay", label: "Show overlay", control: "switch" },
+      { key: "showOverlay", label: "Show labels on photos", control: "switch" },
       {
         key: "images", label: "Images", control: "list", addLabel: "Add image",
         newItem: () => ({ src: "", alt: "", category: "" }),
         itemLabel: (item) => (item.category as string) || (item.alt as string) || "Image",
         itemFields: [
           { key: "src", label: "Image", control: "image" },
-          { key: "alt", label: "Alt text", control: "text" },
-          { key: "category", label: "Label", control: "text" },
+          { key: "alt", label: "Image description", control: "text" },
+          { key: "category", label: "Label on photo", control: "text" },
         ],
       },
     ],
@@ -361,7 +355,7 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
     },
     fields: [
       { key: "title", label: "Title", control: "text" },
-      { key: "maxItems", label: "Max items", control: "slider", min: 1, max: 10, step: 1 },
+      { key: "maxItems", label: "How many to show", control: "slider", min: 1, max: 10, step: 1 },
       { key: "showThumbnails", label: "Show thumbnails", control: "switch" },
       {
         key: "recipes", label: "Recipes", control: "list", addLabel: "Add recipe",
@@ -397,8 +391,8 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
         key: "links", label: "Links", control: "list", addLabel: "Add link", newItem: linkItem,
         itemLabel: (item) => (item.label as string) || "Link",
         itemFields: [
-          { key: "label", label: "Label", control: "text" },
-          { key: "link", label: "Link", control: "text" },
+          { key: "label", label: "Text", control: "text" },
+          { key: "link", label: "Page address", control: "text", placeholder: "/recipes or https://..." },
         ],
       },
       { key: "showAbout", label: "Show about block", control: "switch", group: "About" },
@@ -475,8 +469,8 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       { key: "name", label: "Name", control: "text" },
       { key: "bio", label: "Bio", control: "textarea" },
       { key: "image", label: "Image", control: "image" },
-      { key: "layout", label: "Layout", control: "select", options: [
-        { label: "Horizontal", value: "horizontal" }, { label: "Vertical", value: "vertical" }, { label: "Responsive", value: "responsive" },
+      { key: "layout", label: "Photo position", control: "select", options: [
+        { label: "Beside the text", value: "horizontal" }, { label: "Above the text", value: "vertical" }, { label: "Automatic (above on phones)", value: "responsive" },
       ] },
       { key: "imageSize", label: "Image size", control: "select", options: [
         { label: "Small", value: "sm" }, { label: "Medium", value: "md" }, { label: "Large", value: "lg" }, { label: "XL", value: "xl" },
@@ -486,24 +480,13 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       ] },
       { key: "alignment", label: "Alignment", control: "select", options: ALIGN },
       { key: "backgroundColor", label: "Background", control: "color" },
-      { key: "nameSize", label: "Name size", control: "select", options: TITLE_SIZE.slice(0, 5) },
-      { key: "nameColor", label: "Name color", control: "color" },
-      { key: "bioSize", label: "Bio size", control: "select", options: [
-        { label: "XS", value: "xs" }, { label: "Small", value: "sm" }, { label: "Base", value: "base" }, { label: "Large", value: "lg" },
-      ] },
-      { key: "bioColor", label: "Bio color", control: "color" },
-      { key: "padding", label: "Padding", control: "select", options: [
-        { label: "None", value: "none" }, { label: "Small", value: "sm" }, { label: "Medium", value: "md" }, { label: "Large", value: "lg" }, { label: "XL", value: "xl" },
-      ] },
-      { key: "showBorder", label: "Show border", control: "switch" },
-      { key: "borderColor", label: "Border color", control: "color" },
       {
         key: "socialLinks", label: "Social links", control: "list", addLabel: "Add social link",
         newItem: () => ({ platform: "Instagram", url: "" }),
         itemLabel: (item) => (item.platform as string) || "Social",
         itemFields: [
           { key: "platform", label: "Platform", control: "select", options: SOCIAL_PLATFORMS },
-          { key: "url", label: "URL", control: "text" },
+          { key: "url", label: "Address", control: "text", placeholder: "https://instagram.com/..." },
         ],
       },
     ],
@@ -545,7 +528,7 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
         itemLabel: (item) => (item.platform as string) || "Link",
         itemFields: [
           { key: "platform", label: "Platform", control: "select", options: SOCIAL_PLATFORMS },
-          { key: "url", label: "URL", control: "text" },
+          { key: "url", label: "Address", control: "text", placeholder: "https://instagram.com/..." },
         ],
       },
     ],
@@ -567,17 +550,6 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
     fields: [
       { key: "title", label: "Heading", control: "text" },
       { key: "showAvatar", label: "Show avatar", control: "switch" },
-      { key: "allowReplies", label: "Allow replies", control: "switch" },
-      {
-        key: "comments", label: "Comments", control: "list", addLabel: "Add comment",
-        newItem: () => ({ author: "New user", timeAgo: "just now", content: "" }),
-        itemLabel: (item) => (item.author as string) || "Comment",
-        itemFields: [
-          { key: "author", label: "Author", control: "text" },
-          { key: "timeAgo", label: "Time", control: "text" },
-          { key: "content", label: "Content", control: "textarea" },
-        ],
-      },
     ],
   },
 
@@ -630,7 +602,7 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
         itemLabel: (item) => (item.platform as string) || "Social",
         itemFields: [
           { key: "platform", label: "Platform", control: "select", options: SOCIAL_PLATFORMS },
-          { key: "url", label: "URL", control: "text" },
+          { key: "url", label: "Address", control: "text", placeholder: "https://instagram.com/..." },
         ],
       },
       { key: "showNavigation", label: "Show navigation", control: "switch" },
@@ -638,8 +610,8 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
         key: "navItems", label: "Navigation", control: "list", addLabel: "Add link", newItem: linkItem,
         itemLabel: (item) => (item.label as string) || "Link",
         itemFields: [
-          { key: "label", label: "Label", control: "text" },
-          { key: "link", label: "Link", control: "text" },
+          { key: "label", label: "Text", control: "text" },
+          { key: "link", label: "Page address", control: "text", placeholder: "/recipes or https://..." },
         ],
       },
     ],
@@ -658,11 +630,11 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
     },
     fields: [
       { key: "text", label: "Text", control: "text" },
-      { key: "linkText", label: "Link text", control: "text" },
-      { key: "linkUrl", label: "Link URL", control: "text" },
+      { key: "linkText", label: "Link text (leave empty for no link)", control: "text" },
+      { key: "linkUrl", label: "Link address", control: "text", placeholder: "/recipes or https://..." },
       { key: "backgroundColor", label: "Background", control: "color" },
       { key: "textColor", label: "Text color", control: "color" },
-      { key: "showIcon", label: "Show icon", control: "switch" },
+      { key: "showIcon", label: "Show megaphone icon", control: "switch" },
     ],
   },
 
@@ -693,8 +665,8 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
         key: "tags", label: "Tags", control: "list", addLabel: "Add tag", newItem: linkItem,
         itemLabel: (item) => (item.label as string) || "Tag",
         itemFields: [
-          { key: "label", label: "Label", control: "text" },
-          { key: "link", label: "Link", control: "text" },
+          { key: "label", label: "Text", control: "text" },
+          { key: "link", label: "Page address", control: "text", placeholder: "/recipes or https://..." },
         ],
       },
     ],
@@ -747,12 +719,8 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
     defaults: { currentPage: 1, totalPages: 10, style: "numbers", showPageNumbers: true, maxVisiblePages: 5 },
     fields: [
       { key: "style", label: "Style", control: "select", options: [
-        { label: "Numbers", value: "numbers" }, { label: "Prev / Next", value: "prev-next" }, { label: "Load more", value: "load-more" },
+        { label: "Page numbers", value: "numbers" }, { label: "Previous / Next", value: "prev-next" }, { label: "Load more", value: "load-more" },
       ] },
-      { key: "currentPage", label: "Current page", control: "number", min: 1 },
-      { key: "totalPages", label: "Total pages", control: "number", min: 1 },
-      { key: "maxVisiblePages", label: "Max visible", control: "slider", min: 1, max: 10, step: 1 },
-      { key: "showPageNumbers", label: "Show page numbers", control: "switch" },
     ],
   },
 
@@ -761,10 +729,9 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
     group: "Layout",
     defaults: { leftWidth: 70, rightWidth: 30, gap: 40, reverseOnMobile: false, leftContent: [], rightContent: [] },
     fields: [
-      { key: "leftWidth", label: "Left width %", control: "slider", min: 10, max: 90, step: 5 },
-      { key: "rightWidth", label: "Right width %", control: "slider", min: 10, max: 90, step: 5 },
-      { key: "gap", label: "Gap", control: "slider", min: 0, max: 96, step: 4, unit: "px" },
-      { key: "reverseOnMobile", label: "Reverse on mobile", control: "switch" },
+      { key: "leftWidth", label: "Left column width (right gets the rest)", control: "slider", min: 10, max: 90, step: 5, unit: "%" },
+      { key: "gap", label: "Space between columns", control: "slider", min: 0, max: 96, step: 4, unit: "px" },
+      { key: "reverseOnMobile", label: "Show right column first on phones", control: "switch" },
     ],
   },
 

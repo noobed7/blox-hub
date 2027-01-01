@@ -5,25 +5,18 @@ import { categoryRepository } from "@/repository/categoryRepository";
 import { pageRepository } from "@/repository/pageRepository";
 import { ENTRY_STATUS } from "@/constants/entryStatus";
 import { resolveHostClient } from "./public-page-loader";
+import { type DataContext, type QueryResultView } from "@/render/schema";
 import {
-    getBinding,
-    isQueryComponent,
-    type DataContext,
-    type DataCategoryView,
-    type DataEntryView,
-    type QueryResultView,
-} from "@/render/schema";
+    buildEntryCategories,
+    imageFieldOf,
+    resolveQueryResults,
+    toCategoryView,
+    toEntryView,
+    type CategoryRow,
+    type CollectionRow,
+    type EntryRow,
+} from "./public-query-results";
 import type { BlogComponent } from "@/render/types";
-
-type CollectionRow = NonNullable<
-    Awaited<ReturnType<typeof collectionRepository.getBySlug>>
->;
-type CategoryRow = NonNullable<
-    Awaited<ReturnType<typeof categoryRepository.getBySlug>>
->;
-type EntryRow = Awaited<
-    ReturnType<typeof entryRepository.listByCollection>
->["rows"][number];
 
 // --- cached primitives (deduped within one request) ---
 
@@ -37,47 +30,6 @@ const loadCollectionBySlug = cache(
         return all.find((c) => c.slug === slug);
     }
 );
-
-/** First image-type field key for a collection, used to map entry images into
- *  card/list components (falls back to the conventional "image" key). */
-const imageFieldOf = (collection: CollectionRow): string => {
-    const fields =
-        (collection.fields as { key: string; type: string }[] | null) ?? [];
-    return fields.find((f) => f.type === "image")?.key ?? "image";
-};
-
-const entryUrl = (collection: CollectionRow, slug: string) =>
-    `/${collection.basePath}/${slug}`;
-
-const categoryUrl = (collection: CollectionRow, slug: string) =>
-    `/${collection.basePath}/${collection.categoryBasePath}/${slug}`;
-
-const toCategoryView = (
-    collection: CollectionRow,
-    row: CategoryRow
-): DataCategoryView => ({
-    id: row.id,
-    slug: row.slug,
-    name: row.name,
-    description: row.description,
-    image: row.image,
-    url: categoryUrl(collection, row.slug),
-});
-
-const toEntryView = (
-    collection: CollectionRow,
-    row: EntryRow,
-    categories: { id: string; slug: string; name: string }[]
-): DataEntryView => ({
-    id: row.id,
-    slug: row.slug,
-    title: row.title,
-    excerpt: row.excerpt,
-    data: (row.data as Record<string, unknown>) ?? {},
-    categories,
-    publishedOn: row.publishedOn ? row.publishedOn.toISOString() : null,
-    url: entryUrl(collection, row.slug),
-});
 
 // --- route resolution ---
 
@@ -195,19 +147,6 @@ export const resolvePublicRoute = cache(
 
 // --- data context (query prefetch) ---
 
-const flatten = (components: BlogComponent[]): BlogComponent[] => {
-    const out: BlogComponent[] = [];
-    for (const c of components) {
-        out.push(c);
-        const props = c.props as Record<string, unknown>;
-        const left = props?.leftContent as BlogComponent[] | undefined;
-        const right = props?.rightContent as BlogComponent[] | undefined;
-        if (Array.isArray(left)) out.push(...flatten(left));
-        if (Array.isArray(right)) out.push(...flatten(right));
-    }
-    return out;
-};
-
 type BuildBase = {
     collection?: CollectionRow;
     category?: CategoryRow;
@@ -216,39 +155,6 @@ type BuildBase = {
     /** When true, query components without an explicit binding resolve against
      *  the current collection (used for archive/category templates). */
     implicitQuery: boolean;
-};
-
-// Matches nothing, so an unknown category slug yields an empty list.
-const NO_CATEGORY = "00000000-0000-0000-0000-000000000000";
-
-const resolveCategoryId = async (slug: string, clientGuid: string, collectionId: string) => {
-    const category =
-        (await categoryRepository.getBySlug(slug, clientGuid, collectionId)) ??
-        (await categoryRepository.getBySlug(slug, clientGuid, null));
-    return category?.id ?? NO_CATEGORY;
-};
-
-const buildEntryCategories = async (
-    clientGuid: string,
-    collection: CollectionRow,
-    entries: EntryRow[]
-): Promise<Map<string, { id: string; slug: string; name: string }[]>> => {
-    const map = await entryRepository.getCategoryIdsForEntries(entries.map((e) => e.id));
-    // All tenant categories, so global ones attached to an entry still show.
-    const allCats = await categoryRepository.list(clientGuid);
-    const byId = new Map(allCats.map((c) => [c.id, c]));
-    const result = new Map<string, { id: string; slug: string; name: string }[]>();
-    for (const entry of entries) {
-        const ids = map.get(entry.id) ?? [];
-        result.set(
-            entry.id,
-            ids
-                .map((id) => byId.get(id))
-                .filter((c): c is CategoryRow => Boolean(c))
-                .map((c) => ({ id: c.id, slug: c.slug, name: c.name }))
-        );
-    }
-    return result;
 };
 
 export const buildDataContext = async (
@@ -275,7 +181,7 @@ export const buildDataContext = async (
                   base.collection!,
                   base.entry,
                   (
-                      await buildEntryCategories(clientGuid!, base.collection!, [base.entry])
+                      await buildEntryCategories(clientGuid!, [base.entry])
                   ).get(base.entry.id) ?? []
               )
             : undefined,
@@ -285,155 +191,11 @@ export const buildDataContext = async (
 
     if (!clientGuid) return ctx;
 
-    const queryComponents = flatten(components).filter((c) =>
-        isQueryComponent(c.type)
+    const collections = await loadCollections(clientGuid);
+    Object.assign(
+        results,
+        await resolveQueryResults(clientGuid, components, base, collections)
     );
-
-    // A pagination control can be linked to a list/grid; that list must then
-    // paginate (offset by page) so navigating pages reveals more items.
-    const paginationTargets = new Set<string>();
-    for (const component of queryComponents) {
-        if (component.type !== "pagination") continue;
-        const b = getBinding(component.props as Record<string, unknown>);
-        const targetId = b?.mode === "query" ? b.query?.target : undefined;
-        if (targetId) paginationTargets.add(targetId);
-    }
-
-    // First pass: resolve list/grid/category components (skip pagination).
-    for (const component of queryComponents) {
-        if (component.type === "pagination") continue;
-        const binding = getBinding(component.props as Record<string, unknown>);
-        const isExplicit = binding?.mode === "query";
-        if (!isExplicit && !base.implicitQuery) continue;
-
-        const q = (isExplicit ? binding?.query : undefined) ?? {};
-
-        const targetCollection = q.collection
-            ? await loadCollectionBySlug(clientGuid, q.collection)
-            : base.collection;
-        if (!targetCollection) continue;
-
-        const limit = q.limit && q.limit > 0 ? Math.min(q.limit, 100) : 12;
-        const type = component.type;
-
-        // Category components: list the collection's categories.
-        if (type === "category-cards" || type === "category-tags") {
-            const cats = await categoryRepository.list(clientGuid, targetCollection.id);
-            results[component.id] = {
-                entries: [],
-                categories: cats.map((c) => toCategoryView(targetCollection, c)),
-                page: 1,
-                totalPages: 1,
-                total: cats.length,
-                basePath: targetCollection.basePath,
-                categoryBasePath: targetCollection.categoryBasePath,
-            };
-            continue;
-        }
-
-        // Resolve category filter.
-        let categoryId: string | undefined;
-        const catFilter = q.category;
-        if (catFilter === "current") {
-            categoryId = base.category?.id;
-        } else if (typeof catFilter === "string" && catFilter) {
-            categoryId = await resolveCategoryId(catFilter, clientGuid, targetCollection.id);
-        }
-
-        const paginate =
-            Boolean(q.paginate) || paginationTargets.has(component.id);
-        const offset = paginate ? (base.pageNum - 1) * limit : 0;
-
-        const { rows, total } = await entryRepository.listByCollection(
-            clientGuid,
-            targetCollection.id,
-            {
-                status: ENTRY_STATUS.PUBLISHED,
-                categoryId,
-                limit,
-                offset,
-                orderBy: q.orderBy ?? "publishedOn",
-                order: q.order ?? "desc",
-            }
-        );
-
-        const catMap = await buildEntryCategories(clientGuid, targetCollection, rows);
-
-        results[component.id] = {
-            entries: rows.map((r) => toEntryView(targetCollection, r, catMap.get(r.id) ?? [])),
-            categories: [],
-            page: base.pageNum,
-            totalPages: Math.max(1, Math.ceil(total / limit)),
-            total,
-            basePath: targetCollection.basePath,
-            categoryBasePath: targetCollection.categoryBasePath,
-            imageField: imageFieldOf(targetCollection),
-        };
-    }
-
-    // Second pass: pagination controls. Prefer mirroring a linked list's
-    // totals; otherwise fall back to the pagination's own query.
-    for (const component of queryComponents) {
-        if (component.type !== "pagination") continue;
-        const binding = getBinding(component.props as Record<string, unknown>);
-        const isExplicit = binding?.mode === "query";
-        if (!isExplicit && !base.implicitQuery) continue;
-
-        const q = (isExplicit ? binding?.query : undefined) ?? {};
-
-        // Linked to another component -> reuse its computed totals.
-        if (q.target && results[q.target]) {
-            const tgt = results[q.target];
-            results[component.id] = {
-                entries: [],
-                categories: [],
-                page: base.pageNum,
-                totalPages: tgt.totalPages,
-                total: tgt.total,
-                basePath: tgt.basePath,
-                categoryBasePath: tgt.categoryBasePath,
-            };
-            continue;
-        }
-
-        // Fallback: compute page count from the pagination's own collection.
-        const targetCollection = q.collection
-            ? await loadCollectionBySlug(clientGuid, q.collection)
-            : base.collection;
-        if (!targetCollection) continue;
-
-        const limit = q.limit && q.limit > 0 ? Math.min(q.limit, 100) : 12;
-        let categoryId: string | undefined;
-        const catFilter = q.category;
-        if (catFilter === "current") {
-            categoryId = base.category?.id;
-        } else if (typeof catFilter === "string" && catFilter) {
-            categoryId = await resolveCategoryId(catFilter, clientGuid, targetCollection.id);
-        }
-
-        const { total } = await entryRepository.listByCollection(
-            clientGuid,
-            targetCollection.id,
-            {
-                status: ENTRY_STATUS.PUBLISHED,
-                categoryId,
-                limit,
-                offset: 0,
-                orderBy: q.orderBy ?? "publishedOn",
-                order: q.order ?? "desc",
-            }
-        );
-
-        results[component.id] = {
-            entries: [],
-            categories: [],
-            page: base.pageNum,
-            totalPages: Math.max(1, Math.ceil(total / limit)),
-            total,
-            basePath: targetCollection.basePath,
-            categoryBasePath: targetCollection.categoryBasePath,
-        };
-    }
 
     return ctx;
 };

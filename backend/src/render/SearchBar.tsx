@@ -9,16 +9,18 @@ import { t, type PublicI18n } from "./i18n";
 interface SearchBarProps {
     placeholder?: string;
     style?: string;
+    /** Drop the outer padding/centering (when placed inside another block). */
+    bare?: boolean;
     i18n?: PublicI18n;
 }
 
 /** Inline search block with a live results dropdown. */
-export const SearchBar = ({ placeholder, style, i18n }: SearchBarProps) => {
+export const SearchBar = ({ placeholder, style, bare, i18n }: SearchBarProps) => {
     const [query, setQuery] = useState("");
     const { results, state, term } = useSiteSearch(query);
 
     return (
-        <div className="p-4 max-w-md mx-auto">
+        <div className={bare ? "" : "p-4 max-w-md mx-auto"}>
             <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -28,7 +30,7 @@ export const SearchBar = ({ placeholder, style, i18n }: SearchBarProps) => {
                     placeholder={placeholder || t(i18n, "searchPlaceholder")}
                     maxLength={100}
                     className={cn(
-                        "pl-10",
+                        "pl-10 h-11 text-base",
                         style === "rounded" && "rounded-full",
                         style === "boxed" && "rounded-none"
                     )}

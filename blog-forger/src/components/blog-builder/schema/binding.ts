@@ -272,6 +272,22 @@ export function applyBinding(
     ctx: DataContext | undefined
 ): Record<string, unknown> {
     const binding = getBinding(component.props);
+
+    // Post meta fills itself from the entry being shown, with no setup needed
+    // (unless it was explicitly set to static).
+    if (component.type === "post-meta" && ctx?.entry && binding?.mode !== "static") {
+        const meta = { ...component.props };
+        const first = ctx.entry.categories[0];
+        if (ctx.entry.publishedOn) meta.date = formatEntryDate(ctx.entry.publishedOn);
+        if (first) {
+            meta.category = first.name;
+            if (ctx.collection?.basePath && ctx.collection.categoryBasePath) {
+                meta.categoryLink = `/${ctx.collection.basePath}/${ctx.collection.categoryBasePath}/${first.slug}`;
+            }
+        }
+        return meta;
+    }
+
     if (!binding || binding.mode === "static" || !ctx) {
         return component.props;
     }

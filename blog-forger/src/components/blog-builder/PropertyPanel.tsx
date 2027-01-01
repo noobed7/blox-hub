@@ -44,6 +44,8 @@ export interface BindingContext {
   currentCollectionSlug?: string;
   /** List/grid components on this page that a pagination control can drive. */
   paginatable: { id: string; label: string }[];
+  /** Categories of the preview collection, for the "one chosen category" picker. */
+  categories?: { slug: string; name: string }[];
 }
 
 interface PropertyPanelProps {
@@ -51,6 +53,8 @@ interface PropertyPanelProps {
   onUpdate: (id: string, props: Record<string, unknown>) => void;
   onDelete: (id: string) => void;
   bindingContext?: BindingContext;
+  /** Mobile drawer only: shows a "Done" button that closes the drawer. */
+  onDone?: () => void;
 }
 
 const SectionLabel = ({ label }: { label: string }) => (
@@ -84,6 +88,7 @@ export const PropertyPanel = ({
   onUpdate,
   onDelete,
   bindingContext,
+  onDone,
 }: PropertyPanelProps) => {
   const [showMediaPicker, setShowMediaPicker] = useState(false);
   const [mediaTarget, setMediaTarget] = useState<string>("");
@@ -123,6 +128,7 @@ export const PropertyPanel = ({
               placeholder={field.placeholder}
               onChange={(e) => setPath(path, e.target.value)}
             />
+            {field.help && <p className="text-xs text-muted-foreground">{field.help}</p>}
           </div>
         );
 
@@ -262,29 +268,51 @@ export const PropertyPanel = ({
         return (
           <div className="space-y-2" key={path}>
             <Label>{field.label}</Label>
-            <div className="flex gap-2">
-              <Input
-                value={(value as string) ?? ""}
-                placeholder="Image URL"
-                onChange={(e) => setPath(path, e.target.value)}
-                className="flex-1"
-              />
-              <Button variant="outline" size="icon" onClick={() => openMedia(path)}>
-                <ImageIcon className="h-4 w-4" />
-              </Button>
-            </div>
             {value ? (
               <img
                 src={value as string}
                 alt=""
-                className="w-full h-24 object-cover rounded-md border"
+                className="w-full h-32 object-cover rounded-md border"
               />
             ) : null}
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="flex-1 h-11"
+                onClick={() => openMedia(path)}
+              >
+                <ImageIcon className="h-4 w-4 mr-2" />
+                {value ? "Change image" : "Choose image"}
+              </Button>
+              {value ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="h-11 w-11 p-0 text-destructive"
+                  aria-label="Remove image"
+                  onClick={() => setPath(path, "")}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              ) : null}
+            </div>
+            <details className="text-xs text-muted-foreground">
+              <summary className="cursor-pointer py-2">Use an image link instead</summary>
+              <Input
+                value={(value as string) ?? ""}
+                placeholder="https://..."
+                onChange={(e) => setPath(path, e.target.value)}
+                className="h-11"
+              />
+            </details>
           </div>
         );
 
       case "list":
-        return <ListEditor key={path} field={field} path={path} />;
+        // Called as a function (not <ListEditor/>) so the list keeps its identity
+        // between renders; otherwise inputs inside lose focus on every keystroke.
+        return <div key={path}>{ListEditor({ field, path })}</div>;
 
       default:
         return null;
@@ -310,7 +338,8 @@ export const PropertyPanel = ({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-7 w-7"
+                    className="h-10 w-10"
+                    aria-label="Move up"
                     disabled={index === 0}
                     onClick={() => {
                       const next = [...items];
@@ -318,12 +347,13 @@ export const PropertyPanel = ({
                       update(next);
                     }}
                   >
-                    <ChevronUp className="h-3.5 w-3.5" />
+                    <ChevronUp className="h-4 w-4" />
                   </Button>
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-7 w-7"
+                    className="h-10 w-10"
+                    aria-label="Move down"
                     disabled={index === items.length - 1}
                     onClick={() => {
                       const next = [...items];
@@ -331,15 +361,16 @@ export const PropertyPanel = ({
                       update(next);
                     }}
                   >
-                    <ChevronDown className="h-3.5 w-3.5" />
+                    <ChevronDown className="h-4 w-4" />
                   </Button>
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-7 w-7 text-destructive"
+                    className="h-10 w-10 text-destructive"
+                    aria-label="Remove"
                     onClick={() => update(items.filter((_, i) => i !== index))}
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
               </div>
@@ -349,8 +380,8 @@ export const PropertyPanel = ({
         </div>
         <Button
           variant="outline"
-          size="sm"
-          className="w-full"
+          size="default"
+          className="w-full h-11"
           onClick={() => update([...items, field.newItem()])}
         >
           <Plus className="h-4 w-4 mr-2" />
@@ -500,53 +531,63 @@ export const PropertyPanel = ({
 
     const isCategoryComponent = type === "category-cards" || type === "category-tags";
     const isPagination = type === "pagination";
+    const isPopular = type === "popular-recipes";
 
-    // Pagination is driven by another list/grid on the page (it pages through
-    // that component's results using the list's own limit).
+    // Pagination pages one list/grid on the page, using that list's own
+    // "How many to show" as the number of items per page.
     if (isPagination) {
       const targets = bindingContext.paginatable;
       return (
         <div className="space-y-3">
           <SectionLabel label="Data source" />
           <div className="space-y-2">
-            <Label>Paginate component</Label>
-            {targets.length === 0 ? (
-              <p className="text-xs text-muted-foreground">
-                Add a list or grid component to this page, then choose it here to
-                page through its results.
-              </p>
-            ) : (
-              <Select
-                value={q.target ?? "__none__"}
-                onValueChange={(v) =>
-                  setBinding(
-                    v === "__none__"
-                      ? undefined
-                      : { mode: "query", query: { target: v } }
-                  )
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select a list" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__none__">None</SelectItem>
-                  {targets.map((t) => (
-                    <SelectItem key={t.id} value={t.id}>
-                      {t.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
+            <Label>Which list does it page?</Label>
+            <Select
+              value={q.target ?? "__auto__"}
+              onValueChange={(v) =>
+                setBinding({
+                  mode: "query",
+                  query: v === "__auto__" ? {} : { target: v },
+                })
+              }
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__auto__">Automatic (first list on the page)</SelectItem>
+                {targets.map((t) => (
+                  <SelectItem key={t.id} value={t.id}>
+                    {t.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <p className="text-xs text-muted-foreground">
-              Pages through the selected list using its <strong>Limit</strong> as
-              the items shown per page.
+              {targets.length === 0
+                ? "Add a recipe grid or list to this page first. "
+                : ""}
+              Pages are hidden on the live site when everything fits on one page.
+              The number of recipes per page is set on the list itself.
             </p>
           </div>
         </div>
       );
     }
+
+    const categoryOptions = bindingContext.categories ?? [];
+    const sortValue =
+      (q.orderBy ?? "publishedOn") === "title"
+        ? (q.order ?? "asc") === "asc" ? "title-asc" : "title-desc"
+        : (q.order ?? "desc") === "desc" ? "new" : "old";
+    const setSort = (v: string) =>
+      setQuery(
+        v === "new"
+          ? { orderBy: "publishedOn", order: "desc" }
+          : v === "old"
+            ? { orderBy: "publishedOn", order: "asc" }
+            : { orderBy: "title", order: v === "title-asc" ? "asc" : "desc" }
+      );
 
     return (
       <div className="space-y-3">
@@ -558,17 +599,7 @@ export const PropertyPanel = ({
             onValueChange={(v) =>
               setBinding(
                 v === "query"
-                  ? {
-                      mode: "query",
-                      query: {
-                        limit: 12,
-                        // Default to a concrete collection off-archive so the
-                        // component resolves without extra setup.
-                        collection: bindingContext.currentCollectionSlug
-                          ? undefined
-                          : bindingContext.collections[0]?.slug,
-                      },
-                    }
+                  ? { mode: "query", query: isCategoryComponent || isPopular ? {} : { limit: 12 } }
                   : undefined
               )
             }
@@ -577,40 +608,42 @@ export const PropertyPanel = ({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="static">Static (authored here)</SelectItem>
-              <SelectItem value="query">Dynamic (from collection)</SelectItem>
+              <SelectItem value="query">Automatic (from my blog)</SelectItem>
+              <SelectItem value="static">Manual (I type the items)</SelectItem>
             </SelectContent>
           </Select>
         </div>
 
         {mode === "query" && (
           <>
-            <div className="space-y-2">
-              <Label>Collection</Label>
-              <Select
-                value={q.collection ?? "__current__"}
-                onValueChange={(v) =>
-                  setQuery({ collection: v === "__current__" ? undefined : v })
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__current__">Current archive</SelectItem>
-                  {bindingContext.collections.map((c) => (
-                    <SelectItem key={c.slug} value={c.slug}>
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            {bindingContext.collections.length > 1 && (
+              <div className="space-y-2">
+                <Label>Take from</Label>
+                <Select
+                  value={q.collection ?? "__current__"}
+                  onValueChange={(v) =>
+                    setQuery({ collection: v === "__current__" ? undefined : v })
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__current__">Automatic</SelectItem>
+                    {bindingContext.collections.map((c) => (
+                      <SelectItem key={c.slug} value={c.slug}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
-            {!isCategoryComponent && !isPagination && (
+            {!isCategoryComponent && (
               <>
                 <div className="space-y-2">
-                  <Label>Category filter</Label>
+                  <Label>Which category</Label>
                   <Select
                     value={
                       q.category === undefined || q.category === null
@@ -620,97 +653,92 @@ export const PropertyPanel = ({
                           : "specific"
                     }
                     onValueChange={(v) =>
-                      setQuery({ category: v === "__none__" ? null : v === "current" ? "current" : "" })
+                      setQuery({
+                        category:
+                          v === "__none__"
+                            ? null
+                            : v === "current"
+                              ? "current"
+                              : categoryOptions[0]?.slug ?? "",
+                      })
                     }
                   >
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="__none__">All entries</SelectItem>
-                      <SelectItem value="current">Current category (archive)</SelectItem>
-                      <SelectItem value="specific">Specific slug…</SelectItem>
+                      <SelectItem value="__none__">All recipes</SelectItem>
+                      <SelectItem value="current">The category of this page</SelectItem>
+                      <SelectItem value="specific">One chosen category</SelectItem>
                     </SelectContent>
                   </Select>
                   {q.category !== undefined &&
                     q.category !== null &&
-                    q.category !== "current" && (
+                    q.category !== "current" &&
+                    (categoryOptions.length > 0 ? (
+                      <Select
+                        value={(q.category as string) || undefined}
+                        onValueChange={(v) => setQuery({ category: v })}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Choose a category" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {categoryOptions.map((c) => (
+                            <SelectItem key={c.slug} value={c.slug}>
+                              {c.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
                       <Input
                         value={q.category as string}
                         placeholder="category-slug"
                         onChange={(e) => setQuery({ category: e.target.value })}
                       />
-                    )}
+                    ))}
                 </div>
 
                 <div className="space-y-2">
-                  <Label>Image field key</Label>
-                  <Input
-                    value={q.imageField ?? ""}
-                    placeholder="image"
-                    onChange={(e) => setQuery({ imageField: e.target.value || undefined })}
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="space-y-2">
-                    <Label>Order by</Label>
-                    <Select
-                      value={q.orderBy ?? "publishedOn"}
-                      onValueChange={(v) => setQuery({ orderBy: v as "publishedOn" | "title" })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="publishedOn">Date</SelectItem>
-                        <SelectItem value="title">Title</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Direction</Label>
-                    <Select
-                      value={q.order ?? "desc"}
-                      onValueChange={(v) => setQuery({ order: v as "asc" | "desc" })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="desc">Newest first</SelectItem>
-                        <SelectItem value="asc">Oldest first</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
+                  <Label>Order</Label>
+                  <Select value={sortValue} onValueChange={setSort}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="new">Newest first</SelectItem>
+                      <SelectItem value="old">Oldest first</SelectItem>
+                      <SelectItem value="title-asc">Title A to Z</SelectItem>
+                      <SelectItem value="title-desc">Title Z to A</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </>
             )}
 
-            {!isPagination && (
+            {!isPopular && (
               <div className="space-y-2">
-                <Label>Limit</Label>
+                <Label>{isCategoryComponent ? "How many to show" : "How many per page"}</Label>
                 <Input
                   type="number"
+                  inputMode="numeric"
                   min={1}
-                  value={q.limit ?? 12}
-                  onChange={(e) => setQuery({ limit: Number(e.target.value) || undefined })}
+                  max={100}
+                  value={q.limit ?? ""}
+                  placeholder={isCategoryComponent ? "All" : "12"}
+                  onChange={(e) => {
+                    const n = Math.floor(Number(e.target.value));
+                    setQuery({ limit: n > 0 ? Math.min(n, 100) : undefined });
+                  }}
                 />
-              </div>
-            )}
-
-            <div className="flex items-center justify-between gap-3 py-1">
-              <div>
-                <Label>Paginate</Label>
                 <p className="text-xs text-muted-foreground">
-                  Split results into pages (drives Pagination).
+                  {isCategoryComponent
+                    ? "Leave empty to show every category."
+                    : "Add a Pagination block below to let visitors see the rest."}
                 </p>
               </div>
-              <Switch
-                checked={!!q.paginate}
-                onCheckedChange={(checked) => setQuery({ paginate: checked })}
-              />
-            </div>
+            )}
           </>
         )}
       </div>
@@ -718,7 +746,14 @@ export const PropertyPanel = ({
   };
 
   const contentFields = schema?.fields ?? [];
-  const allFields: FieldDef[] = [...contentFields, ...STYLE_FIELDS];
+  // In automatic mode the hand-typed item lists are replaced by live data, so
+  // hide them rather than show settings that do nothing.
+  const isAutomatic =
+    isQueryComponent(component.type) && getBinding(component.props)?.mode === "query";
+  const visibleContentFields = isAutomatic
+    ? contentFields.filter((f) => !["tags", "categories", "recipes", "posts"].includes(f.key))
+    : contentFields;
+  const allFields: FieldDef[] = [...visibleContentFields, ...STYLE_FIELDS];
 
   // Preserve first-seen group order.
   const groups: string[] = [];
@@ -729,16 +764,29 @@ export const PropertyPanel = ({
 
   return (
     <div className="h-full flex flex-col">
-      <div className="p-4 border-b border-border flex items-center justify-between">
-        <h3 className="font-semibold text-foreground">
+      <div className="p-3 lg:p-4 border-b border-border flex items-center justify-between gap-2">
+        <h3 className="font-semibold text-foreground truncate">
           {schema?.label ?? component.type}
         </h3>
-        <Button size="sm" variant="destructive" onClick={() => onDelete(component.id)}>
-          <Trash2 className="h-4 w-4" />
-        </Button>
+        <div className="flex items-center gap-2 shrink-0">
+          {onDone && (
+            <Button size="sm" className="h-11 px-4 lg:hidden" onClick={onDone}>
+              Done
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="destructive"
+            className="h-11 w-11 p-0 lg:h-9 lg:w-auto lg:px-3"
+            aria-label="Delete block"
+            onClick={() => onDelete(component.id)}
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
       </div>
       <ScrollArea className="flex-1">
-        <div className="p-4 space-y-5">
+        <div className="p-4 space-y-5 pb-[45vh] lg:pb-4">
           {renderBindingControls()}
           {groups.map((group) => {
             const fields = allFields.filter((f) => (f.group ?? "Content") === group);

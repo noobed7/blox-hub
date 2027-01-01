@@ -24,9 +24,30 @@ import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { StyledBlock } from "./StyledBlock";
+import { SocialIcon } from "./SocialIcon";
 import { mergeWithDefaults, applyBinding, type StyleProps, type DataContext } from "./schema";
 import { Youtube, Linkedin, Link2, Megaphone, Calendar } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { Image as ImageIcon } from "lucide-react";
+
+/** Picks dark or light text so copy stays readable on an author-chosen background colour. */
+const readableOn = (bg?: string): { fg: string; soft: string } | null => {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec((bg ?? '').trim());
+  if (!m) return null;
+  const hex = m[1].length === 3 ? m[1].split('').map((c) => c + c).join('') : m[1];
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const dark = (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.6;
+  return dark ? { fg: '#ffffff', soft: 'rgba(255,255,255,0.8)' } : { fg: '#111111', soft: 'rgba(17,17,17,0.75)' };
+};
+
+/** Empty-image placeholder so the owner sees where a photo will go. */
+const ImagePlaceholder = ({ className, label }: { className?: string; label: string }) => (
+  <div className={cn("flex flex-col items-center justify-center gap-1 bg-muted text-muted-foreground text-xs border border-dashed rounded-lg", className)}>
+    <ImageIcon className="h-6 w-6 opacity-50" />
+    <span>{label}</span>
+  </div>
+);
+
 
 const SOCIAL_ICON_MAP: Record<string, LucideIcon> = {
   Facebook,
@@ -221,14 +242,13 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
           const titleAlign = (props.titleAlign as string) || 'left';
           const logoSize = (props.logoSize as string) || 'md';
           const bgColor = (props.backgroundColor as string) || 'hsl(var(--background))';
-          const headerLeftWidth = (props.leftWidth as number) || 20;
-          const headerCenterWidth = (props.centerWidth as number) || 60;
-          const headerRightWidth = (props.rightWidth as number) || 20;
-          const logoSpacing = (props.logoSpacing as string) || 'normal';
           const showMenu = (props.showMenu as boolean) ?? true;
           const showSearch = (props.showSearch as boolean) ?? true;
           const sticky = (props.sticky as boolean) ?? false;
           const navItems = (props.navItems as { label: string; link: string }[]) || [];
+          const hasMenu = showMenu && navItems.length > 0;
+          // Keep equal-width side slots when the title is centred so it stays centred.
+          const reserveSides = titleAlign === 'center';
           
           const sizeClasses: Record<string, string> = {
             'sm': 'text-sm',
@@ -252,13 +272,6 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
             'xl': 'h-12',
           };
           
-          const spacingClasses: Record<string, string> = {
-            'tight': 'gap-2',
-            'normal': 'gap-3',
-            'relaxed': 'gap-4',
-            'loose': 'gap-6',
-          };
-          
           const alignClasses: Record<string, string> = {
             'left': 'justify-start',
             'center': 'justify-center',
@@ -268,32 +281,30 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
         return (
             <>
               <header 
-                className={cn("flex items-center p-4 border-b relative", sticky && "sticky top-0 z-30")}
+                className={cn("flex items-center gap-2 px-2 py-2 min-h-14 border-b relative", sticky && "sticky top-0 z-30")}
                 style={{ 
                   backgroundColor: bgColor,
             borderColor: 'hsl(var(--border, var(--foreground) / 0.1))',
                 }}
               >
                 {/* Left Section */}
-                <div 
-                  className="flex items-center justify-start min-w-0"
-                  style={{ width: `${headerLeftWidth}%` }}
-                >
-                  {showMenu && navItems.length > 0 && (
+                {(hasMenu || reserveSides) && (
+                <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center">
+                  {hasMenu && (
                     <button 
                       onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                      className="cursor-pointer hover:opacity-70 transition-opacity"
-                      aria-label="Toggle menu"
+                      className="flex h-11 w-11 cursor-pointer items-center justify-center hover:opacity-70 transition-opacity"
+                      aria-label="Open menu"
                     >
                       <Menu className="h-5 w-5" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
                     </button>
                   )}
                 </div>
+                )}
                 
                 {/* Center Section - Logo + Title */}
                 <div 
-                  className={`flex items-center min-w-0 ${spacingClasses[logoSpacing]} ${alignClasses[titleAlign]}`}
-                  style={{ width: `${headerCenterWidth}%` }}
+                  className={`flex flex-1 items-center gap-3 min-w-0 px-2 ${alignClasses[titleAlign]}`}
                 >
                   {props.logo && (
                     <img 
@@ -326,20 +337,19 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                 </div>
                 
                 {/* Right Section */}
-                <div 
-                  className="flex items-center justify-end"
-                  style={{ width: `${headerRightWidth}%` }}
-                >
+                {(showSearch || reserveSides) && (
+                <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center">
                   {showSearch && (
                     <button
                       onClick={() => setSearchOpen(true)}
-                      className="cursor-pointer hover:opacity-70 transition-opacity"
+                      className="flex h-11 w-11 cursor-pointer items-center justify-center hover:opacity-70 transition-opacity"
                       aria-label="Open search"
                     >
                       <Search className="h-5 w-5" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
                     </button>
                   )}
                 </div>
+                )}
               </header>
               
               {/* Mobile Menu Drawer */}
@@ -355,7 +365,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                   
                   {/* Menu Panel */}
                   <div 
-                    className="absolute left-0 top-0 bottom-0 w-80 shadow-2xl animate-in slide-in-from-left duration-300"
+                    className="absolute left-0 top-0 bottom-0 w-80 max-w-[85vw] overflow-y-auto shadow-2xl animate-in slide-in-from-left duration-300"
                     style={{ 
                       backgroundColor: bgColor,
                     }}
@@ -379,7 +389,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                       </span>
                       <button 
                         onClick={() => setMobileMenuOpen(false)}
-                        className="cursor-pointer hover:bg-accent rounded-full p-2 transition-all"
+                        className="flex h-11 w-11 cursor-pointer items-center justify-center hover:bg-accent rounded-full transition-all"
                         aria-label="Close menu"
                       >
                         <X className="h-5 w-5" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
@@ -393,7 +403,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                           <li key={index} className="animate-in fade-in slide-in-from-left duration-300" style={{ animationDelay: `${index * 50}ms` }}>
                             <a
                               href={item.link}
-                              className="block px-4 py-3.5 rounded-lg transition-all hover:bg-accent hover:pl-5 font-medium"
+                              className="flex min-h-12 items-center px-4 py-3 rounded-lg transition-all hover:bg-accent hover:pl-5 font-medium"
                               style={{ 
                                 fontFamily: fontFamilies['body'],
                                 color: 'hsl(var(--foreground))',
@@ -428,7 +438,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
               {/* Search Dialog */}
               {searchOpen && (
                 <div 
-                  className="fixed inset-0 z-50 flex items-start justify-center pt-20"
+                  className="fixed inset-0 z-50 flex items-start justify-center pt-4 sm:pt-20"
                   onClick={() => setSearchOpen(false)}
                 >
                   {/* Backdrop */}
@@ -438,7 +448,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                   
                   {/* Search Panel */}
                   <div 
-                    className="relative w-full max-w-2xl mx-4 shadow-2xl rounded-lg overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+                    className="relative w-full max-w-2xl mx-3 shadow-2xl rounded-lg overflow-hidden animate-in fade-in zoom-in-95 duration-200"
                     style={{ 
                       backgroundColor: bgColor,
                     }}
@@ -466,7 +476,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                       />
                       <button 
                         onClick={() => setSearchOpen(false)}
-                        className="cursor-pointer hover:bg-accent rounded-full p-2 transition-all flex-shrink-0"
+                        className="flex h-11 w-11 cursor-pointer items-center justify-center hover:bg-accent rounded-full transition-all flex-shrink-0"
                         aria-label="Close search"
                       >
                         <X className="h-5 w-5" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
@@ -524,7 +534,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
         const heroBlockAlign = heroAlign === 'left' ? '' : heroAlign === 'right' ? 'ml-auto' : 'mx-auto';
         return (
           <div 
-            className={cn("relative py-16 px-4", heroAlignClass)}
+            className={cn("relative py-12 px-4 md:py-16", heroAlignClass)}
             style={{
               backgroundImage: props.backgroundImage 
                 ? `linear-gradient(to bottom, hsl(var(--primary) / 0.1), hsl(var(--background))), url(${props.backgroundImage})`
@@ -538,27 +548,29 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                 className="absolute inset-0" 
                 style={{ 
                   backgroundColor: 'hsl(var(--background))',
-                  opacity: (props.overlayOpacity as number) || 0.6 
+                  opacity: (props.overlayOpacity as number) ?? 0.6 
                 }}
               />
             )}
             <div className="relative z-10">
-              <h1 className="text-3xl md:text-4xl font-bold mb-4" style={{
+              <h1 className="text-3xl md:text-4xl font-bold mb-4 break-words" style={{
                 fontFamily: 'var(--font-heading, serif)',
                 color: 'hsl(var(--foreground))',
               }}>
-                {(props.title as string) || 'Welcome to Our Blog'}
+                {props.title as string}
               </h1>
-              <p className={cn("text-lg max-w-2xl", heroBlockAlign)} style={{ color: 'hsl(var(--foreground) / 0.7)' }}>
-                {(props.subtitle as string) || 'Discover amazing content and stories'}
-              </p>
+              {!!props.subtitle && (
+                <p className={cn("text-base md:text-lg max-w-2xl", heroBlockAlign)} style={{ color: 'hsl(var(--foreground) / 0.7)' }}>
+                  {props.subtitle as string}
+                </p>
+              )}
               {(props.showSearch as boolean) !== false && (
                 <div className={cn("mt-6 max-w-md", heroBlockAlign)}>
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
                     <Input 
                       placeholder="Search..." 
-                      className="pl-10 backdrop-blur"
+                      className="pl-10 h-11 text-base backdrop-blur"
                       style={{
                         backgroundColor: 'hsl(var(--background) / 0.8)',
                         borderColor: 'hsl(var(--border, var(--foreground) / 0.2))',
@@ -582,7 +594,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
         const navVertical = props.style === 'vertical';
         return (
           <nav className={cn(
-            "flex gap-4 p-4 border-b",
+            "flex gap-x-5 gap-y-0 px-4 py-1 border-b",
             navVertical ? "flex-col" : "flex-wrap",
             props.alignment === 'center' && "justify-center items-center",
             props.alignment === 'right' && "justify-end items-end"
@@ -591,7 +603,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
               <a 
                 key={i} 
                 href={item.link}
-                className="text-sm font-medium uppercase tracking-wide transition-colors"
+                className="inline-flex min-h-11 items-center text-sm font-medium uppercase tracking-wide transition-colors"
                 style={{ 
                   color: 'hsl(var(--foreground) / 0.7)',
                   fontFamily: 'var(--font-body, sans-serif)',
@@ -630,17 +642,28 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
             props.alignment === 'center' && "text-center",
             props.alignment === 'right' && "text-right"
           )}>
-            <img
-              src={(props.src as string) || 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800'}
-              alt={(props.alt as string) || 'Image'}
-              className={cn(
-                "rounded-lg object-cover inline-block max-w-full",
-                props.size === 'small' && "max-w-xs",
-                props.size === 'medium' && "max-w-md",
-                props.size === 'large' && "max-w-2xl",
-                props.size === 'full' && "w-full"
-              )}
-            />
+            {props.src ? (
+              <img
+                src={props.src as string}
+                alt={(props.alt as string) || (props.caption as string) || ''}
+                className={cn(
+                  "rounded-lg h-auto inline-block w-full",
+                  props.size === 'small' && "max-w-xs",
+                  (!props.size || props.size === 'medium') && "max-w-md",
+                  props.size === 'large' && "max-w-2xl"
+                )}
+              />
+            ) : (
+              <ImagePlaceholder
+                label="Choose an image in the side panel (hidden on the live page until set)"
+                className={cn(
+                  "w-full h-40 px-4 text-center",
+                  props.size === 'small' && "max-w-xs",
+                  (!props.size || props.size === 'medium') && "max-w-md",
+                  props.size === 'large' && "max-w-2xl"
+                )}
+              />
+            )}
             {props.caption && (
               <figcaption className="mt-2 text-sm text-muted-foreground">
                 {props.caption as string}
@@ -650,12 +673,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
         );
 
       case 'image-gallery': {
-        const galleryImages = (props.images as { src: string; alt: string; category: string }[]) || [
-          { src: 'https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?w=400', alt: 'Food 1', category: 'Healthy' },
-          { src: 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=400', alt: 'Food 2', category: 'Quick' },
-          { src: 'https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?w=400', alt: 'Food 3', category: 'Dessert' },
-          { src: 'https://images.unsplash.com/photo-1476224203421-9ac39bcb3327?w=400', alt: 'Food 4', category: 'Main' },
-        ];
+        const galleryImages = (props.images as { src: string; alt: string; category: string }[]) || [];
         const columns = (props.columns as number) || 4;
         return (
           <div className={cn(
@@ -666,12 +684,16 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
           )}>
             {galleryImages.map((img, i) => (
               <div key={i} className="relative group overflow-hidden rounded-lg aspect-square">
-                <img
-                  src={img.src}
-                  alt={img.alt}
-                  className="w-full h-full object-cover transition-transform group-hover:scale-105"
-                />
-                {(props.showOverlay as boolean) !== false && (
+                {img.src ? (
+                  <img
+                    src={img.src}
+                    alt={img.alt || img.category || ''}
+                    className="w-full h-full object-cover transition-transform group-hover:scale-105"
+                  />
+                ) : (
+                  <ImagePlaceholder label="No photo yet" className="w-full h-full rounded-none" />
+                )}
+                {(props.showOverlay as boolean) !== false && !!img.category && (
                   <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex items-end p-4">
                     <span className="text-white font-medium uppercase tracking-wide text-sm">
                       {img.category}
@@ -693,7 +715,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
         const catColumns = (props.columns as number) || 3;
         return (
           <div className={cn(
-            "grid gap-4 p-4",
+            "grid gap-3 sm:gap-4 p-4",
             catColumns === 2 && "grid-cols-2",
             catColumns === 3 && "grid-cols-2 md:grid-cols-3",
             catColumns === 4 && "grid-cols-2 md:grid-cols-4"
@@ -710,7 +732,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                   className="w-full h-full object-cover transition-transform group-hover:scale-105"
                 />
                 <div className="absolute inset-0 bg-black/40 flex flex-col items-center justify-center text-center p-3">
-                  <span className="text-white text-lg font-medium uppercase tracking-wider">
+                  <span className="text-white text-base sm:text-lg font-medium uppercase tracking-wider break-words max-w-full">
                     {cat.name}
                   </span>
                   {cat.description && (
@@ -783,12 +805,12 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
           <aside className="p-4 space-y-6 bg-muted/30 rounded-lg">
             <div>
               <h4 className="font-semibold text-foreground uppercase tracking-wide text-sm mb-3">
-                {(props.title as string) || 'Popular Posts'}
+                {props.title as string}
               </h4>
-              <ul className="space-y-2">
+              <ul>
                 {sidebarLinks.map((item, i) => (
                   <li key={i}>
-                    <a href={item.link} className="text-sm text-muted-foreground hover:text-foreground cursor-pointer">
+                    <a href={item.link} className="flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground cursor-pointer">
                       {item.label}
                     </a>
                   </li>
@@ -804,9 +826,9 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                     <User className="w-full h-full p-6 text-muted-foreground" />
                   )}
                 </div>
-                <h4 className="font-semibold text-foreground">{(props.aboutTitle as string) || 'About Me'}</h4>
+                <h4 className="font-semibold text-foreground">{props.aboutTitle as string}</h4>
                 <p className="text-sm text-muted-foreground mt-1">
-                  {(props.aboutText as string) || 'A short bio about the author goes here.'}
+                  {props.aboutText as string}
                 </p>
               </div>
             )}
@@ -814,10 +836,11 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
         );
       }
 
-      case 'newsletter':
+      case 'newsletter': {
+        const nlTone = readableOn(props.backgroundColor as string);
         return (
           <div 
-            className="p-8 md:p-12 text-center"
+            className="p-6 sm:p-8 md:p-12 text-center"
             style={{ 
               backgroundColor: (props.backgroundColor as string) || 'hsl(var(--primary))' 
             }}
@@ -832,14 +855,14 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
               ) : null}
               <h3 className="text-2xl font-bold mb-2" style={{
                 fontFamily: 'var(--font-heading, serif)',
-                color: 'hsl(var(--primary-foreground, var(--background)))',
+                color: nlTone?.fg ?? 'hsl(var(--primary-foreground, var(--background)))',
               }}>
                 {(props.title as string) || 'Sign up for email updates'}
               </h3>
-              <p className="mb-6" style={{ color: 'hsl(var(--primary-foreground, var(--background)) / 0.8)' }}>
+              <p className="mb-6" style={{ color: nlTone?.soft ?? 'hsl(var(--primary-foreground, var(--background)) / 0.8)' }}>
                 {(props.subtitle as string) || 'Get the latest recipes delivered to your inbox'}
               </p>
-              <div className="flex gap-2 max-w-md mx-auto">
+              <div className="flex flex-col sm:flex-row gap-2 max-w-md mx-auto">
                 <Input 
                   type="email" 
                   placeholder={(props.placeholder as string) || 'Enter your email'} 
@@ -856,6 +879,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
             </div>
           </div>
         );
+      }
 
       case 'contact-form':
         return (
@@ -864,9 +888,11 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
             style={props.backgroundColor ? { backgroundColor: props.backgroundColor as string } : undefined}
           >
             <div className="max-w-xl mx-auto space-y-3">
-              <h3 className="text-2xl font-bold text-center" style={{ fontFamily: 'var(--font-heading, serif)' }}>
-                {(props.title as string) || 'Get in touch'}
-              </h3>
+              {!!props.title && (
+                <h3 className="text-2xl font-bold text-center" style={{ fontFamily: 'var(--font-heading, serif)' }}>
+                  {props.title as string}
+                </h3>
+              )}
               {props.subtitle ? (
                 <p className="text-center text-muted-foreground">{props.subtitle as string}</p>
               ) : null}
@@ -1021,13 +1047,13 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                   authorAlignment === 'center' && 'justify-center',
                   authorAlignment === 'right' && 'justify-end',
                 )}>
-                  {authorSocialLinks.map((link, index) => (
+                  {authorSocialLinks.filter((link) => !!link.url?.trim()).map((link, index) => (
                     <a
                       key={index}
                       href={link.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="hover:opacity-70 transition-opacity"
+                      className="p-2 -m-1 hover:opacity-70 transition-opacity"
                       aria-label={link.platform}
                       onClick={(e) => e.preventDefault()}
                     >
@@ -1060,7 +1086,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
               <Input 
                 placeholder={(props.placeholder as string) || 'Search...'}
                 className={cn(
-                  "pl-10",
+                  "pl-10 h-11 text-base",
                   props.style === 'rounded' && "rounded-full",
                   props.style === 'boxed' && "rounded-none"
                 )}
@@ -1076,22 +1102,21 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
         const iconSize = socialSize === 'small' ? 'h-4 w-4' : socialSize === 'large' ? 'h-6 w-6' : 'h-5 w-5';
         return (
           <div className={cn(
-            "p-4 flex items-center gap-4",
+            "p-4 flex flex-wrap items-center gap-1",
             socialAlign === 'center' && 'justify-center',
             socialAlign === 'left' && 'justify-start',
             socialAlign === 'right' && 'justify-end'
           )}>
             {socialItems.map((item, i) => {
-              const Icon = SOCIAL_ICON_MAP[item.platform] || Link2;
               return (
                 <a
                   key={i}
                   href={item.url || '#'}
-                  className="text-muted-foreground hover:text-foreground transition-colors"
+                  className="flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
                   aria-label={item.platform}
                   onClick={(e) => e.preventDefault()}
                 >
-                  <Icon className={iconSize} />
+                  <SocialIcon platform={item.platform} className={iconSize} />
                 </a>
               );
             })}
@@ -1105,7 +1130,10 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
         const commentItems = (props.comments as { author: string; timeAgo: string; content: string }[]) || [];
         return (
           <div className="p-4 space-y-4">
-            <h4 className="font-semibold text-foreground">{commentTitle} ({commentItems.length})</h4>
+            <p className="text-xs text-muted-foreground border border-dashed rounded-md px-3 py-2">
+              Sample comments for preview. On the live page visitors&apos; approved comments appear here, with a form to write one.
+            </p>
+            <h4 className="font-semibold text-foreground">{commentTitle}</h4>
             <div className="space-y-3">
               {commentItems.map((comment, i) => (
                 <div key={i} className="flex gap-3 p-3 bg-muted/30 rounded-lg">
@@ -1148,7 +1176,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
 
       case 'spacer':
         return (
-          <div style={{ height: `${(props.height as number) || 40}px` }} />
+          <div style={{ height: `${(props.height as number) ?? 40}px` }} />
         );
 
       case 'recipe-card': {
@@ -1241,12 +1269,12 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
         const recipeColumns = (props.columns as number) || 3;
         return (
           <div className={cn(
-            "grid gap-6 p-4",
+            "grid gap-4 sm:gap-6 p-4",
             recipeColumns === 2 && "grid-cols-1 sm:grid-cols-2",
             recipeColumns === 3 && "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
             recipeColumns === 4 && "grid-cols-2 md:grid-cols-4"
           )}>
-            {recipes.slice(0, recipeColumns).map((rec, i) => (
+            {recipes.map((rec, i) => (
               <article key={i} className="rounded-lg overflow-hidden bg-card border border-border">
                 <img
                   src={rec.image}
@@ -1259,7 +1287,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                       {rec.category}
                     </Badge>
                   )}
-                  <h3 className="text-lg font-serif font-bold text-foreground">
+                  <h3 className="text-lg font-serif font-bold text-foreground break-words">
                     {rec.title}
                   </h3>
                   {(props.showExcerpt as boolean) !== false && (
@@ -1335,28 +1363,27 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
             style={footerBg ? { backgroundColor: footerBg } : undefined}
           >
             {(props.showNavigation as boolean) === true && footerNav.length > 0 && (
-              <nav className="flex flex-wrap items-center justify-center gap-4 mb-4">
+              <nav className="flex flex-wrap items-center justify-center gap-x-5 mb-2">
                 {footerNav.map((item, i) => (
-                  <a key={i} href={item.link} className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                  <a key={i} href={item.link} className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground transition-colors">
                     {item.label}
                   </a>
                 ))}
               </nav>
             )}
             {(props.showSocialLinks as boolean) !== false && footerSocial.length > 0 && (
-              <div className="flex items-center justify-center gap-4 mb-4">
+              <div className="flex flex-wrap items-center justify-center gap-1 mb-2">
                 {footerSocial.map((item, i) => {
-                  const Icon = SOCIAL_ICON_MAP[item.platform] || Link2;
                   return (
-                    <a key={i} href={item.url || '#'} aria-label={item.platform} onClick={(e) => e.preventDefault()}>
-                      <Icon className="h-4 w-4 text-muted-foreground hover:text-foreground transition-colors" />
+                    <a key={i} href={item.url || '#'} aria-label={item.platform} onClick={(e) => e.preventDefault()} className="flex h-11 w-11 items-center justify-center">
+                      <SocialIcon platform={item.platform} className="h-5 w-5 text-muted-foreground hover:text-foreground transition-colors" />
                     </a>
                   );
                 })}
               </div>
             )}
             <p className="text-center text-sm text-muted-foreground">
-              {(props.copyrightText as string) || '© 2026 Blog Name. All rights reserved.'}
+              {props.copyrightText as string}
             </p>
           </footer>
         );
@@ -1365,7 +1392,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
       case 'announcement-bar':
         return (
           <div 
-            className="py-2 px-4 text-center text-sm"
+            className="py-1 px-4 text-center text-sm"
             style={{
               backgroundColor: (props.backgroundColor as string) || 'hsl(var(--primary))',
               color: (props.textColor as string) || 'hsl(var(--primary-foreground))',
@@ -1374,13 +1401,15 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
             {(props.showIcon as boolean) === true && (
               <Megaphone className="inline-block h-4 w-4 mr-2 -mt-0.5" />
             )}
-            <span className="mr-2">{(props.text as string) || 'Announcement text here'}</span>
-            <a 
-              href={(props.linkUrl as string) || '#'} 
-              className="underline font-medium hover:opacity-80 transition-opacity"
-            >
-              {(props.linkText as string) || 'Learn more'}
-            </a>
+            <span className="mr-2">{props.text as string}</span>
+            {!!props.linkText && (
+              <a 
+                href={(props.linkUrl as string) || '#'} 
+                className="inline-block py-2 underline font-medium hover:opacity-80 transition-opacity"
+              >
+                {props.linkText as string}
+              </a>
+            )}
           </div>
         );
 
@@ -1400,7 +1429,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
         return (
           <div 
             className={cn(
-              "py-6 px-4 flex flex-wrap",
+              "py-4 sm:py-6 px-4 flex flex-wrap",
               tagGap,
               tagAlignment === 'center' && 'justify-center',
               tagAlignment === 'left' && 'justify-start',
@@ -1412,7 +1441,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                 key={i}
                 href={tag.link}
                 className={cn(
-                  "text-sm transition-colors",
+                  "text-sm transition-colors inline-flex items-center min-h-[40px]",
                   tagStyle === 'pills' && "px-4 py-2 rounded-full bg-muted hover:bg-muted/80",
                   tagStyle === 'underline' && "hover:underline",
                   tagStyle === 'minimal' && "uppercase tracking-wide hover:text-primary"
@@ -1454,7 +1483,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
         const imagePos = (props.imagePosition as string) || 'left';
 
         return (
-          <div className="space-y-8">
+          <div className="space-y-8 p-4">
             {recipeListRecipes.map((recipe, i) => (
               <article 
                 key={i}
@@ -1491,7 +1520,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                     </Badge>
                   )}
                   <h3 
-                    className="text-2xl font-bold hover:text-primary transition-colors cursor-pointer"
+                    className="text-xl sm:text-2xl font-bold hover:text-primary transition-colors cursor-pointer break-words"
                     style={{
                       fontFamily: 'var(--font-heading, serif)',
                       color: 'hsl(var(--foreground))',
@@ -1511,7 +1540,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                   )}
                   <a 
                     href="#" 
-                    className="inline-block text-sm font-medium hover:underline"
+                    className="inline-flex items-center min-h-[44px] text-sm font-medium hover:underline"
                     style={{ color: 'hsl(var(--primary))' }}
                   >
                     View recipe →
@@ -1537,7 +1566,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
 
           if (startPage > 1) {
             pages.push(
-              <button key="1" className="px-3 py-1 rounded hover:bg-muted">1</button>
+              <button key="1" className="min-w-[44px] min-h-[44px] px-3 rounded hover:bg-muted">1</button>
             );
             if (startPage > 2) {
               pages.push(<span key="dots1" className="px-2">…</span>);
@@ -1549,7 +1578,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
               <button
                 key={i}
                 className={cn(
-                  "px-3 py-1 rounded",
+                  "min-w-[44px] min-h-[44px] px-3 rounded",
                   i === currentPage 
                     ? "bg-primary text-primary-foreground font-medium" 
                     : "hover:bg-muted"
@@ -1565,7 +1594,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
               pages.push(<span key="dots2" className="px-2">…</span>);
             }
             pages.push(
-              <button key={totalPages} className="px-3 py-1 rounded hover:bg-muted">
+              <button key={totalPages} className="min-w-[44px] min-h-[44px] px-3 rounded hover:bg-muted">
                 {totalPages}
               </button>
             );
@@ -1575,9 +1604,9 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
         };
 
         return (
-          <div className="flex items-center justify-center gap-2 py-8">
+          <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-2 py-6 sm:py-8 px-2">
             {paginationStyle !== 'load-more' && (
-              <button className="px-4 py-2 rounded hover:bg-muted disabled:opacity-50" disabled={currentPage === 1}>
+              <button className="min-h-[44px] px-3 sm:px-4 rounded hover:bg-muted disabled:opacity-50" disabled={currentPage === 1}>
                 Previous
               </button>
             )}
@@ -1585,7 +1614,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
             {paginationStyle === 'load-more' ? (
               <Button variant="outline">Load More</Button>
             ) : (
-              <button className="px-4 py-2 rounded hover:bg-muted disabled:opacity-50" disabled={currentPage === totalPages}>
+              <button className="min-h-[44px] px-3 sm:px-4 rounded hover:bg-muted disabled:opacity-50" disabled={currentPage === totalPages}>
                 Next Page
               </button>
             )}
@@ -1595,8 +1624,8 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
 
       case 'two-column-layout': {
         const leftWidth = (props.leftWidth as number) || 70;
-        const rightWidth = (props.rightWidth as number) || 30;
-        const gap = (props.gap as number) || 40;
+        const rightWidth = 100 - leftWidth;
+        const gap = (props.gap as number) ?? 40;
         const leftContent = (props.leftContent as BlogComponent[]) || [];
         const rightContent = (props.rightContent as BlogComponent[]) || [];
         const reverseOnMobile = (props.reverseOnMobile as boolean) === true;
@@ -1606,8 +1635,8 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
         if (!component.onSelect || !component.onDelete) {
           return (
             <div 
-              className={cn("flex gap-8", columnDirection)}
-              style={{ gap: `${gap}px` }}
+              className={cn("flex gap-y-6 lg:gap-y-0", columnDirection)}
+              style={{ columnGap: `${gap}px` }}
             >
               {/* Left Column */}
               <div style={{ flex: `0 1 calc(${leftWidth}% - ${((gap * leftWidth) / 100).toFixed(2)}px)` }} className="w-full min-w-0 lg:w-auto">
@@ -1657,8 +1686,8 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
         // Builder mode with drag-and-drop
         return (
           <div 
-            className={cn("flex gap-8", columnDirection)}
-            style={{ gap: `${gap}px` }}
+            className={cn("flex gap-y-6 lg:gap-y-0", columnDirection)}
+            style={{ columnGap: `${gap}px` }}
           >
             <NestedDropZone
               id={`${component.id}-left`}
@@ -1702,7 +1731,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                 {props.category as string}
               </a>
             )}
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
               {showAuthor && props.author && (
                 <span className="flex items-center gap-1.5">
                   <User className="h-4 w-4" />
@@ -1727,9 +1756,9 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
         const phSize = (props.size as string) || '2xl';
         const phSizeClass: Record<string, string> = {
           lg: 'text-2xl',
-          xl: 'text-3xl',
-          '2xl': 'text-4xl',
-          '3xl': 'text-5xl',
+          xl: 'text-2xl sm:text-3xl',
+          '2xl': 'text-3xl sm:text-4xl',
+          '3xl': 'text-4xl sm:text-5xl',
         };
         return (
           <div className={cn(
@@ -1738,15 +1767,15 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
             phAlign === 'right' && 'text-right'
           )}>
             <h1
-              className={cn("font-bold", phSizeClass[phSize] || 'text-4xl')}
+              className={cn("font-bold break-words", phSizeClass[phSize] || 'text-4xl')}
               style={{ fontFamily: 'var(--font-heading, serif)', color: 'hsl(var(--foreground))' }}
             >
               {(props.title as string) || 'Page Title'}
             </h1>
             {props.description && (
               <p className="mt-3 text-lg text-muted-foreground max-w-2xl" style={{
-                marginLeft: phAlign === 'center' ? 'auto' : undefined,
-                marginRight: phAlign === 'center' ? 'auto' : phAlign === 'right' ? '0' : undefined,
+                marginLeft: phAlign === 'center' || phAlign === 'right' ? 'auto' : undefined,
+                marginRight: phAlign === 'center' ? 'auto' : undefined,
               }}>
                 {props.description as string}
               </p>

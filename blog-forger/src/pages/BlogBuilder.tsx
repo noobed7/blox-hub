@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   DndContext,
@@ -27,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Sheet,
@@ -69,7 +70,6 @@ import {
   ExternalLink,
   Database,
   Plus,
-  SlidersHorizontal,
 } from "lucide-react";
 import { toast } from "sonner";
 import { templateStore } from "@/lib/templateStore";
@@ -124,6 +124,11 @@ const BlogBuilder = () => {
   const [pageMeta, setPageMeta] = useState<PageMeta>(EMPTY_META);
   const [saveForm, setSaveForm] = useState({ name: "", description: "" });
   const [pendingPublishAfterMeta, setPendingPublishAfterMeta] = useState(false);
+
+  // Serialized "last saved/loaded" state, used for unsaved-changes protection.
+  const [savedSnapshot, setSavedSnapshot] = useState(() =>
+    JSON.stringify({ components: [], meta: EMPTY_META, theme: "default" })
+  );
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -200,7 +205,9 @@ const BlogBuilder = () => {
     if (templateCollection) return templateCollection;
     const referenced = cols.find((c) => referencedCollectionSlugs.has(c.slug));
     if (referenced) return referenced;
-    return cols.length === 1 ? cols[0] : undefined;
+    // Blocks with no collection of their own use the first collection on the
+    // public site, so the preview uses it too.
+    return cols[0];
   }, [templateCollection, collectionsQuery.data, referencedCollectionSlugs]);
 
   // List/grid components a pagination control can page through.
@@ -263,6 +270,16 @@ const BlogBuilder = () => {
     [categoriesQuery.data]
   );
 
+  // Binding context plus the preview collection's categories (for the
+  // "one chosen category" picker in list settings).
+  const panelBindingContext = useMemo(
+    () => ({
+      ...bindingContext,
+      categories: previewCategories.map((c) => ({ slug: c.slug, name: c.name })),
+    }),
+    [bindingContext, previewCategories]
+  );
+
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
 
   // Default the previewed entry to the first one, and reset when the collection
@@ -323,6 +340,17 @@ const BlogBuilder = () => {
       category: pageQuery.data.category ?? "",
     });
     setSelectedTheme(pageQuery.data.theme || "default");
+    setSavedSnapshot(
+      JSON.stringify({
+        components: pageQuery.data.content ?? [],
+        meta: {
+          title: pageQuery.data.title ?? "",
+          description: pageQuery.data.description ?? "",
+          category: pageQuery.data.category ?? "",
+        },
+        theme: pageQuery.data.theme || "default",
+      })
+    );
     setShowTemplates(false);
   }, [pageQuery.data]);
 
@@ -349,6 +377,46 @@ const BlogBuilder = () => {
 
   const selectedComponent = findComponent(selectedId);
 
+  const isDirty = useMemo(
+    () =>
+      JSON.stringify({ components, meta: pageMeta, theme: selectedTheme }) !==
+      savedSnapshot,
+    [components, pageMeta, selectedTheme, savedSnapshot]
+  );
+  const isDirtyRef = useRef(false);
+  isDirtyRef.current = isDirty;
+
+  // Warn before closing/reloading the tab, or following an in-app link, while
+  // there are unsaved edits.
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (!isDirtyRef.current) return;
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    const onLinkClick = (e: MouseEvent) => {
+      if (!isDirtyRef.current || e.defaultPrevented) return;
+      const a = (e.target as HTMLElement | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a || a.target === "_blank" || a.origin !== window.location.origin) return;
+      if (a.pathname === window.location.pathname && a.search === window.location.search) return;
+      if (!confirm("You have unsaved changes. Leave without saving?")) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    document.addEventListener("click", onLinkClick, true);
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      document.removeEventListener("click", onLinkClick, true);
+    };
+  }, []);
+
+  // Close the properties drawer when nothing is selected any more.
+  useEffect(() => {
+    if (!selectedId) setMobilePropsOpen(false);
+  }, [selectedId]);
+
   // Prefer a specific drop target (an item or a column zone) over the generic
   // "canvas" container, so a new component lands where the pointer is instead
   // of always falling back to the end of the list.
@@ -361,12 +429,98 @@ const BlogBuilder = () => {
     return specific.length ? specific : collisions;
   }, []);
 
+  const newId = (type: string) =>
+    `${type}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
   const makeComponent = (type: ComponentType): BlogComponent => ({
-    id: `${type}-${Date.now()}`,
+    id: newId(type),
     type,
     props: makeDefaultProps(type),
     order: 0,
   });
+
+  // Deep copy with fresh ids (including blocks nested in column layouts).
+  const cloneWithNewIds = (c: BlogComponent): BlogComponent => {
+    const props: Record<string, unknown> = { ...c.props };
+    if (c.type === "two-column-layout") {
+      props.leftContent = ((c.props.leftContent as BlogComponent[]) ?? []).map(cloneWithNewIds);
+      props.rightContent = ((c.props.rightContent as BlogComponent[]) ?? []).map(cloneWithNewIds);
+    }
+    return { ...c, id: newId(c.type), props: JSON.parse(JSON.stringify(props)) };
+  };
+
+  const scrollToBlock = (id: string) => {
+    window.setTimeout(() => {
+      document
+        .querySelector(`[data-block-id="${id}"]`)
+        ?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }, 120);
+  };
+
+  // Tap/click in the palette: insert after the selected block (or at the end).
+  const handleAddComponent = (type: ComponentType) => {
+    const nc = makeComponent(type);
+    const nested = selectedId ? findNested(selectedId) : null;
+    const anchorId = nested ? nested.parentId : selectedId;
+    setComponents((prev) => {
+      const at = anchorId ? prev.findIndex((c) => c.id === anchorId) : -1;
+      const next = [...prev];
+      next.splice(at === -1 ? next.length : at + 1, 0, nc);
+      return reindex(next);
+    });
+    setSelectedId(nc.id);
+    setMobilePaletteOpen(false);
+    scrollToBlock(nc.id);
+    toast.success(`${getComponentMeta(type)?.label ?? "Block"} added`);
+  };
+
+  const handleMoveComponent = (id: string, dir: -1 | 1) => {
+    const top = components.findIndex((c) => c.id === id);
+    if (top !== -1) {
+      const to = top + dir;
+      if (to < 0 || to >= components.length) return;
+      setComponents((prev) => reindex(arrayMove(prev, top, to)));
+      scrollToBlock(id);
+      return;
+    }
+    const nested = findNested(id);
+    if (!nested) return;
+    setComponents((prev) =>
+      prev.map((c) => {
+        if (c.id !== nested.parentId) return c;
+        const list = [...((c.props[nested.zone] as BlogComponent[]) || [])];
+        const to = nested.index + dir;
+        if (to < 0 || to >= list.length) return c;
+        return { ...c, props: { ...c.props, [nested.zone]: arrayMove(list, nested.index, to) } };
+      })
+    );
+  };
+
+  const handleDuplicateComponent = (id: string) => {
+    const top = components.findIndex((c) => c.id === id);
+    if (top !== -1) {
+      const copy = cloneWithNewIds(components[top]);
+      setComponents((prev) => {
+        const next = [...prev];
+        next.splice(top + 1, 0, copy);
+        return reindex(next);
+      });
+      setSelectedId(copy.id);
+      scrollToBlock(copy.id);
+      toast.success("Block duplicated");
+      return;
+    }
+    const nested = findNested(id);
+    if (!nested) return;
+    const parent = components.find((c) => c.id === nested.parentId);
+    const original = ((parent?.props[nested.zone] as BlogComponent[]) || [])[nested.index];
+    if (original) {
+      const copy = cloneWithNewIds(original);
+      insertIntoZone(nested.parentId, nested.zone, copy, nested.index + 1);
+      setSelectedId(copy.id);
+      toast.success("Block duplicated");
+    }
+  };
 
   const reindex = (list: BlogComponent[]) =>
     list.map((c, i) => ({ ...c, order: i }));
@@ -537,6 +691,11 @@ const BlogBuilder = () => {
 
   const handleDeleteComponent = useCallback(
     (id: string) => {
+      const before = components;
+      toast("Block deleted", {
+        duration: 8000,
+        action: { label: "Undo", onClick: () => setComponents(before) },
+      });
       const mainComponent = components.find((c) => c.id === id);
       if (mainComponent) {
         setComponents((prev) => prev.filter((c) => c.id !== id));
@@ -609,6 +768,13 @@ const BlogBuilder = () => {
   }, [selectedTheme, components]);
 
   const handleSelectTemplate = (templateComponents: BlogComponent[], templateId?: string) => {
+    if (
+      components.length > 0 &&
+      !confirm("Replace the current page content with this template?")
+    ) {
+      return;
+    }
+    setSelectedId(null);
     setComponents(templateComponents);
     setCurrentTemplateId(templateId || null);
     setShowTemplates(false);
@@ -656,11 +822,18 @@ const BlogBuilder = () => {
     const payload = {
       title: pageMeta.title.trim(),
       description: pageMeta.description.trim() || undefined,
-      category: pageMeta.category.trim() || undefined,
+      // "" (not undefined) on update so a cleared category is actually cleared.
+      category: currentPageId ? pageMeta.category.trim() : pageMeta.category.trim() || undefined,
       content: components,
       theme: selectedTheme,
       status,
     };
+
+    const snapshotAtSave = JSON.stringify({
+      components,
+      meta: pageMeta,
+      theme: selectedTheme,
+    });
 
     try {
       if (currentPageId) {
@@ -673,6 +846,7 @@ const BlogBuilder = () => {
         );
         // Keep editing the draft id (stable across saves)
         setCurrentPageId(result.draft.id);
+        setSavedSnapshot(snapshotAtSave);
         setSearchParams({ id: result.draft.id }, { replace: true });
       } else {
         const result = await createPage.mutateAsync(payload);
@@ -680,6 +854,7 @@ const BlogBuilder = () => {
           status === "published" ? "Page created and published" : "Draft created"
         );
         setCurrentPageId(result.draft.id);
+        setSavedSnapshot(snapshotAtSave);
         setSearchParams({ id: result.draft.id }, { replace: true });
       }
     } catch (err) {
@@ -744,7 +919,7 @@ const BlogBuilder = () => {
   };
 
   const handleNewPage = () => {
-    if (components.length > 0) {
+    if (isDirty) {
       if (
         !confirm(
           "Start a new page? Any unsaved changes to the current page will be lost."
@@ -759,6 +934,9 @@ const BlogBuilder = () => {
     setCurrentTemplateId(null);
     setPageMeta(EMPTY_META);
     setSelectedTheme("default");
+    setSavedSnapshot(
+      JSON.stringify({ components: [], meta: EMPTY_META, theme: "default" })
+    );
     navigate("/blog-builder", { replace: true });
     setShowTemplates(true);
   };
@@ -789,19 +967,19 @@ const BlogBuilder = () => {
             placeholder="Search components..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-8 h-9"
+            className="pl-8 h-11 lg:h-9 text-base lg:text-sm"
           />
         </div>
       </div>
       <Tabs defaultValue="components" className="flex-1 flex flex-col min-h-0">
-        <TabsList className="mx-3 mt-2 flex-shrink-0">
+        <TabsList className="mx-3 mt-2 flex-shrink-0 h-11 lg:h-10">
           <TabsTrigger value="components" className="flex-1">Components</TabsTrigger>
           <TabsTrigger value="theme" className="flex-1">Theme</TabsTrigger>
         </TabsList>
         <TabsContent value="components" className="flex-1 m-0 overflow-hidden">
           <ScrollArea className="h-full">
             <div className="p-3">
-              <ComponentPalette searchQuery={searchQuery} />
+              <ComponentPalette searchQuery={searchQuery} onAdd={handleAddComponent} />
             </div>
           </ScrollArea>
         </TabsContent>
@@ -821,8 +999,44 @@ const BlogBuilder = () => {
       component={selectedComponent}
       onUpdate={handleUpdateComponent}
       onDelete={handleDeleteComponent}
-      bindingContext={bindingContext}
+      bindingContext={panelBindingContext}
+      onDone={() => setMobilePropsOpen(false)}
     />
+  );
+
+  const canvasBody = (
+    <div
+      id="blog-builder-canvas"
+      className="mx-auto transition-colors duration-300"
+      style={{
+        backgroundColor: "hsl(var(--background))",
+        color: "hsl(var(--foreground))",
+      }}
+    >
+      {isLoadingExisting ? (
+        <div className="space-y-3 p-6">
+          <Skeleton className="h-8 w-1/2" />
+          <Skeleton className="h-32 w-full" />
+          <Skeleton className="h-24 w-full" />
+        </div>
+      ) : loadError ? (
+        <div className="p-8 text-sm text-destructive">{loadError}</div>
+      ) : (
+        <BuilderCanvas
+          components={components}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          onDelete={handleDeleteComponent}
+          onMove={handleMoveComponent}
+          onDuplicate={handleDuplicateComponent}
+          onEdit={(id) => {
+            setSelectedId(id);
+            setMobilePropsOpen(true);
+          }}
+          dataContext={previewContext}
+        />
+      )}
+    </div>
   );
 
   return (
@@ -834,7 +1048,7 @@ const BlogBuilder = () => {
         onDragEnd={handleDragEnd}
         onDragCancel={handleDragCancel}
       >
-        <div className="flex gap-4 h-[calc(100vh-140px)]">
+        <div className="flex gap-4 pb-20 lg:pb-0 lg:h-[calc(100vh-140px)]">
           {/* Left Panel - Components (desktop only) */}
           {isDesktop && (
             <div className="w-72 flex-shrink-0 bg-card border border-border rounded-lg overflow-hidden flex flex-col">
@@ -845,14 +1059,14 @@ const BlogBuilder = () => {
           {/* Center - Canvas */}
           <div className="flex-1 flex flex-col min-w-0">
             <div className="flex items-center justify-between mb-3 gap-2 flex-wrap">
-              <div className="flex gap-2">
+              <div className="flex gap-2 flex-wrap">
                 <Dialog open={showTemplates} onOpenChange={setShowTemplates}>
                   <DialogTrigger asChild>
-                    <Button variant="outline" size="sm">
+                    <Button variant="outline" size="sm" className="h-11 lg:h-9">
                       <LayoutTemplate className="h-4 w-4 mr-2" /> Templates
                     </Button>
                   </DialogTrigger>
-                  <DialogContent className="max-w-4xl max-h-[85vh] flex flex-col overflow-hidden">
+                  <DialogContent className="max-w-4xl max-h-[90dvh] flex flex-col overflow-hidden w-[calc(100vw-1rem)] p-4 sm:p-6">
                     <DialogHeader>
                       <DialogTitle>Choose a Template</DialogTitle>
                     </DialogHeader>
@@ -862,12 +1076,13 @@ const BlogBuilder = () => {
                     />
                   </DialogContent>
                 </Dialog>
-                <Button variant="outline" size="sm" onClick={handleNewPage}>
+                <Button variant="outline" size="sm" className="h-11 lg:h-9" onClick={handleNewPage}>
                   New
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
+                  className="h-11 lg:h-9"
                   onClick={() => setShowSettingsDialog(true)}
                 >
                   <SettingsIcon className="h-4 w-4 mr-2" /> Page settings
@@ -875,46 +1090,49 @@ const BlogBuilder = () => {
                 <Button
                   variant="outline"
                   size="sm"
+                  className="hidden lg:inline-flex"
                   onClick={() => setShowPreview(!showPreview)}
                 >
                   <Eye className="h-4 w-4 mr-2" /> Preview
                 </Button>
               </div>
               <div className="flex gap-2 items-center">
+                {isDirty && (
+                  <Badge variant="outline" className="font-normal text-amber-600 border-amber-600/40">
+                    Unsaved changes
+                  </Badge>
+                )}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm">
+                    <Button variant="outline" size="sm" className="h-11 lg:h-9">
                       More <ChevronDown className="ml-2 h-4 w-4" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem onSelect={handleSaveAsTemplate}>
+                    <DropdownMenuItem className="min-h-11 lg:min-h-0" onSelect={handleSaveAsTemplate}>
                       <FileText className="h-4 w-4 mr-2" />
                       Save as template (local)
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleSaveDraft}
-                  disabled={isSaving}
-                >
-                  {isSaving ? (
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  ) : (
-                    <Save className="h-4 w-4 mr-2" />
-                  )}
-                  {currentPageId ? "Save draft" : "Save"}
-                </Button>
-                <Button size="sm" onClick={handlePublish} disabled={isSaving}>
-                  {isSaving ? (
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  ) : (
-                    <Upload className="h-4 w-4 mr-2" />
-                  )}
-                  Publish
-                </Button>
+                <div className="hidden lg:flex gap-2">
+                  <Button variant="outline" size="sm" onClick={handleSaveDraft} disabled={isSaving}>
+                    {isSaving ? (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <Save className="h-4 w-4 mr-2" />
+                    )}
+                    {currentPageId ? "Save draft" : "Save"}
+                  </Button>
+                  <Button size="sm" onClick={handlePublish} disabled={isSaving}>
+                    {isSaving ? (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <Upload className="h-4 w-4 mr-2" />
+                    )}
+                    Publish
+                  </Button>
+                </div>
               </div>
             </div>
 
@@ -939,7 +1157,7 @@ const BlogBuilder = () => {
                         value={selectedEntryId ?? undefined}
                         onValueChange={setSelectedEntryId}
                       >
-                        <SelectTrigger className="h-8 w-[200px]">
+                        <SelectTrigger className="h-11 lg:h-8 w-full max-w-[220px] lg:w-[200px]">
                           <SelectValue placeholder="Select entry" />
                         </SelectTrigger>
                         <SelectContent>
@@ -960,6 +1178,7 @@ const BlogBuilder = () => {
                 <Button
                   variant="outline"
                   size="sm"
+                  className="h-11 lg:h-9"
                   disabled={templateRole === "single" && !selectedEntry}
                   title={
                     templateRole === "single"
@@ -982,37 +1201,13 @@ const BlogBuilder = () => {
               </div>
             )}
 
-            <ScrollArea className="flex-1 bg-muted/30 rounded-lg p-4">
-              <div
-                id="blog-builder-canvas"
-                className="mx-auto transition-colors duration-300"
-                style={{
-                  backgroundColor: "hsl(var(--background))",
-                  color: "hsl(var(--foreground))",
-                }}
-              >
-                {isLoadingExisting ? (
-                  <div className="space-y-3 p-6">
-                    <Skeleton className="h-8 w-1/2" />
-                    <Skeleton className="h-32 w-full" />
-                    <Skeleton className="h-24 w-full" />
-                  </div>
-                ) : loadError ? (
-                  <div className="p-8 text-sm text-destructive">{loadError}</div>
-                ) : (
-                  <BuilderCanvas
-                    components={components}
-                    selectedId={selectedId}
-                    onSelect={(id) => {
-                      setSelectedId(id);
-                      if (!isDesktop) setMobilePropsOpen(true);
-                    }}
-                    onDelete={handleDeleteComponent}
-                    dataContext={previewContext}
-                  />
-                )}
-              </div>
-            </ScrollArea>
+            {isDesktop ? (
+              <ScrollArea className="flex-1 bg-muted/30 rounded-lg p-4">
+                {canvasBody}
+              </ScrollArea>
+            ) : (
+              <div className="bg-muted/30 rounded-lg p-1 overflow-x-hidden">{canvasBody}</div>
+            )}
           </div>
 
           {/* Right Panel - Properties (desktop only) */}
@@ -1027,41 +1222,58 @@ const BlogBuilder = () => {
         {!isDesktop && (
           <>
             <Sheet open={mobilePaletteOpen} onOpenChange={setMobilePaletteOpen}>
-              <SheetContent side="left" className="w-[88vw] max-w-sm p-0 flex flex-col">
-                <SheetHeader className="p-3 border-b border-border text-left">
-                  <SheetTitle>Add components</SheetTitle>
+              <SheetContent side="left" className="w-[88vw] max-w-sm p-0 flex flex-col h-[100dvh]">
+                <SheetHeader className="p-3 pr-12 border-b border-border text-left">
+                  <SheetTitle>Tap a block to add it</SheetTitle>
                 </SheetHeader>
                 <div className="flex-1 min-h-0">{paletteContent}</div>
               </SheetContent>
             </Sheet>
 
             <Sheet open={mobilePropsOpen} onOpenChange={setMobilePropsOpen}>
-              <SheetContent side="right" className="w-[88vw] max-w-sm p-0 flex flex-col">
-                <SheetHeader className="p-3 border-b border-border text-left">
-                  <SheetTitle>Properties</SheetTitle>
+              <SheetContent side="right" className="w-full max-w-md p-0 flex flex-col h-[100dvh]">
+                <SheetHeader className="p-3 pr-12 border-b border-border text-left">
+                  <SheetTitle>Edit block</SheetTitle>
                 </SheetHeader>
-                <div className="flex-1 min-h-0 overflow-y-auto">{propertyContent}</div>
+                <div className="flex-1 min-h-0 overflow-hidden">
+                  {propertyContent}
+                </div>
               </SheetContent>
             </Sheet>
 
-            {/* Floating quick-access buttons */}
-            <div className="fixed bottom-4 right-4 z-40 flex flex-col gap-2 lg:hidden">
+            {/* Always-reachable action bar */}
+            <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t border-border bg-background/95 backdrop-blur p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
               <Button
-                size="icon"
-                variant="secondary"
-                className="h-12 w-12 rounded-full shadow-lg"
-                onClick={() => setMobilePropsOpen(true)}
-                aria-label="Open properties"
+                className="h-11 px-3"
+                onClick={() => setMobilePaletteOpen(true)}
+                aria-label="Add block"
               >
-                <SlidersHorizontal className="h-5 w-5" />
+                <Plus className="h-5 w-5 mr-1" /> Add
               </Button>
               <Button
-                size="icon"
-                className="h-14 w-14 rounded-full shadow-lg"
-                onClick={() => setMobilePaletteOpen(true)}
-                aria-label="Add components"
+                variant="outline"
+                className="h-11 w-11 p-0"
+                onClick={() => setShowPreview(true)}
+                aria-label="Preview"
               >
-                <Plus className="h-6 w-6" />
+                <Eye className="h-5 w-5" />
+              </Button>
+              <Button
+                variant="outline"
+                className="h-11 flex-1 px-2"
+                onClick={handleSaveDraft}
+                disabled={isSaving}
+              >
+                {isSaving ? (
+                  <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                ) : (
+                  <Save className="h-4 w-4 mr-1" />
+                )}
+                Save
+                {isDirty && <span className="ml-1 h-2 w-2 rounded-full bg-amber-500" aria-label="unsaved" />}
+              </Button>
+              <Button className="h-11 flex-1 px-2" onClick={handlePublish} disabled={isSaving}>
+                <Upload className="h-4 w-4 mr-1" /> Publish
               </Button>
             </div>
           </>
@@ -1081,7 +1293,7 @@ const BlogBuilder = () => {
 
       {/* Page settings dialog (title / description / category) */}
       <Dialog open={showSettingsDialog} onOpenChange={setShowSettingsDialog}>
-        <DialogContent>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto w-[calc(100vw-1rem)] sm:w-full">
           <DialogHeader>
             <DialogTitle>Page settings</DialogTitle>
             <DialogDescription>
@@ -1096,7 +1308,8 @@ const BlogBuilder = () => {
                 value={pageMeta.title}
                 onChange={(e) => setPageMeta({ ...pageMeta, title: e.target.value })}
                 placeholder="My new blog page"
-                autoFocus
+                className="h-11 text-base lg:h-10 lg:text-sm"
+                autoFocus={!pageMeta.title}
               />
             </div>
             <div className="space-y-2">
@@ -1107,6 +1320,7 @@ const BlogBuilder = () => {
                   setPageMeta({ ...pageMeta, description: e.target.value })
                 }
                 placeholder="Short description used for SEO and previews"
+                className="text-base lg:text-sm"
                 rows={3}
               />
             </div>
@@ -1118,12 +1332,14 @@ const BlogBuilder = () => {
                   setPageMeta({ ...pageMeta, category: e.target.value })
                 }
                 placeholder="optional"
+                className="h-11 text-base lg:h-10 lg:text-sm"
               />
             </div>
           </div>
           <DialogFooter>
             <Button
               variant="outline"
+              className="h-11 lg:h-10"
               onClick={() => {
                 setShowSettingsDialog(false);
                 setPendingPublishAfterMeta(false);
@@ -1131,7 +1347,7 @@ const BlogBuilder = () => {
             >
               Cancel
             </Button>
-            <Button onClick={handleConfirmMeta} disabled={isSaving}>
+            <Button className="h-11 lg:h-10" onClick={handleConfirmMeta} disabled={isSaving}>
               {pendingPublishAfterMeta ? "Save & publish" : "Save"}
             </Button>
           </DialogFooter>
@@ -1140,7 +1356,7 @@ const BlogBuilder = () => {
 
       {/* Save Template Dialog (local) */}
       <Dialog open={showSaveDialog} onOpenChange={setShowSaveDialog}>
-        <DialogContent>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto w-[calc(100vw-1rem)] sm:w-full">
           <DialogHeader>
             <DialogTitle>Save as template</DialogTitle>
             <DialogDescription>
@@ -1155,6 +1371,7 @@ const BlogBuilder = () => {
                 value={saveForm.name}
                 onChange={(e) => setSaveForm({ ...saveForm, name: e.target.value })}
                 placeholder="My Awesome Template"
+                className="h-11 text-base lg:h-10 lg:text-sm"
               />
             </div>
             <div className="space-y-2">
@@ -1174,10 +1391,10 @@ const BlogBuilder = () => {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowSaveDialog(false)}>
+            <Button variant="outline" className="h-11 lg:h-10" onClick={() => setShowSaveDialog(false)}>
               Cancel
             </Button>
-            <Button onClick={handleSaveTemplate}>Save Template</Button>
+            <Button className="h-11 lg:h-10" onClick={handleSaveTemplate}>Save Template</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1185,13 +1402,13 @@ const BlogBuilder = () => {
       {/* Full-Screen Preview */}
       {showPreview && (
         <div className="fixed inset-0 z-[100] bg-background">
-          <div className="sticky top-0 z-10 flex items-center justify-between px-6 py-4 border-b bg-background/95 backdrop-blur">
+          <div className="sticky top-0 z-10 flex items-center justify-between px-3 sm:px-6 py-3 sm:py-4 border-b bg-background/95 backdrop-blur">
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-3">
                 <Eye className="h-5 w-5 text-primary" />
                 <div>
                   <h2 className="font-semibold">Preview Mode</h2>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="hidden sm:block text-xs text-muted-foreground">
                     Viewing your page as it will appear on the live site
                   </p>
                 </div>
@@ -1206,7 +1423,7 @@ const BlogBuilder = () => {
                 variant="ghost"
                 size="sm"
                 onClick={() => setShowPreview(false)}
-                className="gap-2"
+                className="gap-2 h-11 lg:h-9"
               >
                 <X className="h-4 w-4" />
                 Close
@@ -1217,7 +1434,7 @@ const BlogBuilder = () => {
             </div>
           </div>
 
-          <div className="h-[calc(100vh-73px)] overflow-y-auto bg-muted/20">
+          <div className="h-[calc(100dvh-73px)] overflow-y-auto overflow-x-hidden bg-muted/20">
             <div
               id="full-screen-preview"
               className="min-h-full max-w-[1920px] mx-auto"

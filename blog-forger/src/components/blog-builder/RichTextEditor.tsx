@@ -61,8 +61,11 @@ const ToolbarButton = ({ onClick, isActive, disabled, children, tooltip }: Toolb
     pressed={isActive}
     onPressedChange={onClick}
     disabled={disabled}
-    className="h-8 w-8 p-0"
+    className="h-11 w-11 shrink-0 p-0 lg:h-8 lg:w-8"
     title={tooltip}
+    aria-label={tooltip}
+    // keep the editor focused (and the phone keyboard open) when tapping tools
+    onMouseDown={(e) => e.preventDefault()}
   >
     {children}
   </Toggle>
@@ -93,7 +96,7 @@ const MenuBar = ({ editor }: MenuBarProps) => {
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-1 p-2 border-b border-border bg-muted/30">
+    <div className="sticky top-0 z-10 flex items-center gap-1 p-1 lg:p-2 overflow-x-auto lg:flex-wrap lg:overflow-visible border-b border-border bg-muted">
       {/* Undo/Redo */}
       <ToolbarButton 
         onClick={() => editor.chain().focus().undo().run()} 
@@ -110,7 +113,7 @@ const MenuBar = ({ editor }: MenuBarProps) => {
         <Redo className="h-4 w-4" />
       </ToolbarButton>
 
-      <Separator orientation="vertical" className="h-6 mx-1" />
+      <Separator orientation="vertical" className="h-6 mx-1 shrink-0" />
 
       {/* Heading Selector */}
       <Select
@@ -128,7 +131,7 @@ const MenuBar = ({ editor }: MenuBarProps) => {
           }
         }}
       >
-        <SelectTrigger className="w-[130px] h-8 text-xs">
+        <SelectTrigger className="w-[130px] h-11 shrink-0 text-xs lg:h-8">
           <SelectValue placeholder="Style" />
         </SelectTrigger>
         <SelectContent>
@@ -139,7 +142,7 @@ const MenuBar = ({ editor }: MenuBarProps) => {
         </SelectContent>
       </Select>
 
-      <Separator orientation="vertical" className="h-6 mx-1" />
+      <Separator orientation="vertical" className="h-6 mx-1 shrink-0" />
 
       {/* Text Formatting */}
       <ToolbarButton 
@@ -171,7 +174,7 @@ const MenuBar = ({ editor }: MenuBarProps) => {
         <Strikethrough className="h-4 w-4" />
       </ToolbarButton>
 
-      <Separator orientation="vertical" className="h-6 mx-1" />
+      <Separator orientation="vertical" className="h-6 mx-1 shrink-0" />
 
       {/* Alignment */}
       <ToolbarButton 
@@ -203,7 +206,7 @@ const MenuBar = ({ editor }: MenuBarProps) => {
         <AlignJustify className="h-4 w-4" />
       </ToolbarButton>
 
-      <Separator orientation="vertical" className="h-6 mx-1" />
+      <Separator orientation="vertical" className="h-6 mx-1 shrink-0" />
 
       {/* Lists */}
       <ToolbarButton 
@@ -221,7 +224,7 @@ const MenuBar = ({ editor }: MenuBarProps) => {
         <ListOrdered className="h-4 w-4" />
       </ToolbarButton>
 
-      <Separator orientation="vertical" className="h-6 mx-1" />
+      <Separator orientation="vertical" className="h-6 mx-1 shrink-0" />
 
       {/* Quote & Code */}
       <ToolbarButton 
@@ -245,7 +248,7 @@ const MenuBar = ({ editor }: MenuBarProps) => {
         <Minus className="h-4 w-4" />
       </ToolbarButton>
 
-      <Separator orientation="vertical" className="h-6 mx-1" />
+      <Separator orientation="vertical" className="h-6 mx-1 shrink-0" />
 
       {/* Link */}
       <Popover>
@@ -253,12 +256,13 @@ const MenuBar = ({ editor }: MenuBarProps) => {
           <Toggle
             size="sm"
             pressed={editor.isActive('link')}
-            className="h-8 w-8 p-0"
+            className="h-11 w-11 shrink-0 p-0 lg:h-8 lg:w-8"
+            aria-label="Link"
           >
             <LinkIcon className="h-4 w-4" />
           </Toggle>
         </PopoverTrigger>
-        <PopoverContent className="w-80">
+        <PopoverContent className="w-[min(20rem,calc(100vw-2rem))]">
           <div className="space-y-3">
             <Label>Link URL</Label>
             <Input
@@ -267,10 +271,11 @@ const MenuBar = ({ editor }: MenuBarProps) => {
               onChange={(e) => setLinkUrl(e.target.value)}
             />
             <div className="flex gap-2">
-              <Button size="sm" onClick={addLink}>Add Link</Button>
+              <Button size="sm" className="h-11 lg:h-9" onClick={addLink}>Add Link</Button>
               {editor.isActive('link') && (
                 <Button 
                   size="sm" 
+                  className="h-11 lg:h-9"
                   variant="outline"
                   onClick={() => editor.chain().focus().unsetLink().run()}
                 >
@@ -285,11 +290,11 @@ const MenuBar = ({ editor }: MenuBarProps) => {
       {/* Image */}
       <Popover>
         <PopoverTrigger asChild>
-          <Toggle size="sm" className="h-8 w-8 p-0">
+          <Toggle size="sm" className="h-11 w-11 shrink-0 p-0 lg:h-8 lg:w-8" aria-label="Image">
             <ImageIcon className="h-4 w-4" />
           </Toggle>
         </PopoverTrigger>
-        <PopoverContent className="w-80">
+        <PopoverContent className="w-[min(20rem,calc(100vw-2rem))]">
           <div className="space-y-3">
             <Label>Image URL</Label>
             <Input
@@ -297,7 +302,7 @@ const MenuBar = ({ editor }: MenuBarProps) => {
               value={imageUrl}
               onChange={(e) => setImageUrl(e.target.value)}
             />
-            <Button size="sm" onClick={addImage}>Insert Image</Button>
+            <Button size="sm" className="h-11 lg:h-9" onClick={addImage}>Insert Image</Button>
           </div>
         </PopoverContent>
       </Popover>
@@ -316,7 +321,7 @@ export const RichTextEditor = ({
   content, 
   onChange, 
   placeholder = 'Start writing your content...',
-  minHeight = '300px'
+  minHeight = '200px'
 }: RichTextEditorProps) => {
   const editor = useEditor({
     extensions: [
@@ -351,8 +356,8 @@ export const RichTextEditor = ({
     editorProps: {
       attributes: {
         class: cn(
-          'prose prose-sm sm:prose dark:prose-invert max-w-none p-4 focus:outline-none',
-          'min-h-[300px]'
+          'prose prose-base sm:prose dark:prose-invert max-w-none p-3 sm:p-4 focus:outline-none break-words',
+          'min-h-[200px] sm:min-h-[300px]'
         ),
         style: `min-height: ${minHeight}`,
       },
@@ -367,7 +372,7 @@ export const RichTextEditor = ({
   }, [content, editor]);
 
   return (
-    <div className="border border-border rounded-lg overflow-hidden bg-background">
+    <div className="border border-border rounded-lg bg-background">
       <MenuBar editor={editor} />
       <EditorContent editor={editor} />
     </div>

@@ -101,13 +101,21 @@ export const buildLivePreviewContext = ({
   const results: Record<string, QueryResultView> = {};
   const queryComps = flatten(components).filter((c) => isQueryComponent(c.type));
 
-  // Lists driven by a linked pagination control must paginate too.
+  // A pagination control pages the list it names, else the first list/grid on
+  // the page (mirrors the server). That list must paginate too.
+  const pageable = new Set(["recipe-grid", "recipe-list", "blog-list"]);
+  const firstPageable = queryComps.find((c) => pageable.has(c.type));
+  const paginationTarget = new Map<string, string | undefined>();
   const paginationTargets = new Set<string>();
   for (const comp of queryComps) {
     if (comp.type !== "pagination") continue;
     const b = getBinding(comp.props);
-    const targetId = b?.mode === "query" ? b.query?.target : undefined;
-    if (targetId) paginationTargets.add(targetId);
+    if (b?.mode !== "query" && !implicit) continue;
+    const named = b?.mode === "query" ? b.query?.target : undefined;
+    const target =
+      named && queryComps.some((c) => c.id === named) ? named : firstPageable?.id;
+    paginationTarget.set(comp.id, target);
+    if (target) paginationTargets.add(target);
   }
 
   // First pass: lists / grids / categories (skip pagination).
@@ -120,14 +128,24 @@ export const buildLivePreviewContext = ({
     // We only hold data for `collection`. Fill a component when it explicitly
     // targets this collection, or (archive templates) when it implicitly uses
     // the current collection. This mirrors the server so preview == live.
-    const usesCurrent = implicit && (!explicit || !q.collection);
+    const usesCurrent = !q.collection && (implicit || explicit);
     const appliesToThis = q.collection === collection.slug || usesCurrent;
     if (!appliesToThis) continue;
 
+    // Popular recipes use their own "max items"; others use the limit (default 12).
+    const maxItems = (comp.props as Record<string, unknown>).maxItems;
+    let rawLimit = q.limit;
+    if (comp.type === "popular-recipes") {
+      rawLimit = typeof maxItems === "number" ? maxItems : (rawLimit ?? 5);
+    }
+    const limit = rawLimit && rawLimit > 0 ? Math.min(Math.floor(rawLimit), 100) : 12;
+
     if (comp.type === "category-cards" || comp.type === "category-tags") {
+      // Categories: the limit applies only when the owner set one.
+      const shown = q.limit && q.limit > 0 ? categoryViews.slice(0, limit) : categoryViews;
       results[comp.id] = {
         entries: [],
-        categories: categoryViews,
+        categories: shown,
         page: 1,
         totalPages: 1,
         total: categoryViews.length,
@@ -154,7 +172,6 @@ export const buildLivePreviewContext = ({
     });
 
     const total = list.length;
-    const limit = q.limit && q.limit > 0 ? q.limit : 12;
     const paginate = Boolean(q.paginate) || paginationTargets.has(comp.id);
     const offset = paginate ? (page - 1) * limit : 0;
     const paged = list.slice(offset, offset + limit);
@@ -174,10 +191,8 @@ export const buildLivePreviewContext = ({
   // Second pass: pagination controls mirror their linked list's totals.
   for (const comp of queryComps) {
     if (comp.type !== "pagination") continue;
-    const binding = getBinding(comp.props);
-    if (binding?.mode !== "query") continue;
-    const q = binding.query ?? {};
-    const tgt = q.target ? results[q.target] : undefined;
+    const target = paginationTarget.get(comp.id);
+    const tgt = target ? results[target] : undefined;
     if (!tgt) continue;
     results[comp.id] = {
       entries: [],

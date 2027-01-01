@@ -87,7 +87,7 @@ export const ContactForm = ({ buttonText, showSubject, i18n = DEFAULT_I18N }: Co
             <textarea
                 name="message"
                 aria-label={t(i18n, "contactMessage")}
-                className="flex min-h-[140px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex min-h-[140px] w-full rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 placeholder={t(i18n, "contactMessage")}
                 maxLength={5000}
                 value={form.message}

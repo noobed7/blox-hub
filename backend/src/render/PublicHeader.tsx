@@ -45,14 +45,13 @@ export const PublicHeader = ({ props, i18n }: PublicHeaderProps) => {
     const titleAlign = (props.titleAlign as string) || 'left';
     const logoSize = (props.logoSize as string) || 'md';
     const bgColor = (props.backgroundColor as string) || 'hsl(var(--background))';
-    const headerLeftWidth = (props.leftWidth as number) || 20;
-    const headerCenterWidth = (props.centerWidth as number) || 60;
-    const headerRightWidth = (props.rightWidth as number) || 20;
-    const logoSpacing = (props.logoSpacing as string) || 'normal';
     const showMenu = (props.showMenu as boolean) ?? true;
     const showSearch = (props.showSearch as boolean) ?? true;
     const sticky = (props.sticky as boolean) ?? false;
     const navItems = (props.navItems as { label: string; link: string }[]) || [];
+    const hasMenu = showMenu && navItems.length > 0;
+    // Keep equal-width side slots when the title is centred so it stays centred.
+    const reserveSides = titleAlign === 'center';
 
     const sizeClasses: Record<string, string> = {
         'sm': 'text-sm',
@@ -76,13 +75,6 @@ export const PublicHeader = ({ props, i18n }: PublicHeaderProps) => {
         'xl': 'h-12',
     };
 
-    const spacingClasses: Record<string, string> = {
-        'tight': 'gap-2',
-        'normal': 'gap-3',
-        'relaxed': 'gap-4',
-        'loose': 'gap-6',
-    };
-
     const alignClasses: Record<string, string> = {
         'left': 'justify-start',
         'center': 'justify-center',
@@ -92,30 +84,28 @@ export const PublicHeader = ({ props, i18n }: PublicHeaderProps) => {
     return (
         <>
             <header
-                className={cn("flex items-center p-4 border-b relative", sticky && "sticky top-0 z-30")}
+                className={cn("flex items-center gap-2 px-2 py-2 min-h-14 border-b relative", sticky && "sticky top-0 z-30")}
                 style={{
                     backgroundColor: bgColor,
                     borderColor: 'hsl(var(--border, var(--foreground) / 0.1))',
                 }}
             >
-                <div
-                    className="flex items-center justify-start min-w-0"
-                    style={{ width: `${headerLeftWidth}%` }}
-                >
-                    {showMenu && navItems.length > 0 && (
+                {(hasMenu || reserveSides) && (
+                <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center">
+                    {hasMenu && (
                         <button
                             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                            className="cursor-pointer hover:opacity-70 transition-opacity"
-                            aria-label="Toggle menu"
+                            className="flex h-11 w-11 cursor-pointer items-center justify-center hover:opacity-70 transition-opacity"
+                            aria-label={t(i18n, "openMenu")}
                         >
                             <Menu className="h-5 w-5" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
                         </button>
                     )}
                 </div>
+                )}
 
                 <div
-                    className={`flex items-center min-w-0 ${spacingClasses[logoSpacing]} ${alignClasses[titleAlign]}`}
-                    style={{ width: `${headerCenterWidth}%` }}
+                    className={`flex flex-1 items-center gap-3 min-w-0 px-2 ${alignClasses[titleAlign]}`}
                 >
                     {!!props.logo && (
                         <img
@@ -147,20 +137,19 @@ export const PublicHeader = ({ props, i18n }: PublicHeaderProps) => {
                     )}
                 </div>
 
-                <div
-                    className="flex items-center justify-end"
-                    style={{ width: `${headerRightWidth}%` }}
-                >
+                {(showSearch || reserveSides) && (
+                <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center">
                     {showSearch && (
                         <button
                             onClick={() => setSearchOpen(true)}
-                            className="cursor-pointer hover:opacity-70 transition-opacity"
-                            aria-label="Open search"
+                            className="flex h-11 w-11 cursor-pointer items-center justify-center hover:opacity-70 transition-opacity"
+                            aria-label={t(i18n, "openSearch")}
                         >
                             <Search className="h-5 w-5" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
                         </button>
                     )}
                 </div>
+                )}
             </header>
 
             {mobileMenuOpen && navItems.length > 0 && (
@@ -171,7 +160,7 @@ export const PublicHeader = ({ props, i18n }: PublicHeaderProps) => {
                     <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
 
                     <div
-                        className="absolute left-0 top-0 bottom-0 w-80 shadow-2xl animate-in slide-in-from-left duration-300"
+                        className="absolute left-0 top-0 bottom-0 w-80 max-w-[85vw] overflow-y-auto shadow-2xl animate-in slide-in-from-left duration-300"
                         style={{ backgroundColor: bgColor }}
                         onClick={(e) => e.stopPropagation()}
                     >
@@ -183,12 +172,12 @@ export const PublicHeader = ({ props, i18n }: PublicHeaderProps) => {
                                 className="font-bold text-xl"
                                 style={{ fontFamily: fontFamilies[titleFont], color: titleColor }}
                             >
-                                Menu
+                                {t(i18n, "menu")}
                             </span>
                             <button
                                 onClick={() => setMobileMenuOpen(false)}
-                                className="cursor-pointer hover:bg-accent rounded-full p-2 transition-all"
-                                aria-label="Close menu"
+                                className="flex h-11 w-11 cursor-pointer items-center justify-center hover:bg-accent rounded-full transition-all"
+                                aria-label={t(i18n, "closeMenu")}
                             >
                                 <X className="h-5 w-5" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
                             </button>
@@ -200,7 +189,7 @@ export const PublicHeader = ({ props, i18n }: PublicHeaderProps) => {
                                     <li key={index}>
                                         <a
                                             href={item.link}
-                                            className="block px-4 py-3.5 rounded-lg transition-all hover:bg-accent hover:pl-5 font-medium"
+                                            className="flex min-h-12 items-center px-4 py-3 rounded-lg transition-all hover:bg-accent hover:pl-5 font-medium"
                                             style={{
                                                 fontFamily: fontFamilies['body'],
                                                 color: 'hsl(var(--foreground))',
@@ -219,13 +208,13 @@ export const PublicHeader = ({ props, i18n }: PublicHeaderProps) => {
 
             {searchOpen && (
                 <div
-                    className="fixed inset-0 z-50 flex items-start justify-center pt-20"
+                    className="fixed inset-0 z-50 flex items-start justify-center pt-4 sm:pt-20"
                     onClick={() => setSearchOpen(false)}
                 >
                     <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
 
                     <div
-                        className="relative w-full max-w-2xl mx-4 shadow-2xl rounded-lg overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+                        className="relative w-full max-w-2xl mx-3 shadow-2xl rounded-lg overflow-hidden animate-in fade-in zoom-in-95 duration-200"
                         style={{ backgroundColor: bgColor }}
                         onClick={(e) => e.stopPropagation()}
                     >
@@ -245,14 +234,14 @@ export const PublicHeader = ({ props, i18n }: PublicHeaderProps) => {
                             />
                             <button
                                 onClick={() => setSearchOpen(false)}
-                                className="cursor-pointer hover:bg-accent rounded-full p-2 transition-all flex-shrink-0"
-                                aria-label="Close search"
+                                className="flex h-11 w-11 cursor-pointer items-center justify-center hover:bg-accent rounded-full transition-all flex-shrink-0"
+                                aria-label={t(i18n, "closeSearch")}
                             >
                                 <X className="h-5 w-5" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
                             </button>
                         </div>
 
-                        <div className="p-4 max-h-96 overflow-y-auto">
+                        <div className="p-4 max-h-[70vh] overflow-y-auto">
                             <SearchResults
                                 results={search.results}
                                 state={search.state}
