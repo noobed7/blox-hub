@@ -179,8 +179,22 @@ export const resolveQueryResults = async (
         if (target) paginationTargets.add(target);
     }
 
-    const categoryFilter = async (q: BindingQuery, collection: CollectionRow) => {
+    const categoryFilter = async (
+        q: BindingQuery,
+        collection: CollectionRow,
+        component: BlogComponent
+    ) => {
         if (q.category === "current") return base.category?.id;
+        // On a category URL, lists of that collection filter by the current
+        // category unless they name another one. "Popular" lists are site-wide.
+        if (
+            (q.category === undefined || q.category === null || q.category === "") &&
+            base.category &&
+            component.type !== "popular-recipes" &&
+            (!base.category.collectionId || base.category.collectionId === collection.id)
+        ) {
+            return base.category.id;
+        }
         if (typeof q.category === "string" && q.category) {
             return resolveCategoryId(q.category, clientGuid, collection.id);
         }
@@ -224,7 +238,7 @@ export const resolveQueryResults = async (
             targetCollection.id,
             {
                 status: ENTRY_STATUS.PUBLISHED,
-                categoryId: await categoryFilter(q, targetCollection),
+                categoryId: await categoryFilter(q, targetCollection, component),
                 limit,
                 offset,
                 orderBy: q.orderBy ?? "publishedOn",

@@ -76,108 +76,200 @@ const footer = (siteTitle: string): [string, BlogComponent["type"], Record<strin
     },
 ];
 
-/** Recipe list with categories and pagination; also used for category pages. */
-export const archiveLayout = (siteTitle: string): BlogComponent[] =>
-    sequence([
-        header(siteTitle),
+/** Styled blocks lifted from an existing page (usually the home page) so the
+ *  standard recipe pages match the rest of the site. */
+export type StyledBlocks = Partial<
+    Record<"header" | "footer" | "announcement-bar" | "newsletter", BlogComponent>
+>;
+
+type Item = [string, BlogComponent["type"], Record<string, unknown>];
+
+const newsletterItem = (): Item => [
+    "newsletter",
+    "newsletter",
+    {
+        title: "Получавай новите рецепти на имейл",
+        subtitle: "Запиши се и няма да пропуснеш нищо",
+        buttonText: "Запиши се",
+        placeholder: "Твоят имейл",
+    },
+];
+
+/** Builds the block list, substituting lifted styled blocks for the defaults. */
+const assemble = (
+    siteTitle: string,
+    styled: StyledBlocks | undefined,
+    build: (slots: { header: Item | BlogComponent; footer: Item | BlogComponent; newsletter: Item | BlogComponent }) => (Item | BlogComponent)[]
+): BlogComponent[] => {
+    const out: BlogComponent[] = [];
+    const push = (x: Item | BlogComponent) => {
+        out.push(Array.isArray(x) ? block(x[0], out.length, x[1], x[2]) : { ...x, order: out.length });
+    };
+    const announcement = styled?.["announcement-bar"];
+    const items = build({
+        header: styled?.header ?? header(siteTitle),
+        footer: styled?.footer ?? footer(siteTitle),
+        newsletter: styled?.newsletter ?? newsletterItem(),
+    });
+    // Announcement bar sits above the header when the site has one.
+    if (announcement) push(announcement);
+    items.forEach(push);
+    return out;
+};
+
+const popularItem = (): Item => [
+    "popular",
+    "popular-recipes",
+    {
+        title: "Популярни рецепти",
+        maxItems: 5,
+        showThumbnails: true,
+        recipes: [],
+        binding: { mode: "query", query: { collection: RECIPE_COLLECTION.slug, limit: 5 } },
+    },
+];
+
+const aboutItem = (siteTitle: string): Item => [
+    "about",
+    "author-bio",
+    {
+        name: siteTitle,
+        bio: "Разкажи накратко коя си и защо готвиш. Редактирай този текст от конструктора на страници.",
+        image: "",
+        layout: "vertical", alignment: "center",
+    },
+];
+
+const column = (
+    id: string,
+    left: Item[],
+    right: Item[],
+    leftWidth = 70
+): Item => [
+    id,
+    "two-column-layout",
+    {
+        leftWidth,
+        rightWidth: 100 - leftWidth,
+        gap: 40,
+        reverseOnMobile: false,
+        leftContent: left.map(([cid, type, props], order) => block(cid, order, type, props)),
+        rightContent: right.map(([cid, type, props], order) => block(cid, order, type, props)),
+    },
+];
+
+/**
+ * The one recipe list page: all recipes with categories, paginated. On category
+ * URLs the recipe grid filters to that category (popular recipes never do).
+ */
+export const archiveLayout = (siteTitle: string, styled?: StyledBlocks): BlogComponent[] =>
+    assemble(siteTitle, styled, (s) => [
+        s.header,
         ["title", "page-header", { title: RECIPE_COLLECTION.namePlural, description: "", align: "center" }],
+        [
+            "tiles",
+            "category-cards",
+            { binding: { mode: "query", query: { limit: 50 } } },
+        ],
         [
             "categories",
             "category-tags",
-            {
-                style: "pills",
-                alignment: "center",
-                binding: { mode: "query", query: { limit: 50 } },
-            },
+            { style: "pills", alignment: "center", binding: { mode: "query", query: { limit: 50 } } },
         ],
-        [
-            "grid",
-            "recipe-grid",
-            {
-                columns: 3,
-                showCategory: true,
-                showExcerpt: true,
-                showMeta: false,
-                recipes: [],
-                binding: {
-                    mode: "query",
-                    query: { category: "current", limit: 12, paginate: true },
-                },
-            },
-        ],
-        [
-            "pagination",
-            "pagination",
-            {
-                style: "numbers",
-                binding: { mode: "query", query: { target: "grid" } },
-            },
-        ],
-        footer(siteTitle),
+        column(
+            "columns",
+            [
+                [
+                    "grid",
+                    "recipe-grid",
+                    {
+                        columns: 2,
+                        showCategory: true,
+                        showExcerpt: true,
+                        showMeta: false,
+                        recipes: [],
+                        binding: {
+                            mode: "query",
+                            query: { category: "current", limit: 12, paginate: true },
+                        },
+                    },
+                ],
+                [
+                    "pagination",
+                    "pagination",
+                    { style: "numbers", binding: { mode: "query", query: { target: "grid" } } },
+                ],
+            ],
+            [popularItem(), aboutItem(siteTitle)]
+        ),
+        s.newsletter,
+        s.footer,
     ]);
 
-/** Single recipe: title, meta, image, ingredients, full body and comments. */
-export const entryLayout = (siteTitle: string): BlogComponent[] =>
-    sequence([
-        header(siteTitle),
-        [
-            "title",
-            "page-header",
-            {
-                title: "",
-                description: "",
-                align: "left",
-                binding: { mode: "field", fields: { title: "title" } },
-            },
-        ],
-        [
-            "meta",
-            "post-meta",
-            {
-                showAuthor: false,
-                showDate: true,
-                showCategory: true,
-                binding: { mode: "field" },
-            },
-        ],
-        [
-            "image",
-            "image-block",
-            {
-                src: "",
-                alt: "",
-                size: "large",
-                alignment: "center",
-                binding: { mode: "field", fields: { src: "image" } },
-            },
-        ],
-        [
-            "ingredients",
-            "ingredients-list",
-            {
-                title: "Необходими продукти",
-                columns: 1,
-                items: [],
-                binding: { mode: "field", fields: { items: "ingredients" } },
-            },
-        ],
-        [
-            "body",
-            "text-block",
-            {
-                content: "",
-                fontSize: "medium",
-                maxWidth: "medium",
-                binding: { mode: "field", fields: { content: "body" } },
-            },
-        ],
-        ["comments", "comments-section", { title: "Коментари", showAvatar: true }],
-        footer(siteTitle),
+/** Single recipe: title, meta, image, ingredients, full body, comments, sidebar. */
+export const entryLayout = (siteTitle: string, styled?: StyledBlocks): BlogComponent[] =>
+    assemble(siteTitle, styled, (s) => [
+        s.header,
+        column(
+            "columns",
+            [
+                [
+                    "title",
+                    "page-header",
+                    {
+                        title: "",
+                        description: "",
+                        align: "left",
+                        binding: { mode: "field", fields: { title: "title" } },
+                    },
+                ],
+                ["meta", "post-meta", { showAuthor: false, showDate: true, showCategory: true, binding: { mode: "field" } }],
+                [
+                    "image",
+                    "image-block",
+                    {
+                        src: "",
+                        alt: "",
+                        size: "large",
+                        alignment: "center",
+                        binding: { mode: "field", fields: { src: "image" } },
+                    },
+                ],
+                [
+                    "ingredients",
+                    "ingredients-list",
+                    {
+                        title: "Необходими продукти",
+                        columns: 1,
+                        items: [],
+                        binding: { mode: "field", fields: { items: "ingredients" } },
+                    },
+                ],
+                [
+                    "body",
+                    "text-block",
+                    {
+                        content: "",
+                        fontSize: "medium",
+                        maxWidth: "full",
+                        binding: { mode: "field", fields: { content: "body" } },
+                    },
+                ],
+                ["comments", "comments-section", { title: "Коментари", showAvatar: true }],
+            ],
+            [popularItem(), aboutItem(siteTitle)]
+        ),
+        s.newsletter,
+        s.footer,
     ]);
 
 /** Layout used when a collection has no template page of its own. */
-export const defaultCollectionLayout = (kind: LayoutKind, siteTitle: string): BlogComponent[] =>
-    kind === "entry" ? entryLayout(siteTitle) : archiveLayout(siteTitle);
+export const defaultCollectionLayout = (
+    kind: LayoutKind,
+    siteTitle: string,
+    styled?: StyledBlocks
+): BlogComponent[] =>
+    kind === "entry" ? entryLayout(siteTitle, styled) : archiveLayout(siteTitle, styled);
 
 export const homeLayout = (siteTitle: string): BlogComponent[] =>
     sequence([

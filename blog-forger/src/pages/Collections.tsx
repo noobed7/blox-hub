@@ -42,6 +42,7 @@ import {
   ExternalLink,
   LayoutTemplate,
   ChevronDown as ChevronDownIcon,
+  Wand2,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -51,7 +52,7 @@ import {
   useUpdateCollection,
 } from "@/hooks/useCollections";
 import { usePagesList } from "@/hooks/usePages";
-import { useRecipeBlogSetup } from "@/hooks/useRecipeBlogSetup";
+import { useRecipeBlogSetup, useStandardRecipePages } from "@/hooks/useRecipeBlogSetup";
 import { useDomainsList } from "@/hooks/useDomains";
 import { ApiError } from "@/lib/api";
 import { API_BASE_URL } from "@/lib/api/client";
@@ -113,6 +114,8 @@ const Collections = () => {
   const updateCollection = useUpdateCollection();
   const deleteCollection = useDeleteCollection();
   const recipeSetup = useRecipeBlogSetup();
+  const standardPages = useStandardRecipePages();
+  const [confirmStandard, setConfirmStandard] = useState(false);
 
   const [showDialog, setShowDialog] = useState(false);
   const [editing, setEditing] = useState<CollectionRecord | null>(null);
@@ -425,6 +428,17 @@ const Collections = () => {
                       <ListTree className="mr-2 h-4 w-4" />
                       Entries
                     </Button>
+                    {c.slug === "recipe" && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="min-h-11 sm:min-h-0"
+                        onClick={() => setConfirmStandard(true)}
+                      >
+                        <Wand2 className="mr-2 h-4 w-4" />
+                        Use standard recipe pages
+                      </Button>
+                    )}
                     <Button variant="outline" size="sm" onClick={() => openEdit(c)}>
                       <Pencil className="mr-2 h-4 w-4" />
                       Edit
@@ -609,6 +623,40 @@ const Collections = () => {
             <Button onClick={handleSave} disabled={saving}>
               {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {editing ? "Save changes" : "Create"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={confirmStandard} onOpenChange={setConfirmStandard}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Use standard recipe pages?</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            This creates two new template pages (one recipe list with categories, one single
+            recipe page) and assigns them to the recipe collection, using your home page header,
+            footer and newsletter. Your existing pages are not changed or deleted, and pressing
+            it again will not create duplicates.
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmStandard(false)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={standardPages.isPending}
+              onClick={() =>
+                standardPages.mutate(undefined, {
+                  onSuccess: () => {
+                    toast.success("Standard recipe pages are now in use");
+                    setConfirmStandard(false);
+                  },
+                  onError: (e) => toast.error(e.message || "Could not set up the pages"),
+                })
+              }
+            >
+              {standardPages.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Create and use
             </Button>
           </DialogFooter>
         </DialogContent>

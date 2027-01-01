@@ -16,6 +16,7 @@ import {
     contactsLayout,
     entryLayout,
     homeLayout,
+    type StyledBlocks,
 } from "@/lib/recipe-blog-layouts";
 import type { BlogComponent } from "@/render/types";
 import type { Component } from "@/types/page";
@@ -73,7 +74,116 @@ const ensurePage = async (
     return { id: draft.id, action: "created" };
 };
 
+export const STANDARD_LIST_SLUG = "standard-recipe-list";
+export const STANDARD_SINGLE_SLUG = "standard-recipe-page";
+
+export interface StandardRecipePagesResult {
+    collection: { id: string; action: SetupAction };
+    pages: { slug: string; title: string; action: SetupAction }[];
+    /** Block types copied from the home page so the look matches. */
+    reused: string[];
+}
+
+const STYLED_TYPES = ["header", "footer", "announcement-bar", "newsletter"] as const;
+
+/** Picks the styled header/footer/announcement/newsletter blocks off a page. */
+const liftStyledBlocks = (content: unknown): StyledBlocks => {
+    const found: StyledBlocks = {};
+    const walk = (list: unknown) => {
+        if (!Array.isArray(list)) return;
+        for (const c of list as BlogComponent[]) {
+            if (!c || typeof c !== "object") continue;
+            const type = c.type as (typeof STYLED_TYPES)[number];
+            if ((STYLED_TYPES as readonly string[]).includes(type) && !found[type]) {
+                found[type] = JSON.parse(JSON.stringify(c)) as BlogComponent;
+            }
+            const p = c.props as Record<string, unknown> | undefined;
+            walk(p?.leftContent);
+            walk(p?.rightContent);
+        }
+    };
+    walk(content);
+    return found;
+};
+
 export const recipeBlogSetupService = {
+    /**
+     * Explicit repair: creates NEW list and single-recipe template pages (draft
+     * only, fixed slugs) and assigns them to the recipe collection. Existing
+     * pages are never edited or deleted; pressing it again reuses the pages it
+     * made before, so no duplicates appear.
+     */
+    useStandardPages: async (
+        clientGuid: string,
+        collectionId?: string
+    ): Promise<StandardRecipePagesResult> => {
+        const result = await withTransaction(async (tx) => {
+            const collection = await tx.query.collectionsTable.findFirst({
+                where: and(
+                    eq(collectionsTable.clientGuid, clientGuid),
+                    collectionId
+                        ? eq(collectionsTable.id, collectionId)
+                        : eq(collectionsTable.slug, RECIPE_COLLECTION.slug)
+                ),
+            });
+            if (!collection) {
+                throw new ConflictError("No recipe collection found. Set up the recipe blog first.");
+            }
+
+            const settingsRow = await tx.query.settingsTable.findFirst({
+                where: eq(settingsTable.clientGuid, clientGuid),
+            });
+            const currentTitle = settingsRow?.siteTitle?.trim();
+            const siteTitle =
+                currentTitle && currentTitle !== "My Blog" ? currentTitle : collection.namePlural;
+
+            const homeSlug = settingsRow?.homeSlug?.trim() || HOME_SLUG;
+            const home = await pageRepository.getBySlugAll(homeSlug, clientGuid, tx);
+            const homePage = home.draft ?? home.published;
+            const styled = liftStyledBlocks(homePage?.content);
+
+            const list = await ensurePage(tx, clientGuid, {
+                slug: STANDARD_LIST_SLUG,
+                title: "Рецепти - списък (стандартна)",
+                content: archiveLayout(siteTitle, styled),
+                publish: false,
+            });
+            const single = await ensurePage(tx, clientGuid, {
+                slug: STANDARD_SINGLE_SLUG,
+                title: "Рецепта - страница (стандартна)",
+                content: entryLayout(siteTitle, styled),
+                publish: false,
+            });
+
+            let action: SetupAction = "existing";
+            if (
+                collection.archiveTemplatePageId !== list.id ||
+                collection.singleTemplatePageId !== single.id
+            ) {
+                await tx
+                    .update(collectionsTable)
+                    .set({
+                        archiveTemplatePageId: list.id,
+                        singleTemplatePageId: single.id,
+                        updatedAt: new Date(),
+                    })
+                    .where(eq(collectionsTable.id, collection.id));
+                action = "updated";
+            }
+
+            return {
+                collection: { id: collection.id, action },
+                pages: [
+                    { slug: STANDARD_LIST_SLUG, title: "Рецепти - списък (стандартна)", action: list.action },
+                    { slug: STANDARD_SINGLE_SLUG, title: "Рецепта - страница (стандартна)", action: single.action },
+                ],
+                reused: Object.keys(styled),
+            } satisfies StandardRecipePagesResult;
+        });
+        logger.info({ clientGuid, collection: result.collection }, "Standard recipe pages assigned");
+        return result;
+    },
+
     /**
      * Idempotent: creates whatever is missing for a Bulgarian recipe blog and
      * leaves everything that already exists untouched (except filling empty
