@@ -1,15 +1,19 @@
 /**
  * Re-runnable importer for the static pages of the WordPress blog
- * (healthywithdeni.com): About ("about"), Contacts ("contacts") and the recipes
- * "my mission" page ("recipes"). Reads the public WP REST API
- * (/wp-json/wp/v2/pages and /media) and writes page rows for one tenant.
+ * (healthywithdeni.com): About ("about") and Contacts ("contacts") become pages,
+ * and the recipes "my mission" page ("recipes") becomes an intro block at the top
+ * of the recipe list template (no separate page at /recipes, which stays the
+ * list of all recipes). Reads the public WP REST API (/wp-json/wp/v2/pages and
+ * /media) and writes to one tenant.
  *
  * Safety:
  *  - Dry run by default: prints the plan and writes nothing.
- *  - Existing pages are never changed unless --overwrite is given.
+ *  - Existing pages are never changed unless --overwrite is given. The intro
+ *    block is added once (by id); --overwrite replaces only that block.
  *  - Pages are created as drafts unless --publish is given.
- *  - Only the pages table is written. Recipe entries, settings and the home
- *    page are not touched.
+ *  - Only the pages table is written (the new pages and the recipe list
+ *    template, where only the intro block is added). Recipe entries, settings
+ *    and the home page are not touched.
  *
  * Usage (from backend/):
  *   node --env-file=.env scripts/import-wp-pages.mjs <clientGuid>                 # dry run
@@ -19,7 +23,7 @@
  */
 import pg from "pg";
 import { randomUUID } from "node:crypto";
-import { PAGE_KINDS, buildPageComponents, parseArgs, planImport, readWpMedia, readWpPage } from "./lib/wp-pages.mjs";
+import { PAGE_KINDS, RECIPES_INTRO_WP_SLUG, buildPageComponents, buildRecipesIntro, parseArgs, planImport, planRecipesIntro, readWpMedia, readWpPage } from "./lib/wp-pages.mjs";
 
 const API = process.env.WP_API_BASE || "https://healthywithdeni.com/wp-json/wp/v2";
 const HOME_SLUG = "home";
@@ -56,7 +60,11 @@ const main = async () => {
     fetched.push({ kind: wpSlug, ...(await fetchPage(wpSlug)) });
   }
 
+  const intro = await fetchPage(RECIPES_INTRO_WP_SLUG);
+  const introBlocks = buildRecipesIntro(intro);
+
   const url = process.env.DATABASE_URL;
+  let template = null;
   let client = null;
   let existing = [];
   let homeTheme = null;
@@ -77,6 +85,13 @@ const main = async () => {
         [args.clientGuid, HOME_SLUG]
       )
     ).rows[0]?.theme ?? null;
+    template = (
+      await client.query(
+        `select p.id, p.content from collections c join pages p on p.id = c.archive_template_page_id
+         where c.client_guid = $1 and c.slug = 'recipe' and p.client_guid = $1`,
+        [args.clientGuid]
+      )
+    ).rows[0] ?? null;
   } else {
     console.log("DATABASE_URL is not set: planning without checking existing pages.");
   }
@@ -101,6 +116,13 @@ const main = async () => {
     if (row.reason) console.log(`  ${row.reason}`);
     console.log(`  blocks: ${row.components.map((c) => c.type).join(", ")}`);
   }
+
+  const introPlan = template
+    ? planRecipesIntro({ content: template.content, blocks: introBlocks, overwrite: args.overwrite })
+    : { action: "none" };
+  console.log(`\n[${introPlan.action}] recipe list intro ("${intro.page.title}") at the top of the recipe list template`);
+  if (!template) console.log(client ? "  no recipe list template found for this tenant; nothing to change" : "  template not checked (no DATABASE_URL)");
+  if (introPlan.action === "skip") console.log("  an intro block exists already; pass --overwrite to replace it");
 
   if (!args.apply) {
     console.log("\nDry run: nothing was written. Re-run with --apply to write.");
@@ -130,6 +152,9 @@ const main = async () => {
           ]
         );
       }
+    }
+    if (introPlan.action === "create" || introPlan.action === "overwrite") {
+      await client.query("update pages set content = $2::jsonb, edited_on = $3 where id = $1", [template.id, JSON.stringify(introPlan.content), now]);
     }
     await client.query("commit");
     console.log("\nDone.");

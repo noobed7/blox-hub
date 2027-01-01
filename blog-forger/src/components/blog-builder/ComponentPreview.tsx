@@ -835,10 +835,10 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                 <img
                   src={props.image as string}
                   alt=""
-                  className="w-24 h-24 object-cover rounded-full mx-auto mb-4"
+                  className="w-full max-w-xs aspect-[4/3] object-cover rounded-lg mx-auto mb-4"
                 />
               ) : null}
-              <h3 className="text-2xl font-bold mb-2" style={{
+              <h3 className="text-2xl sm:text-3xl font-light mb-2" style={{
                 fontFamily: 'var(--font-heading, serif)',
                 color: nlTone?.fg ?? 'hsl(var(--primary-foreground, var(--background)))',
               }}>
@@ -882,12 +882,24 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                 <p className="text-center text-muted-foreground">{props.subtitle as string}</p>
               ) : null}
               <div className="grid gap-3 sm:grid-cols-2">
-                <Input placeholder="Your name" readOnly />
-                <Input placeholder="Your email" readOnly />
+                <div className="space-y-1">
+                  <span className="block text-sm font-medium text-foreground">Your name</span>
+                  <Input readOnly />
+                </div>
+                <div className="space-y-1">
+                  <span className="block text-sm font-medium text-foreground">Your email</span>
+                  <Input readOnly />
+                </div>
               </div>
-              {(props.showSubject as boolean) ?? true ? <Input placeholder="Subject" readOnly /> : null}
-              <div className="flex min-h-[100px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-muted-foreground">
-                Your message
+              {(props.showSubject as boolean) ?? true ? (
+                <div className="space-y-1">
+                  <span className="block text-sm font-medium text-foreground">Subject</span>
+                  <Input readOnly />
+                </div>
+              ) : null}
+              <div className="space-y-1">
+                <span className="block text-sm font-medium text-foreground">Your message</span>
+                <div className="flex min-h-[100px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm" />
               </div>
               <Button type="button">{(props.buttonText as string) || 'Send message'}</Button>
             </div>
@@ -1018,7 +1030,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
               <p 
                 className={cn(
                   bioSizeClasses[authorBioSize],
-                  'leading-relaxed'
+                  'leading-relaxed italic'
                 )}
                 style={{ color: authorBioColor }}
               >
@@ -1351,7 +1363,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
             {(props.showNavigation as boolean) === true && footerNav.length > 0 && (
               <nav className="flex flex-wrap items-center justify-center gap-x-5 mb-2">
                 {footerNav.map((item, i) => (
-                  <a key={i} href={item.link} className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground transition-colors">
+                  <a key={i} href={item.link} className="inline-flex min-h-11 items-center text-base text-foreground hover:underline transition-colors">
                     {item.label}
                   </a>
                 ))}

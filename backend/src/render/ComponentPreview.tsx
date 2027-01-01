@@ -404,9 +404,9 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                     <div className="p-6 sm:p-8 md:p-12 text-center" style={{ backgroundColor: (props.backgroundColor as string) || 'hsl(var(--primary))' }}>
                         <div className="max-w-xl mx-auto">
                             {(props.showImage as boolean) && props.image ? (
-                                <img src={props.image as string} alt="" className="w-24 h-24 object-cover rounded-full mx-auto mb-4" />
+                                <img src={props.image as string} alt="" className="w-full max-w-xs aspect-[4/3] object-cover rounded-lg mx-auto mb-4" />
                             ) : null}
-                            <h3 className="text-2xl font-bold mb-2" style={{ fontFamily: 'var(--font-heading, serif)', color: nlTone?.fg ?? 'hsl(var(--primary-foreground, var(--background)))' }}>
+                            <h3 className="text-2xl sm:text-3xl font-light mb-2" style={{ fontFamily: 'var(--font-heading, serif)', color: nlTone?.fg ?? 'hsl(var(--primary-foreground, var(--background)))' }}>
                                 {(props.title as string) || 'Sign up for email updates'}
                             </h3>
                             <p className="mb-6" style={{ color: nlTone?.soft ?? 'hsl(var(--primary-foreground, var(--background)) / 0.8)' }}>
@@ -514,7 +514,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                             <h4 className={cn(nameSizeClasses[authorNameSize], 'font-bold mb-2')} style={{ color: authorNameColor }}>
                                 {(props.name as string) || 'Author Name'}
                             </h4>
-                            <p className={cn(bioSizeClasses[authorBioSize], 'leading-relaxed')} style={{ color: authorBioColor }}>
+                            <p className={cn(bioSizeClasses[authorBioSize], 'leading-relaxed italic')} style={{ color: authorBioColor }}>
                                 {(props.bio as string) || 'A passionate food blogger sharing delicious recipes and culinary adventures.'}
                             </p>
 
@@ -705,7 +705,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                         {(props.showNavigation as boolean) === true && footerNav.length > 0 && (
                             <nav className="flex flex-wrap items-center justify-center gap-x-5 mb-2">
                                 {footerNav.map((item, i) => (
-                                    <a key={i} href={item.link} className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground transition-colors">{item.label}</a>
+                                    <a key={i} href={item.link} className="inline-flex min-h-11 items-center text-base text-foreground hover:underline transition-colors">{item.label}</a>
                                 ))}
                             </nav>
                         )}

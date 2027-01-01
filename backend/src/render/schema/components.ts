@@ -129,7 +129,7 @@ export const COMPONENT_DEFAULTS: Record<ComponentType, Record<string, unknown>> 
         subtitle: "Get the latest recipes delivered to your inbox",
         buttonText: "Sign Up",
         placeholder: "Enter your email",
-        backgroundColor: "#111111",
+        backgroundColor: "",
         showImage: false,
         image: "",
     },

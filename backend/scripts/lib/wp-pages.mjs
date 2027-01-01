@@ -5,12 +5,21 @@
  * does the I/O and these functions are covered by ../test/wp-pages.test.mjs.
  */
 
-/** Static pages the importer knows about: WP slug -> what to build and where it goes. */
+/**
+ * Static pages the importer publishes as pages of their own: WP slug -> what to
+ * build and where it goes. The "recipes" (my mission) page is not one of them:
+ * /recipes is the recipe list, so its text goes into the list template as an
+ * intro block (see planRecipesIntro).
+ */
 export const PAGE_KINDS = {
   about: { slug: "about", kind: "about" },
   contacts: { slug: "contacts", kind: "contacts" },
-  recipes: { slug: "recipes", kind: "recipes" },
 };
+
+/** WP slug of the "my mission" page whose text becomes the recipe list intro. */
+export const RECIPES_INTRO_WP_SLUG = "recipes";
+export const RECIPES_INTRO_ID = "wp-recipes-intro";
+const RECIPES_COVER_ID = "wp-recipes-cover";
 
 const NAMED = {
   amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", hellip: "…",
@@ -99,8 +108,7 @@ const block = (id, order, type, props) => ({ id: `wp-${id}`, type, props, order 
 /**
  * Builds the component list for one imported page. The order follows the real
  * blog: About = title, cover photo, text; Contacts = title, privacy/intro text,
- * contact form (name, email, message; no subject field); recipes = title, cover
- * photo if any, text.
+ * contact form (name, email, message; no subject field).
  */
 export const buildPageComponents = ({ kind, page, media }) => {
   const items = [];
@@ -109,7 +117,7 @@ export const buildPageComponents = ({ kind, page, media }) => {
 
   push("title", "page-header", { title, description: "", align: "left", size: "3xl", fromCategory: false });
 
-  if (kind === "about" || kind === "recipes") {
+  if (kind === "about") {
     if (media?.src) {
       push("cover", "image-block", { src: media.src, alt: media.alt || title, caption: "", size: "large", alignment: "center" });
     }
@@ -124,6 +132,47 @@ export const buildPageComponents = ({ kind, page, media }) => {
   return items.map(([id, type, props], order) => block(`${kind}-${id}`, order, type, props));
 };
 
+const escapeHtml = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** Blocks of the recipe list intro: optional cover photo, then heading and text in one text block. */
+export const buildRecipesIntro = ({ page, media }) => {
+  const out = [];
+  if (media?.src) {
+    out.push({ id: RECIPES_COVER_ID, type: "image-block", order: 0, props: { src: media.src, alt: media.alt || page.title, caption: "", size: "large", alignment: "center" } });
+  }
+  if (hasVisibleText(page.html)) {
+    const heading = page.title ? `<h2>${escapeHtml(page.title)}</h2>` : "";
+    out.push({ id: RECIPES_INTRO_ID, type: "text-block", order: 0, props: { content: heading + page.html, fontSize: "medium", maxWidth: "full" } });
+  }
+  return out;
+};
+
+const isIntro = (c) => c && (c.id === RECIPES_INTRO_ID || c.id === RECIPES_COVER_ID);
+
+/**
+ * Plans putting the intro blocks at the top of the recipe list template: right
+ * after the leading announcement bar and header, before the rest. Nothing else
+ * in the template is touched. Without `overwrite` an existing intro is kept;
+ * with it only the intro blocks are replaced (same position).
+ * Returns { action: "create" | "skip" | "overwrite" | "none", content }.
+ */
+export const planRecipesIntro = ({ content, blocks, overwrite }) => {
+  const list = Array.isArray(content) ? content : [];
+  if (blocks.length === 0) return { action: "none", content: list };
+  const has = list.some(isIntro);
+  if (has && !overwrite) return { action: "skip", content: list };
+  let rest = list;
+  let at = 0;
+  if (has) {
+    at = list.findIndex(isIntro);
+    rest = list.filter((c) => !isIntro(c));
+  } else {
+    while (at < list.length && ["announcement-bar", "header"].includes(list[at]?.type)) at++;
+  }
+  const next = [...rest.slice(0, at), ...blocks, ...rest.slice(at)].map((c, order) => ({ ...c, order }));
+  return { action: has ? "overwrite" : "create", content: next };
+};
+
 /**
  * Compares the pages to import with what the tenant already has. A page is
  * created when no row exists with the same slug and target status; an existing
@@ -134,9 +183,6 @@ export const planImport = ({ pages, existing, publish, overwrite }) => {
   return pages.map((p) => {
     const match = existing.find((row) => row.slug === p.slug && row.status === targetStatus);
     const warnings = [];
-    if (publish && p.slug === "recipes") {
-      warnings.push("A published page at /recipes takes precedence over the recipe archive at the same address.");
-    }
     if (!match) return { slug: p.slug, action: "create", status: targetStatus, warnings };
     if (!overwrite) return { slug: p.slug, action: "skip", status: targetStatus, existingId: match.id, warnings, reason: "a page with this slug already exists; pass --overwrite to replace its title and content" };
     return { slug: p.slug, action: "overwrite", status: targetStatus, existingId: match.id, warnings };

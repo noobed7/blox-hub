@@ -4,7 +4,10 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import {
+  PAGE_KINDS,
   buildPageComponents,
+  buildRecipesIntro,
+  planRecipesIntro,
   cleanWpHtml,
   decodeEntities,
   parseArgs,
@@ -70,9 +73,42 @@ test("Contacts: privacy text then a contact form with name, email and message on
   assert.match(items[1].props.content, /личните Ви данни/);
 });
 
-test("Recipes mission page: title and text, no cover when the page has none", () => {
-  const items = buildPageComponents({ kind: "recipes", page: readWpPage(fixture.recipes), media: null });
-  assert.deepEqual(items.map((c) => c.type), ["page-header", "text-block"]);
+test("the mission page is no page of its own; its text is the recipe list intro", () => {
+  assert.deepEqual(Object.keys(PAGE_KINDS), ["about", "contacts"]);
+  const blocks = buildRecipesIntro({ page: readWpPage(fixture.recipes), media: null });
+  assert.deepEqual(blocks.map((b) => b.type), ["text-block"]);
+  assert.match(blocks[0].props.content, /^<h2>Моята мисия<\/h2>/);
+  const withCover = buildRecipesIntro({ page: readWpPage(fixture.recipes), media });
+  assert.deepEqual(withCover.map((b) => b.type), ["image-block", "text-block"]);
+  assert.deepEqual(buildRecipesIntro({ page: { title: "T", html: "" }, media: null }), []);
+});
+
+const template = () => [
+  { id: "ann", type: "announcement-bar", order: 0, props: {} },
+  { id: "header", type: "header", order: 1, props: { title: "Mine" } },
+  { id: "title", type: "page-header", order: 2, props: { title: "Рецепти" } },
+  { id: "grid", type: "recipe-grid", order: 3, props: { columns: 2 } },
+];
+
+test("planRecipesIntro adds the intro after the header once and touches nothing else", () => {
+  const blocks = buildRecipesIntro({ page: readWpPage(fixture.recipes), media: null });
+  const first = planRecipesIntro({ content: template(), blocks, overwrite: false });
+  assert.equal(first.action, "create");
+  assert.deepEqual(first.content.map((c) => c.id), ["ann", "header", "wp-recipes-intro", "title", "grid"]);
+  assert.deepEqual(first.content.map((c) => c.order), [0, 1, 2, 3, 4]);
+  assert.deepEqual(first.content[4].props, { columns: 2 });
+
+  const again = planRecipesIntro({ content: first.content, blocks, overwrite: false });
+  assert.equal(again.action, "skip");
+  assert.deepEqual(again.content, first.content);
+
+  const edited = first.content.map((c) => (c.id === "wp-recipes-intro" ? { ...c, props: { ...c.props, content: "<p>x</p>" } } : c));
+  assert.equal(planRecipesIntro({ content: edited, blocks, overwrite: false }).action, "skip");
+  const over = planRecipesIntro({ content: edited, blocks, overwrite: true });
+  assert.equal(over.action, "overwrite");
+  assert.deepEqual(over.content.map((c) => c.id), ["ann", "header", "wp-recipes-intro", "title", "grid"]);
+  assert.match(over.content[2].props.content, /Моята мисия/);
+  assert.equal(planRecipesIntro({ content: template(), blocks: [], overwrite: false }).action, "none");
 });
 
 test("planImport creates missing pages, skips existing ones unless overwrite is set", () => {
@@ -88,12 +124,11 @@ test("planImport creates missing pages, skips existing ones unless overwrite is 
   assert.equal(forced[0].action, "overwrite");
 });
 
-test("planImport treats a published row as different from a draft, and warns about /recipes", () => {
-  const pages = [{ slug: "recipes" }];
-  const existing = [{ id: "d1", slug: "recipes", status: "draft" }];
+test("planImport treats a published row as different from a draft", () => {
+  const pages = [{ slug: "about" }];
+  const existing = [{ id: "d1", slug: "about", status: "draft" }];
   const plan = planImport({ pages, existing, publish: true, overwrite: false });
   assert.equal(plan[0].action, "create");
   assert.equal(plan[0].status, "published");
-  assert.match(plan[0].warnings[0], /takes precedence over the recipe archive/);
-  assert.deepEqual(planImport({ pages: [{ slug: "about" }], existing: [], publish: false, overwrite: false })[0].warnings, []);
+  assert.deepEqual(plan[0].warnings, []);
 });

@@ -65,7 +65,7 @@ const newsletterBlock = (order: number, id: string): BlogComponent => ({
     subtitle: "",
     buttonText: "Sign Up",
     placeholder: "Email",
-    backgroundColor: "#1a1a1a",
+    backgroundColor: "",
     showImage: false,
     image: "",
   },
