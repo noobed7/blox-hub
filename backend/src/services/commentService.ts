@@ -64,7 +64,7 @@ export const commentService = {
             if (parent.parentId) {
                 throw new BadRequestError("Cannot reply to a reply");
             }
-            if (parent.pageId !== input.pageId) {
+            if (!entryId && parent.pageId !== input.pageId) {
                 throw new BadRequestError("Parent comment belongs to a different page");
             }
             if ((parent.entryId ?? null) !== entryId) {

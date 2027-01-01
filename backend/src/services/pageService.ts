@@ -1,3 +1,4 @@
+import { commentRepository } from "@/repository/commentRepository";
 import { BadRequestError, InternalServerError, NotFoundError } from "../lib/errors"
 import { logger } from "../lib/logger"
 import { pageRepository } from "../repository/pageRepository";
@@ -178,6 +179,10 @@ export const pageService = {
             } else {
                 slug = slugOrId;
             }
+
+            const doomed = await pageRepository.getBySlugAll(slug, clientGuid, tx);
+            const doomedIds = [doomed.draft?.id, doomed.published?.id].filter((id): id is string => !!id);
+            if (doomedIds.length) await commentRepository.moveEntryComments(doomedIds, clientGuid, tx);
 
             const pages = await pageRepository.deleteBySlug(slug, clientGuid, tx);
             if (!pages.length) throw new NotFoundError('Page not found');

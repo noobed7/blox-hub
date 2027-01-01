@@ -46,7 +46,9 @@ Steps that need account access, secrets or a person. Do them in order.
 - [ ] Find an old recipe with search and the status and category filters.
 - [ ] Post a comment, approve it, reply, and check it shows only on that recipe.
 - [ ] Send the contact form and sign up to the newsletter; both appear in the admin.
-- [ ] Check the site on a phone.
+- [ ] Check the site and admin on a real phone. So far they were only checked in a 360px
+      browser emulation with sample data (no real sign-in, photos or on-screen keyboard),
+      and dialogs and menus were not all opened.
 - [ ] Open `/sitemap.xml`, `/robots.txt`, `/feed.xml`; run one recipe through Google's Rich Results Test.
 
 ## 6. Go live

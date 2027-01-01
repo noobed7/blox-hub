@@ -1,6 +1,6 @@
-import { and, count, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
 import db, { DbOrTx } from "@/db";
-import { commentsTable } from "@/db/index";
+import { collectionEntriesTable, collectionsTable, commentsTable } from "@/db/index";
 import { CommentStatus, COMMENT_STATUS } from "../constants/commentStatus";
 
 type CommentRow = typeof commentsTable.$inferSelect;
@@ -103,14 +103,37 @@ export const commentRepository = {
             .from(commentsTable)
             .where(and(
                 eq(commentsTable.clientGuid, clientGuid),
-                eq(commentsTable.pageId, pageId),
+                // An entry's thread follows the entry, whichever template page
+                // currently renders it.
                 entryId
                     ? eq(commentsTable.entryId, entryId)
-                    : isNull(commentsTable.entryId),
+                    : and(eq(commentsTable.pageId, pageId), isNull(commentsTable.entryId)),
                 eq(commentsTable.status, "approved")
             ))
             .orderBy(commentsTable.createdOn)
             .limit(1000);
+    },
+
+    /** Re-homes entry comments off pages that are about to be deleted, onto their
+     *  collection's current single-entry template. */
+    moveEntryComments: async (
+        pageIds: string[],
+        clientGuid: string,
+        tx?: DbOrTx
+    ): Promise<void> => {
+        const client = tx ?? db;
+        const target = sql`(select c.single_template_page_id from ${collectionEntriesTable} e
+            join ${collectionsTable} c on c.id = e.collection_id
+            where e.id = ${commentsTable.entryId})`;
+        await client
+            .update(commentsTable)
+            .set({ pageId: sql`${target}` })
+            .where(and(
+                eq(commentsTable.clientGuid, clientGuid),
+                inArray(commentsTable.pageId, pageIds),
+                isNotNull(commentsTable.entryId),
+                notInArray(target, pageIds)
+            ));
     },
 
     insert: async (comment: NewComment, tx?: DbOrTx): Promise<CommentRow> => {

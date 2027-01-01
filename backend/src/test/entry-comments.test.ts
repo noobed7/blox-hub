@@ -221,3 +221,32 @@ test("entry list: search is case-insensitive for Cyrillic; category filter", asy
         { name: "ConflictError" }
     );
 });
+
+test("entry comments survive switching and deleting the template page", async () => {
+    const { commentService } = await import("@/services/commentService");
+    const { pageService } = await import("@/services/pageService");
+    const { collectionsTable } = await import("@/db/index");
+    const { testDb } = await import("./setup");
+    const { eq } = await import("drizzle-orm");
+    const mkPage = async (title: string) =>
+        (await pageService.createPage({ title, content: [], status: "published" } as never, T)).published!.id;
+
+    const oldPage = await mkPage("Old template");
+    const newPage = await mkPage("New template");
+    const entry = (await entryService_create("Трета рецепта"));
+    const first = await submit({ pageId: oldPage, entryId: entry, content: "kept" });
+    await testDb.update(collectionsTable).set({ singleTemplatePageId: newPage }).where(eq(collectionsTable.id, colId));
+
+    const listed = await commentService.listPublicComments(newPage, T, entry);
+    assert.deepEqual(listed.map((c) => c.content), ["kept"]);
+    await submit({ pageId: newPage, entryId: entry, parentId: first.id, content: "later reply" });
+
+    await pageService.deletePage(oldPage, T);
+    const after = await commentService.listPublicComments(newPage, T, entry);
+    assert.deepEqual(after.map((c) => [c.content, c.replies.length]), [["kept", 1]]);
+});
+
+const entryService_create = async (title: string): Promise<string> => {
+    const { entryService } = await import("@/services/entryService");
+    return (await entryService.createEntry(colId, { title, status: "published", data: { time: "10м" } } as never, T)).id;
+};
