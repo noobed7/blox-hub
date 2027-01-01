@@ -7,5 +7,8 @@ export const entriesApi = {
   update: (id: string, input: UpdateEntryInput) =>
     api.put<EntryRecord>(`/api/entries/${id}`, input),
 
+  createPreviewToken: (id: string) =>
+    api.post<{ token: string; expiresAt: number }>(`/api/entries/${id}/preview-token`),
+
   delete: (id: string) => api.delete(`/api/entries/${id}`),
 };

@@ -26,6 +26,7 @@ import {
   Save,
   ExternalLink,
   EyeOff,
+  Eye,
 } from "lucide-react";
 import { toast } from "sonner";
 import { RichTextEditor } from "@/components/blog-builder/RichTextEditor";
@@ -34,7 +35,7 @@ import { useCollection } from "@/hooks/useCollections";
 import { useCreateEntry, useEntry, useUpdateEntry } from "@/hooks/useEntries";
 import { useCategoriesList } from "@/hooks/useCategories";
 import { usePublicBase } from "@/hooks/usePublicBase";
-import { ApiError } from "@/lib/api";
+import { ApiError, entriesApi } from "@/lib/api";
 import type {
   CollectionField,
   EntryStatus,
@@ -154,10 +155,14 @@ const EntryEditor = () => {
     navigate(`/collections/${collectionId}/entries`);
   }, [isDirty, navigate, collectionId]);
 
-  const save = async (nextStatus: EntryStatus, message: string) => {
+  /** Saves the entry; resolves to its id, or null when nothing was saved. */
+  const save = async (
+    nextStatus: EntryStatus,
+    message: string
+  ): Promise<string | null> => {
     if (!title.trim()) {
       toast.error("Title is required");
-      return;
+      return null;
     }
     const payload = {
       title: title.trim(),
@@ -177,6 +182,7 @@ const EntryEditor = () => {
         setTitle(payload.title);
         setExcerpt(payload.excerpt ?? "");
         toast.success(message);
+        return entryId;
       } else {
         const created = await createEntry.mutateAsync(payload);
         toast.success(message);
@@ -185,9 +191,57 @@ const EntryEditor = () => {
           snapshotOf({ title, excerpt, status: nextStatus, data, categoryIds })
         );
         navigate(`/collections/${collectionId}/entries/${created.id}`, { replace: true });
+        return created.id;
       }
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to save entry");
+      return null;
+    }
+  };
+
+  const [previewing, setPreviewing] = useState(false);
+
+  // Saves as-is (never publishing) and opens the entry rendered on the public
+  // site via a short-lived signed token, so no admin cookie is needed there.
+  const preview = async () => {
+    if (!title.trim()) {
+      toast.error("Title is required");
+      return;
+    }
+    const live = isEdit && status === "published";
+    if (live && isDirty) {
+      const ok = window.confirm(
+        "This entry is live, so your unsaved edits can't be saved without publishing them. " +
+          "The preview will show the last saved version. Continue?"
+      );
+      if (!ok) return;
+    }
+    // Open synchronously (inside the click) so popup blockers allow it.
+    const win = window.open("about:blank", "_blank");
+    if (win) win.opener = null;
+    setPreviewing(true);
+    try {
+      let id = entryId ?? null;
+      if (!live && (isDirty || !isEdit)) {
+        id = await save("draft", "Draft saved");
+        if (!id) {
+          win?.close();
+          return;
+        }
+      }
+      if (!id) {
+        win?.close();
+        return;
+      }
+      const { token } = await entriesApi.createPreviewToken(id);
+      const url = `${publicBase}/entry-preview/${encodeURIComponent(token)}`;
+      if (win) win.location.href = url;
+      else toast.message("Popup blocked", { description: url });
+    } catch (err) {
+      win?.close();
+      toast.error(err instanceof ApiError ? err.message : "Failed to open preview");
+    } finally {
+      setPreviewing(false);
     }
   };
 
@@ -229,6 +283,14 @@ const EntryEditor = () => {
             {isDirty && (
               <span className="text-sm text-muted-foreground">Unsaved changes</span>
             )}
+            <Button variant="outline" onClick={preview} disabled={saving || previewing}>
+              {previewing ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Eye className="mr-2 h-4 w-4" />
+              )}
+              Preview
+            </Button>
             {viewUrl && (
               <Button variant="outline" asChild>
                 <a href={viewUrl} target="_blank" rel="noopener noreferrer">
