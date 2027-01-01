@@ -114,7 +114,8 @@ export const recipeBlogSetupService = {
                 }
                 const pageUsingPath = await pageRepository.getPublicBySlug(
                     RECIPE_COLLECTION.basePath,
-                    clientGuid
+                    clientGuid,
+                    tx
                 );
                 if (pageUsingPath) {
                     throw new ConflictError(

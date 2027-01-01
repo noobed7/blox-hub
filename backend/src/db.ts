@@ -1,4 +1,4 @@
-import { drizzle } from 'drizzle-orm/node-postgres';
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import * as schema from '@/src/db/index'
 
@@ -16,16 +16,27 @@ const shouldUseSsl = (): boolean => {
     return process.env.NODE_ENV === "production";
 };
 
-const useSsl = shouldUseSsl();
+// Test seam: the test setup (src/test/setup.ts) installs an in-memory Postgres
+// (PGlite) on globalThis and sets NODE_ENV=test. Never active in dev/production.
+const testDb =
+    process.env.NODE_ENV === "test"
+        ? ((globalThis as { __BLOX_TEST_DB__?: unknown }).__BLOX_TEST_DB__ as
+              | NodePgDatabase<typeof schema>
+              | undefined)
+        : undefined;
 
-const pool = new pg.Pool({
-    connectionString: process.env.DATABASE_URL!,
-    ssl: useSsl
-        ? { rejectUnauthorized: process.env.NODE_ENV === "production" }
-        : false,
-});
+const createDb = (): NodePgDatabase<typeof schema> => {
+    const useSsl = shouldUseSsl();
+    const pool = new pg.Pool({
+        connectionString: process.env.DATABASE_URL!,
+        ssl: useSsl
+            ? { rejectUnauthorized: process.env.NODE_ENV === "production" }
+            : false,
+    });
+    return drizzle(pool, { schema });
+};
 
-const db = drizzle(pool, { schema });
+const db = testDb ?? createDb();
 
 export type DbOrTx = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 

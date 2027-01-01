@@ -39,8 +39,13 @@ export const pageRepository = {
             published: rows.find((r) => r.status === PAGE_STATUS.PUBLISHED) ?? null,
         };
     },
-    getPublicBySlug: async (slug: string, clientGuid: string): Promise<PageRow | undefined> => {
-        return await db.query.pagesTable.findFirst({
+    getPublicBySlug: async (
+        slug: string,
+        clientGuid: string,
+        tx?: DbOrTx
+    ): Promise<PageRow | undefined> => {
+        const client = tx ?? db;
+        return await client.query.pagesTable.findFirst({
             where: and(
                 eq(pagesTable.clientGuid, clientGuid),
                 eq(pagesTable.slug, slug),

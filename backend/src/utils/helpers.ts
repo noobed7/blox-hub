@@ -40,6 +40,7 @@ export const slugify = (text: string): string => {
     if (!trimmed) return '';
 
     const slug = transliterate(trimmed.toLowerCase())
+        .toLowerCase() // NFKD of compatibility chars (e.g. "№" -> "No") can reintroduce capitals
         .replace(/[^a-z0-9_\s-]/g, '')
         .replace(/[\s_]+/g, '-')
         .replace(/-+/g, '-')
