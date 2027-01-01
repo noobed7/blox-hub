@@ -597,7 +597,12 @@ const DynamicField = ({ field, value, onChange, onPickImage }: DynamicFieldProps
 };
 
 const ListField = ({ field, value, onChange, onPickImage }: DynamicFieldProps) => {
-  const items = Array.isArray(value) ? (value as Record<string, unknown>[]) : [];
+  // Imported recipes store simple lists as plain strings.
+  const items: Record<string, unknown>[] = Array.isArray(value)
+    ? value.map((item) =>
+        typeof item === "string" ? { text: item } : (item as Record<string, unknown>)
+      )
+    : [];
   const subFields = field.listItemFields ?? [];
   const simple = subFields.length === 0;
 
