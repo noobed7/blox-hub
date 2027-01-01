@@ -18,6 +18,7 @@ import {
   GripVertical,
   Trash2,
   Heart,
+  Flame,
   X
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -1281,6 +1282,12 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                         {recipe.prepTime}
                       </div>
                     )}
+                    {recipe.cookTime && (
+                      <div className="flex items-center gap-1">
+                        <Flame className="h-3 w-3" />
+                        {recipe.cookTime}
+                      </div>
+                    )}
                     {recipe.servings && (
                       <div className="flex items-center gap-1">
                         <Users className="h-3 w-3" />
@@ -1351,12 +1358,18 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                     </p>
                   )}
                   {(props.showByline as boolean) === true && <CardByline rec={rec} />}
-                  {(props.showMeta as boolean) === true && (rec.prepTime || rec.servings) && (
+                  {(props.showMeta as boolean) === true && (rec.prepTime || rec.cookTime || rec.servings) && (
                     <div className="flex items-center gap-4 text-xs text-muted-foreground pt-1">
                       {rec.prepTime && (
                         <span className="flex items-center gap-1">
                           <Clock className="h-3 w-3" />
                           {rec.prepTime}
+                        </span>
+                      )}
+                      {rec.cookTime && (
+                        <span className="flex items-center gap-1">
+                          <Flame className="h-3 w-3" />
+                          {rec.cookTime}
                         </span>
                       )}
                       {rec.servings && (

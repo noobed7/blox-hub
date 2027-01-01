@@ -14,6 +14,7 @@ import {
     Linkedin,
     Link2,
     Megaphone,
+    Flame,
     Calendar,
     Image as ImageIcon,
 } from "lucide-react";
@@ -669,6 +670,9 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                         {recipe.prepTime && (
                                             <div className="flex items-center gap-1"><Clock className="h-3 w-3" />{recipe.prepTime}</div>
                                         )}
+                                        {recipe.cookTime && (
+                                            <div className="flex items-center gap-1"><Flame className="h-3 w-3" />{recipe.cookTime}</div>
+                                        )}
                                         {recipe.servings && (
                                             <div className="flex items-center gap-1"><Users className="h-3 w-3" />{recipe.servings}</div>
                                         )}
@@ -707,9 +711,10 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                             <p className={gridFullExcerpt ? "text-base leading-relaxed text-foreground" : "text-sm text-muted-foreground line-clamp-2"} style={gridFullExcerpt ? FULL_EXCERPT_STYLE : undefined}>{rec.excerpt}</p>
                                         )}
                                         {(props.showByline as boolean) === true && <CardByline rec={rec} />}
-                                        {(props.showMeta as boolean) === true && (rec.prepTime || rec.servings) && (
+                                        {(props.showMeta as boolean) === true && (rec.prepTime || rec.cookTime || rec.servings) && (
                                             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground pt-1">
                                                 {rec.prepTime && (<span className="flex items-center gap-1"><Clock className="h-3 w-3" />{rec.prepTime}</span>)}
+                                                {rec.cookTime && (<span className="flex items-center gap-1"><Flame className="h-3 w-3" />{rec.cookTime}</span>)}
                                                 {rec.servings && (<span className="flex items-center gap-1"><Users className="h-3 w-3" />{rec.servings}</span>)}
                                             </div>
                                         )}

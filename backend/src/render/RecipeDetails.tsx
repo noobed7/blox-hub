@@ -137,7 +137,7 @@ export const RecipeDetails = ({
         if (recipe.cookMinutes) metas.push({ icon: <Clock className={iconCls} style={iconStyle} />, label: t(i18n, "recipeCook"), value: time(recipe.cookMinutes) });
         if (total && recipe.prepMinutes && recipe.cookMinutes) metas.push({ icon: <Clock className={iconCls} style={iconStyle} />, label: t(i18n, "recipeTotal"), value: time(total) });
     }
-    if (servings) metas.push({ icon: <Users className={iconCls} style={iconStyle} />, label: t(i18n, "recipeServings"), value: servings });
+    if (showTimes && servings) metas.push({ icon: <Users className={iconCls} style={iconStyle} />, label: t(i18n, "recipeServings"), value: servings });
 
     const strip = metas.length > 0 && (
         <div

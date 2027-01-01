@@ -163,3 +163,9 @@ test("themes: body weight and display font only apply to themes that set them", 
     assert.notEqual(editorial["--font-heading"], editorial["--font-body"]);
     assert.ok(themes.some((t) => t.id === "editorial"));
 });
+
+test("recipe cards and grids show the cook time", () => {
+    const item = { title: "T", prepTime: "5 prep", cookTime: "7 cook", servings: "2" };
+    assert.match(render("recipe-card", { recipe: item }), /7 cook/);
+    assert.match(render("recipe-grid", { showMeta: true, recipes: [item] }), /7 cook/);
+});

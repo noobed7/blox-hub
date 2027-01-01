@@ -99,3 +99,10 @@ test("photos keep their place, tags link to the tag filter and links are safe", 
     assert.match(out, /href="\/search\?q=lowcarb"/);
     assert.match(out, /href="\/search\?q=a%26b"/);
 });
+
+test("switching off times and servings hides both", () => {
+    const recipe = normalizeRecipe({ prepMinutes: 5, cookMinutes: 7, servings: "4", ingredientGroups: [{ title: "", items: ["x"] }] })!;
+    const off = renderToStaticMarkup(createElement(RecipeDetails, { recipe, showTimes: false }));
+    assert.doesNotMatch(off, /Servings|Prep|Cook/);
+    assert.match(renderToStaticMarkup(createElement(RecipeDetails, { recipe })), /Servings/);
+});
