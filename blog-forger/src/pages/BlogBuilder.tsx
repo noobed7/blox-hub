@@ -15,6 +15,17 @@ import {
 import { arrayMove } from "@dnd-kit/sortable";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { ComponentPalette, getComponentMeta } from "@/components/blog-builder/ComponentPalette";
+import {
+  SharedInfoContext,
+  findInTree,
+  mapTree,
+  pageCountFor,
+  pagesLabel,
+  sharedInstances,
+  stableStringify,
+  stripShared,
+  type SharedInfo,
+} from "@/components/blog-builder/sharedBlocks";
 import { CopyBlocksDialog } from "@/components/blog-builder/CopyBlocksDialog";
 import { BuilderCanvas } from "@/components/blog-builder/BuilderCanvas";
 import { PropertyPanel } from "@/components/blog-builder/PropertyPanel";
@@ -72,6 +83,7 @@ import {
   Database,
   Plus,
   Copy,
+  Link2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { templateStore } from "@/lib/templateStore";
@@ -81,6 +93,10 @@ import {
   usePage,
   useUpdatePage,
 } from "@/hooks/usePages";
+import { useCreateSharedBlock, useSharedBlocks, SHARED_BLOCKS_QUERY_KEY } from "@/hooks/useSharedBlocks";
+import { sharedBlocksApi } from "@/lib/api";
+import type { SharedBlockRecord, SharedUpdate, PageStatus } from "@/lib/api/types";
+import { useQueryClient } from "@tanstack/react-query";
 import { useCollectionsList } from "@/hooks/useCollections";
 import { useEntriesList } from "@/hooks/useEntries";
 import { useCategoriesList } from "@/hooks/useCategories";
@@ -127,6 +143,16 @@ const BlogBuilder = () => {
   const [pageMeta, setPageMeta] = useState<PageMeta>(EMPTY_META);
   const [saveForm, setSaveForm] = useState({ name: "", description: "" });
   const [pendingPublishAfterMeta, setPendingPublishAfterMeta] = useState(false);
+  // "Make shared" name prompt, and the "this goes live on other pages" confirmation.
+  const [shareTarget, setShareTarget] = useState<{ id: string; name: string } | null>(null);
+  const [sharedConfirm, setSharedConfirm] = useState<{
+    status: PageStatus;
+    updates: SharedUpdate[];
+    blocks: { id: string; name: string; pages: SharedBlockRecord["pages"] }[];
+  } | null>(null);
+  // What each linked block looked like when it was loaded/last saved. Used to tell
+  // whether the user really changed it (stale copies must never overwrite newer versions).
+  const sharedBase = useRef<Record<string, { updatedAt: string; propsJson: string }>>({});
 
   // Serialized "last saved/loaded" state, used for unsaved-changes protection.
   const [savedSnapshot, setSavedSnapshot] = useState(() =>
@@ -144,6 +170,9 @@ const BlogBuilder = () => {
   const [mobilePropsOpen, setMobilePropsOpen] = useState(false);
 
   const pageQuery = usePage(currentPageId);
+  const qc = useQueryClient();
+  const sharedQuery = useSharedBlocks();
+  const createShared = useCreateSharedBlock();
   const createPage = useCreatePage();
   const updatePage = useUpdatePage();
   const collectionsQuery = useCollectionsList();
@@ -327,6 +356,16 @@ const BlogBuilder = () => {
     selectedEntry,
   ]);
 
+  // Remember the shared version each linked block on the page was loaded at.
+  function rememberSharedBase(list: BlogComponent[], versions: Record<string, string>) {
+    const next: typeof sharedBase.current = {};
+    for (const [id, c] of sharedInstances(list)) {
+      const updatedAt = versions[id] ?? sharedBase.current[id]?.updatedAt;
+      if (updatedAt) next[id] = { updatedAt, propsJson: stableStringify(c.props) };
+    }
+    sharedBase.current = next;
+  }
+
   // Hydrate from server when an id is present (or changes).
   useEffect(() => {
     if (currentPageId !== pageIdFromUrl) {
@@ -336,6 +375,8 @@ const BlogBuilder = () => {
 
   useEffect(() => {
     if (!pageQuery.data) return;
+    // The server already resolved linked blocks to their current shared version.
+    rememberSharedBase(pageQuery.data.content ?? [], pageQuery.data.sharedVersions ?? {});
     setComponents(pageQuery.data.content ?? []);
     setPageMeta({
       title: pageQuery.data.title ?? "",
@@ -363,22 +404,39 @@ const BlogBuilder = () => {
     if (!pageIdFromUrl) setShowTemplates(true);
   }, [pageIdFromUrl]);
 
-  const findComponent = (id: string | null): BlogComponent | null => {
-    if (!id) return null;
-    const mainComponent = components.find((c) => c.id === id);
-    if (mainComponent) return mainComponent;
-    for (const component of components) {
-      if (component.type === "two-column-layout") {
-        const leftContent = (component.props.leftContent as BlogComponent[]) || [];
-        const rightContent = (component.props.rightContent as BlogComponent[]) || [];
-        const found = [...leftContent, ...rightContent].find((c) => c.id === id);
-        if (found) return found;
-      }
-    }
-    return null;
-  };
+  const findComponent = (id: string | null): BlogComponent | null =>
+    id ? findInTree(components, id) : null;
 
   const selectedComponent = findComponent(selectedId);
+
+  // Shared blocks on this page: name + "on N pages" for the badges and the panel.
+  const sharedById = useMemo(
+    () => new Map((sharedQuery.data ?? []).map((b) => [b.id, b])),
+    [sharedQuery.data]
+  );
+  const currentSlug = pageQuery.data?.slug;
+  const sharedInfoFor = useCallback(
+    (sharedId: string): SharedInfo | undefined => {
+      const b = sharedById.get(sharedId);
+      return { name: b?.name ?? "Shared block", pageCount: pageCountFor(b, currentPageId, currentSlug) };
+    },
+    [sharedById, currentPageId, currentSlug]
+  );
+
+  /** Shared blocks whose content the user changed since load/save. */
+  const changedShared = (): SharedUpdate[] => {
+    const out: SharedUpdate[] = [];
+    for (const [id, c] of sharedInstances(components)) {
+      const base = sharedBase.current[id];
+      if (base && stableStringify(c.props) !== base.propsJson) {
+        out.push({ id, props: c.props, baseUpdatedAt: base.updatedAt });
+      }
+    }
+    return out;
+  };
+  const selectedChanged = selectedComponent?.sharedId
+    ? changedShared().some((u) => u.id === selectedComponent.sharedId)
+    : false;
 
   const isDirty = useMemo(
     () =>
@@ -477,9 +535,32 @@ const BlogBuilder = () => {
     toast.success(`${getComponentMeta(type)?.label ?? "Block"} added`);
   };
 
+  // Re-link blocks that carry a sharedId to the current shared library: they take the
+  // library's current content. A sharedId that no longer exists becomes independent.
+  const linkToLibrary = (block: BlogComponent): BlogComponent => {
+    const library = new Map((sharedQuery.data ?? []).map((b) => [b.id, b]));
+    return mapTree([block], (c) => {
+      if (!c.sharedId) return c;
+      const entry = library.get(c.sharedId);
+      if (!entry) return stripShared(c);
+      if (!sharedBase.current[entry.id]) {
+        sharedBase.current[entry.id] = {
+          updatedAt: entry.updatedAt,
+          propsJson: stableStringify(entry.props),
+        };
+      }
+      return { ...c, type: entry.type, props: JSON.parse(JSON.stringify(entry.props)) };
+    })[0];
+  };
+
   // Copy a styled block from another page or template.
-  const handleCopyBlock = (source: BlogComponent, replace: boolean) => {
-    const copy = cloneWithNewIds(source);
+  const handleCopyBlock = (
+    source: BlogComponent,
+    { replace, linked }: { replace: boolean; linked: boolean }
+  ) => {
+    const copy = linked
+      ? linkToLibrary(cloneWithNewIds(source))
+      : mapTree([cloneWithNewIds(source)], stripShared)[0];
     // A pagination link to a list that isn't on this page falls back to automatic.
     const binding = copy.props.binding as { query?: { target?: string } } | undefined;
     if (binding?.query?.target && !components.some((c) => c.id === binding.query?.target)) {
@@ -505,10 +586,15 @@ const BlogBuilder = () => {
     setSelectedId(copy.id);
     setMobilePaletteOpen(false);
     scrollToBlock(copy.id);
-    toast.success(replace ? "Block replaced" : "Block copied", {
-      duration: 8000,
-      action: { label: "Undo", onClick: () => setComponents(before) },
-    });
+    toast.success(
+      copy.sharedId
+        ? `${replace ? "Block replaced" : "Block added"} - linked to shared block`
+        : replace ? "Block replaced" : "Block copied",
+      {
+        duration: 8000,
+        action: { label: "Undo", onClick: () => setComponents(before) },
+      }
+    );
   };
 
   const handleMoveComponent = (id: string, dir: -1 | 1) => {
@@ -691,40 +777,54 @@ const BlogBuilder = () => {
     }
   };
 
+  // Editing a linked block updates every instance of it on this page too, so the
+  // page never shows two versions of the same shared block.
   const handleUpdateComponent = useCallback(
     (id: string, props: Record<string, unknown>) => {
-      setComponents((prev) =>
-        prev.map((c) => {
-          if (c.id === id) return { ...c, props };
-          if (c.type === "two-column-layout") {
-            const leftContent = (c.props.leftContent as BlogComponent[]) || [];
-            const rightContent = (c.props.rightContent as BlogComponent[]) || [];
-            const updatedLeft = leftContent.map((item) =>
-              item.id === id ? { ...item, props } : item
-            );
-            const updatedRight = rightContent.map((item) =>
-              item.id === id ? { ...item, props } : item
-            );
-            if (
-              JSON.stringify(leftContent) !== JSON.stringify(updatedLeft) ||
-              JSON.stringify(rightContent) !== JSON.stringify(updatedRight)
-            ) {
-              return {
-                ...c,
-                props: {
-                  ...c.props,
-                  leftContent: updatedLeft,
-                  rightContent: updatedRight,
-                },
-              };
-            }
-          }
-          return c;
-        })
-      );
+      setComponents((prev) => {
+        const sharedId = findInTree(prev, id)?.sharedId;
+        return mapTree(prev, (c) =>
+          c.id === id || (sharedId && c.sharedId === sharedId) ? { ...c, props } : c
+        );
+      });
     },
     []
   );
+
+  // ----- Shared blocks: make shared / make independent ----------------------------
+
+  const handleMakeShared = async () => {
+    if (!shareTarget) return;
+    const block = findComponent(shareTarget.id);
+    const name = shareTarget.name.trim();
+    if (!block || !name) {
+      toast.error("Give the shared block a name");
+      return;
+    }
+    try {
+      const created = await createShared.mutateAsync({
+        name,
+        type: block.type,
+        props: block.props,
+      });
+      sharedBase.current[created.id] = {
+        updatedAt: created.updatedAt,
+        propsJson: stableStringify(block.props),
+      };
+      setComponents((prev) =>
+        mapTree(prev, (c) => (c.id === block.id ? { ...c, sharedId: created.id } : c))
+      );
+      setShareTarget(null);
+      toast.success(`"${name}" is now shared. Save the page to keep it.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not share this block");
+    }
+  };
+
+  const handleMakeIndependent = (id: string) => {
+    setComponents((prev) => mapTree(prev, (c) => (c.id === id ? stripShared(c) : c)));
+    toast.success("Now independent. It keeps its look but no longer follows the shared block.");
+  };
 
   const handleDeleteComponent = useCallback(
     (id: string) => {
@@ -812,7 +912,8 @@ const BlogBuilder = () => {
       return;
     }
     setSelectedId(null);
-    setComponents(templateComponents);
+    // Templates saved in the browser may contain links to shared blocks.
+    setComponents(templateComponents.map((c) => linkToLibrary(c)));
     setCurrentTemplateId(templateId || null);
     setShowTemplates(false);
   };
@@ -844,7 +945,7 @@ const BlogBuilder = () => {
 
   // ----- Save / Publish to backend -------------------------------------------------
 
-  const persistPage = async (status: "draft" | "published") => {
+  const persistPage = async (status: PageStatus, confirmedShared = false) => {
     if (components.length === 0) {
       toast.error("Add some components before saving");
       return;
@@ -856,7 +957,40 @@ const BlogBuilder = () => {
       return;
     }
 
+    // A changed shared block goes live on every page using it, so other pages
+    // affected must be shown and confirmed before anything is sent.
+    const updates = changedShared();
+    if (updates.length > 0 && !confirmedShared) {
+      try {
+        const fresh = await qc.fetchQuery({
+          queryKey: SHARED_BLOCKS_QUERY_KEY,
+          queryFn: () => sharedBlocksApi.list(),
+          staleTime: 0,
+        });
+        const blocks = updates
+          .map((u) => {
+            const b = fresh.find((x) => x.id === u.id);
+            return {
+              id: u.id,
+              name: b?.name ?? "Shared block",
+              pages: (b?.pages ?? []).filter(
+                (p) => p.id !== currentPageId && p.slug !== currentSlug
+              ),
+            };
+          })
+          .filter((b) => b.pages.length > 0);
+        if (blocks.length > 0) {
+          setSharedConfirm({ status, updates, blocks });
+          return;
+        }
+      } catch {
+        toast.error("Could not check which pages use the shared block you changed. Nothing was saved.");
+        return;
+      }
+    }
+
     const payload = {
+      ...(updates.length > 0 ? { sharedUpdates: updates } : {}),
       title: pageMeta.title.trim(),
       description: pageMeta.description.trim() || undefined,
       // "" (not undefined) on update so a cleared category is actually cleared.
@@ -881,6 +1015,8 @@ const BlogBuilder = () => {
         toast.success(
           status === "published" ? "Page published" : "Draft saved"
         );
+        rememberSharedBase(result.draft.content ?? [], result.draft.sharedVersions ?? {});
+        qc.invalidateQueries({ queryKey: SHARED_BLOCKS_QUERY_KEY });
         // Keep editing the draft id (stable across saves)
         setCurrentPageId(result.draft.id);
         setSavedSnapshot(snapshotAtSave);
@@ -890,6 +1026,8 @@ const BlogBuilder = () => {
         toast.success(
           status === "published" ? "Page created and published" : "Draft created"
         );
+        rememberSharedBase(result.draft.content ?? [], result.draft.sharedVersions ?? {});
+        qc.invalidateQueries({ queryKey: SHARED_BLOCKS_QUERY_KEY });
         setCurrentPageId(result.draft.id);
         setSavedSnapshot(snapshotAtSave);
         setSearchParams({ id: result.draft.id }, { replace: true });
@@ -1038,6 +1176,19 @@ const BlogBuilder = () => {
       onDelete={handleDeleteComponent}
       bindingContext={panelBindingContext}
       onDone={() => setMobilePropsOpen(false)}
+      shared={
+        selectedComponent?.sharedId
+          ? { info: sharedInfoFor(selectedComponent.sharedId)!, changed: selectedChanged }
+          : null
+      }
+      onMakeShared={() =>
+        selectedComponent &&
+        setShareTarget({
+          id: selectedComponent.id,
+          name: getComponentMeta(selectedComponent.type)?.label ?? "",
+        })
+      }
+      onMakeIndependent={() => selectedComponent && handleMakeIndependent(selectedComponent.id)}
     />
   );
 
@@ -1059,6 +1210,7 @@ const BlogBuilder = () => {
       ) : loadError ? (
         <div className="p-8 text-sm text-destructive">{loadError}</div>
       ) : (
+        <SharedInfoContext.Provider value={sharedInfoFor}>
         <BuilderCanvas
           components={components}
           selectedId={selectedId}
@@ -1072,6 +1224,7 @@ const BlogBuilder = () => {
           }}
           dataContext={previewContext}
         />
+        </SharedInfoContext.Provider>
       )}
     </div>
   );
@@ -1337,6 +1490,88 @@ const BlogBuilder = () => {
           ) : null}
         </DragOverlay>
       </DndContext>
+
+      {/* Make shared: ask for a name */}
+      <Dialog open={Boolean(shareTarget)} onOpenChange={(o) => !o && setShareTarget(null)}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto w-[calc(100vw-1rem)] sm:w-full">
+          <DialogHeader>
+            <DialogTitle>Make this block shared</DialogTitle>
+            <DialogDescription>
+              A shared block is one block you can add to several pages. When you change it
+              on one page, it changes on every page that uses it. Give it a name so you
+              can recognise it later.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label>Name *</Label>
+            <Input
+              value={shareTarget?.name ?? ""}
+              onChange={(e) => shareTarget && setShareTarget({ ...shareTarget, name: e.target.value })}
+              placeholder="e.g. Main footer"
+              className="h-11 text-base lg:h-10 lg:text-sm"
+              autoFocus
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" className="h-11 lg:h-10" onClick={() => setShareTarget(null)}>
+              Cancel
+            </Button>
+            <Button className="h-11 lg:h-10" onClick={handleMakeShared} disabled={createShared.isPending || !shareTarget?.name.trim()}>
+              {createShared.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Make shared
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* A changed shared block goes live on other pages: list them and confirm */}
+      <Dialog open={Boolean(sharedConfirm)} onOpenChange={(o) => !o && setSharedConfirm(null)}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto w-[calc(100vw-1rem)] sm:w-full border-2 border-violet-500">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Link2 className="h-5 w-5 text-violet-600" /> This changes other pages too
+            </DialogTitle>
+            <DialogDescription>
+              You changed a shared block. The change goes live on all of the pages below
+              right now, even if you only save a draft of this page.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            {sharedConfirm?.blocks.map((b) => (
+              <div key={b.id} className="space-y-1.5">
+                <p className="text-sm font-semibold">
+                  {b.name} <span className="font-normal text-muted-foreground">- also used on {pagesLabel(b.pages.length)}</span>
+                </p>
+                <ul className="space-y-1">
+                  {b.pages.map((p) => (
+                    <li key={p.id} className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm">
+                      <span className="truncate">{p.title}</span>
+                      <Badge variant={p.published ? "default" : "outline"} className="shrink-0 font-normal">
+                        {p.published ? "Live now" : "Draft, not published"}
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" className="h-11 lg:h-10" onClick={() => setSharedConfirm(null)}>
+              Cancel
+            </Button>
+            <Button
+              className="h-11 lg:h-10 bg-violet-600 text-white hover:bg-violet-700"
+              onClick={() => {
+                const pending = sharedConfirm;
+                setSharedConfirm(null);
+                if (pending) void persistPage(pending.status, true);
+              }}
+            >
+              {sharedConfirm?.status === "published" ? "Update all pages and publish" : "Update all pages and save"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Page settings dialog (title / description / category) */}
       <Dialog open={showSettingsDialog} onOpenChange={setShowSettingsDialog}>

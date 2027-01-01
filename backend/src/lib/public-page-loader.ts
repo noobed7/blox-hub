@@ -2,6 +2,7 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import { normalizeHost, resolveClientGuidByDomain } from "./domain-resolution-cache";
 import { pageRepository } from "@/repository/pageRepository";
+import { sharedBlockService } from "@/services/sharedBlockService";
 import { settingsService } from "@/services/settingsService";
 
 /**
@@ -21,7 +22,9 @@ export const loadPage = cache(async (slug: string) => {
     const { clientGuid } = await resolveHostClient();
     if (!clientGuid) return null;
     const page = await pageRepository.getPublicBySlug(slug, clientGuid);
-    return page ?? null;
+    if (!page) return null;
+    // Linked shared blocks are swapped for their current version (one query, tenant-scoped).
+    return { ...page, content: await sharedBlockService.resolveContent(page.content, clientGuid) };
 });
 
 export const loadSettings = cache(async () => {

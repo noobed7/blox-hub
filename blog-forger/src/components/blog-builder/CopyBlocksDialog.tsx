@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, ChevronRight, Loader2 } from "lucide-react";
+import { ArrowLeft, ChevronRight, Link2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -8,10 +8,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { usePagesList } from "@/hooks/usePages";
+import { useSharedBlocks } from "@/hooks/useSharedBlocks";
 import type { PageRecord } from "@/lib/api/types";
 import { ComponentPreview } from "./ComponentPreview";
 import { getComponentMeta } from "./ComponentPalette";
 import type { BlogComponent } from "./types";
+import { pagesLabel } from "./sharedBlocks";
 
 interface CopyBlocksDialogProps {
   open: boolean;
@@ -20,7 +22,11 @@ interface CopyBlocksDialogProps {
   currentPageId: string | null;
   /** Blocks already on the page, used to offer "replace". */
   components: BlogComponent[];
-  onCopy: (block: BlogComponent, replace: boolean) => void;
+  /**
+   * `linked`: keep the block linked to its shared block (edits reach every page
+   * that uses it). Only meaningful for shared blocks.
+   */
+  onCopy: (block: BlogComponent, opts: { replace: boolean; linked: boolean }) => void;
 }
 
 /** Block types a page normally has only one of. */
@@ -35,6 +41,9 @@ export const CopyBlocksDialog = ({
 }: CopyBlocksDialogProps) => {
   const [source, setSource] = useState<PageRecord | null>(null);
   const pagesQuery = usePagesList({ limit: 100 }, { enabled: open });
+  const sharedQuery = useSharedBlocks({ enabled: open });
+  const sharedBlocks = sharedQuery.data ?? [];
+  const sharedName = (id?: string) => sharedBlocks.find((b) => b.id === id)?.name;
 
   // Every page has a draft row, which holds its latest design.
   const pages = (pagesQuery.data?.pages ?? []).filter(
@@ -46,9 +55,40 @@ export const CopyBlocksDialog = ({
     onOpenChange(next);
   };
 
-  const copy = (block: BlogComponent, replace: boolean) => {
-    onCopy(block, replace);
+  const copy = (block: BlogComponent, replace: boolean, linked = false) => {
+    onCopy(block, { replace, linked });
     close(false);
+  };
+
+  /** Buttons for one block. Shared blocks are added linked by default, with an independent option. */
+  const actions = (block: BlogComponent, label: string) => {
+    const canReplace =
+      SINGLE_BLOCKS.has(block.type) && components.some((c) => c.type === block.type);
+    const isShared = Boolean(block.sharedId);
+    const lower = label.toLowerCase();
+    return (
+      <div className="flex flex-col gap-2 border-t p-2 sm:flex-row sm:flex-wrap">
+        {canReplace && (
+          <Button className="h-11 flex-1" onClick={() => copy(block, true, isShared)}>
+            {isShared ? `Replace my ${lower} (linked)` : `Replace my ${lower}`}
+          </Button>
+        )}
+        <Button
+          variant={canReplace ? "outline" : "default"}
+          className="h-11 flex-1"
+          onClick={() => copy(block, false, isShared)}
+        >
+          {isShared
+            ? canReplace ? "Add another (linked)" : "Add to my page (linked)"
+            : canReplace ? "Add another" : "Add to my page"}
+        </Button>
+        {isShared && (
+          <Button variant="outline" className="h-11 flex-1" onClick={() => copy(block, false, false)}>
+            Add as independent copy
+          </Button>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -59,6 +99,45 @@ export const CopyBlocksDialog = ({
             {source ? source.title : "Copy a block from another page"}
           </DialogTitle>
         </DialogHeader>
+
+        {!source && sharedBlocks.length > 0 && (
+          <div className="space-y-3">
+            <div className="rounded-lg border-2 border-violet-500 bg-violet-50 p-3 text-sm text-violet-950 dark:bg-violet-950/30 dark:text-violet-100">
+              <p className="flex items-center gap-2 font-semibold">
+                <Link2 className="h-4 w-4" /> Shared blocks
+              </p>
+              <p>
+                These are added linked: editing one later changes it on every page that uses it.
+                Choose "independent copy" to get your own separate version instead.
+              </p>
+            </div>
+            {sharedBlocks.map((b) => {
+              const label = getComponentMeta(b.type)?.label ?? b.type;
+              const block: BlogComponent = {
+                id: `shared-${b.id}`,
+                type: b.type,
+                props: b.props,
+                order: 0,
+                sharedId: b.id,
+              };
+              return (
+                <div key={b.id} className="rounded-lg border-2 border-violet-500 overflow-hidden">
+                  <p className="flex items-center gap-2 bg-violet-600 px-3 py-2 text-sm font-medium text-white">
+                    <Link2 className="h-4 w-4 shrink-0" />
+                    <span className="truncate">
+                      {b.name} <span className="font-normal opacity-90">· {label} · on {pagesLabel(b.pages.length)}</span>
+                    </span>
+                  </p>
+                  <div className="max-h-40 overflow-hidden pointer-events-none" aria-hidden>
+                    <ComponentPreview component={block} isSelected={false} />
+                  </div>
+                  {actions(block, label)}
+                </div>
+              );
+            })}
+            <p className="pt-1 text-sm font-medium">Or copy from a page</p>
+          </div>
+        )}
 
         {!source ? (
           pagesQuery.isLoading ? (
@@ -101,30 +180,17 @@ export const CopyBlocksDialog = ({
               .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
               .map((block) => {
                 const label = getComponentMeta(block.type)?.label ?? block.type;
-                const canReplace =
-                  SINGLE_BLOCKS.has(block.type) &&
-                  components.some((c) => c.type === block.type);
                 return (
-                  <div key={block.id} className="rounded-lg border overflow-hidden">
-                    <p className="px-3 py-2 text-sm font-medium bg-muted/50">{label}</p>
+                  <div key={block.id} className={`rounded-lg border overflow-hidden ${block.sharedId ? "border-2 border-violet-500" : ""}`}>
+                    <p className={`px-3 py-2 text-sm font-medium ${block.sharedId ? "flex items-center gap-2 bg-violet-600 text-white" : "bg-muted/50"}`}>
+                      {block.sharedId && <Link2 className="h-4 w-4 shrink-0" />}
+                      {block.sharedId ? `Shared block${sharedName(block.sharedId) ? `: ${sharedName(block.sharedId)}` : ""} · ${label}` : label}
+                    </p>
                     {/* Looks like the original; taps go to the buttons below. */}
                     <div className="max-h-40 overflow-hidden pointer-events-none" aria-hidden>
                       <ComponentPreview component={block} isSelected={false} />
                     </div>
-                    <div className="flex gap-2 border-t p-2">
-                      {canReplace && (
-                        <Button className="h-11 flex-1" onClick={() => copy(block, true)}>
-                          Replace my {label.toLowerCase()}
-                        </Button>
-                      )}
-                      <Button
-                        variant={canReplace ? "outline" : "default"}
-                        className="h-11 flex-1"
-                        onClick={() => copy(block, false)}
-                      >
-                        {canReplace ? "Add another" : "Add to my page"}
-                      </Button>
-                    </div>
+                    {actions(block, label)}
                   </div>
                 );
               })}

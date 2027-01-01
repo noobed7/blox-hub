@@ -10,3 +10,4 @@ export * from "./schema/categories";
 export * from "./schema/entryCategories";
 export * from "./schema/subscribers";
 export * from "./schema/contactMessages";
+export * from "./schema/sharedBlocks";

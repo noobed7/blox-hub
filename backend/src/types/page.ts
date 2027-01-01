@@ -17,12 +17,16 @@ export interface Component {
     type: ComponentType;
     props: Record<string, unknown>;
     order: number;
+    /** Set when this block is linked to a shared block; props are then a snapshot. */
+    sharedId?: string;
 }
 
 const baseFields = {
     id: z.string().min(1),
     props: z.record(z.string(), z.unknown()),
     order: z.number().int().nonnegative(),
+    // Must be declared: z.object strips unknown keys, which would silently unlink shared blocks.
+    sharedId: z.string().uuid().optional(),
 };
 
 const standardComponent = z.object({
@@ -48,6 +52,15 @@ export const componentSchema: z.ZodType<Component> = z.union([
     standardComponent,
 ]) as z.ZodType<Component>;
 
+/** A shared block edited from the page builder, saved together with the page. */
+export const sharedUpdateSchema = z.object({
+    id: z.string().uuid(),
+    props: z.record(z.string(), z.unknown()),
+    /** The shared block's updatedAt as the editor loaded it; a mismatch means someone changed it since. */
+    baseUpdatedAt: z.string().min(1),
+});
+export type SharedUpdateInput = z.infer<typeof sharedUpdateSchema>;
+
 export const createPageSchema = z.object({
     title: z.string().min(1).max(255),
     description: z.string().max(1024).optional(),
@@ -64,6 +77,7 @@ export const updatePageSchema = z.object({
     content: z.array(componentSchema),
     theme: z.string().max(64).optional(),
     status: z.enum([PAGE_STATUS.DRAFT, PAGE_STATUS.PUBLISHED]),
+    sharedUpdates: z.array(sharedUpdateSchema).max(50).optional(),
 });
 
 export type CreatePageInput = z.infer<typeof createPageSchema>;

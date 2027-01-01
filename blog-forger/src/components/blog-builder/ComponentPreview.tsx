@@ -1,3 +1,4 @@
+import { SHARED_RING, SharedBadge, useSharedInfo } from "./sharedBlocks";
 import { useState, useEffect } from "react";
 import DOMPurify from "dompurify";
 import { BlogComponent } from "./types";
@@ -203,6 +204,7 @@ const NestedDropZone = ({ id, components, selectedId, onSelect, onDelete, label,
 
 export const ComponentPreview = ({ component, isSelected, dataContext }: ComponentPreviewProps) => {
   const { type } = component;
+  const sharedInfo = useSharedInfo(component.sharedId);
   // Merge stored props over schema defaults so every field has a value and
   // previously "ignored" props are honored consistently.
   const merged = mergeWithDefaults(type, component.props);
@@ -1821,14 +1823,26 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
     }
   };
 
+  const block = (
+    <StyledBlock style={props.style as StyleProps | undefined}>
+      {renderComponent()}
+    </StyledBlock>
+  );
+
   return (
     <div className={cn(
       "relative group",
       isSelected && "ring-2 ring-primary ring-offset-2 ring-offset-background rounded-lg"
     )}>
-      <StyledBlock style={props.style as StyleProps | undefined}>
-        {renderComponent()}
-      </StyledBlock>
+      {sharedInfo ? (
+        // Linked block: violet frame + badge, so it is obvious that edits reach other pages.
+        <div className={cn("rounded-lg border-2", SHARED_RING)}>
+          <SharedBadge info={sharedInfo} />
+          {block}
+        </div>
+      ) : (
+        block
+      )}
     </div>
   );
 };

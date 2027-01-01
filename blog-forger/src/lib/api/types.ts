@@ -6,7 +6,7 @@
  * without depending on the backend tsconfig / paths.
  */
 
-import type { BlogComponent } from "@/components/blog-builder/types";
+import type { BlogComponent, ComponentType } from "@/components/blog-builder/types";
 
 export type PageStatus = "draft" | "published";
 
@@ -35,6 +35,33 @@ export interface PageRecord {
   createdOn: string;
   editedOn: string | null;
   publishedOn: string | null;
+  /** Admin reads only: version (updatedAt) of each shared block the content was resolved at. */
+  sharedVersions?: Record<string, string>;
+}
+
+export interface SharedBlockPageUse {
+  id: string;
+  slug: string;
+  title: string;
+  /** True when the live (published) copy of the page uses the block. */
+  published: boolean;
+}
+
+export interface SharedBlockRecord {
+  id: string;
+  name: string;
+  type: ComponentType;
+  props: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+  pages: SharedBlockPageUse[];
+}
+
+export interface SharedUpdate {
+  id: string;
+  props: Record<string, unknown>;
+  /** updatedAt of the shared block as the editor loaded it. */
+  baseUpdatedAt: string;
 }
 
 export interface PagePair {
@@ -66,6 +93,8 @@ export interface UpdatePageInput {
   content: BlogComponent[];
   theme?: string;
   status: PageStatus;
+  /** Shared blocks the user actually changed in this editing session. */
+  sharedUpdates?: SharedUpdate[];
 }
 
 export interface MediaRecord {

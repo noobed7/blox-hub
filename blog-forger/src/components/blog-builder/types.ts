@@ -34,6 +34,8 @@ export interface BlogComponent {
   type: ComponentType;
   props: Record<string, unknown>;
   order: number;
+  /** Set when linked to a shared block (props are then the shared block's content). */
+  sharedId?: string;
   // Optional callbacks for nested components (like two-column layout)
   onSelect?: (id: string) => void;
   onDelete?: (id: string) => void;

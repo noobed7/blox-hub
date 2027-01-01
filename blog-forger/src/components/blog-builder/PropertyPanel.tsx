@@ -13,7 +13,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Trash2, Plus, ImageIcon, ChevronUp, ChevronDown } from "lucide-react";
+import { Trash2, Plus, ImageIcon, ChevronUp, ChevronDown, Link2 } from "lucide-react";
+import { pagesLabel, type SharedInfo } from "./sharedBlocks";
 import { RichTextEditor } from "./RichTextEditor";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
@@ -55,6 +56,12 @@ interface PropertyPanelProps {
   bindingContext?: BindingContext;
   /** Mobile drawer only: shows a "Done" button that closes the drawer. */
   onDone?: () => void;
+  /** Set when the selected block is linked to a shared block. */
+  shared?: { info: SharedInfo; changed: boolean } | null;
+  /** Turns the selected block into a shared one (asks for a name first). */
+  onMakeShared?: () => void;
+  /** Detaches the selected block from its shared block; it keeps its current look. */
+  onMakeIndependent?: () => void;
 }
 
 const SectionLabel = ({ label }: { label: string }) => (
@@ -89,6 +96,9 @@ export const PropertyPanel = ({
   onDelete,
   bindingContext,
   onDone,
+  shared,
+  onMakeShared,
+  onMakeIndependent,
 }: PropertyPanelProps) => {
   const [showMediaPicker, setShowMediaPicker] = useState(false);
   const [mediaTarget, setMediaTarget] = useState<string>("");
@@ -787,6 +797,32 @@ export const PropertyPanel = ({
       </div>
       <ScrollArea className="flex-1">
         <div className="p-4 space-y-5 pb-[45vh] lg:pb-4">
+          {shared ? (
+            <div className="rounded-lg border-2 border-violet-500 bg-violet-50 p-3 space-y-2 text-sm text-violet-950 dark:bg-violet-950/30 dark:text-violet-100">
+              <p className="flex items-center gap-2 font-semibold">
+                <Link2 className="h-4 w-4 shrink-0" />
+                Shared - on {pagesLabel(shared.info.pageCount)}
+              </p>
+              <p>
+                <span className="font-medium">{shared.info.name}</span> is one block used on{" "}
+                {pagesLabel(shared.info.pageCount)}. What you change here changes on{" "}
+                {shared.info.pageCount === 1 ? "this page" : "all of them"} when you save
+                {shared.changed ? " (you have unsaved changes to it)" : ""}.
+              </p>
+              {onMakeIndependent && (
+                <Button variant="outline" className="h-11 w-full bg-background" onClick={onMakeIndependent}>
+                  Make independent (stop sharing)
+                </Button>
+              )}
+            </div>
+          ) : (
+            onMakeShared &&
+            component.type !== "two-column-layout" && (
+              <Button variant="outline" className="h-11 w-full border-violet-500/60 text-violet-700 dark:text-violet-300" onClick={onMakeShared}>
+                <Link2 className="mr-2 h-4 w-4" /> Make shared
+              </Button>
+            )
+          )}
           {renderBindingControls()}
           {groups.map((group) => {
             const fields = allFields.filter((f) => (f.group ?? "Content") === group);

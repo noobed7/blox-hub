@@ -3,6 +3,7 @@ import { collectionRepository } from "@/repository/collectionRepository";
 import { entryRepository } from "@/repository/entryRepository";
 import { categoryRepository } from "@/repository/categoryRepository";
 import { pageRepository } from "@/repository/pageRepository";
+import { sharedBlockService } from "@/services/sharedBlockService";
 import { ENTRY_STATUS } from "@/constants/entryStatus";
 import { resolveHostClient } from "./public-page-loader";
 import { type DataContext, type QueryResultView } from "@/render/schema";
@@ -207,5 +208,6 @@ export const loadTemplatePage = cache(async (pageId: string | null) => {
     // Template pages are explicitly assigned by the tenant, so render whichever
     // version exists (prefer the published copy when both draft/published exist).
     const page = await pageRepository.getById(pageId, clientGuid);
-    return page ?? null;
+    if (!page) return null;
+    return { ...page, content: await sharedBlockService.resolveContent(page.content, clientGuid) };
 });
