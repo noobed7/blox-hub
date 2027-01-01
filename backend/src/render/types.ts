@@ -27,7 +27,8 @@ export type ComponentType =
     | 'two-column-layout'
     | 'post-meta'
     | 'page-header'
-    | 'ingredients-list';
+    | 'ingredients-list'
+    | 'recipe-details';
 
 export interface BlogComponent {
     id: string;

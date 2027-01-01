@@ -16,6 +16,7 @@ export const COLLECTION_FIELD_TYPES = [
     "date",
     "list",
     "category",
+    "recipe",
 ] as const;
 
 export type CollectionFieldType = (typeof COLLECTION_FIELD_TYPES)[number];

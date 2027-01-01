@@ -217,6 +217,7 @@ export type CollectionFieldType =
   | "text"
   | "textarea"
   | "richtext"
+  | "recipe"
   | "number"
   | "image"
   | "boolean"
