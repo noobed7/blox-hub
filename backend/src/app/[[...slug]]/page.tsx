@@ -1,19 +1,30 @@
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import { PublicPage } from "@/render/PublicPage";
 import type { BlogComponent } from "@/render/types";
-import { loadPage, loadSettings } from "@/lib/public-page-loader";
+import { loadPage, loadSettings, resolveHostClient } from "@/lib/public-page-loader";
 import {
     buildDataContext,
     loadTemplatePage,
     resolvePublicRoute,
 } from "@/lib/public-collection-loader";
+import { resolveLegacyRedirect } from "@/lib/legacy-redirects";
+import {
+    absoluteImageUrl,
+    absoluteUrl,
+    buildRecipeJsonLd,
+    serializeJsonLd,
+    siteOrigin,
+} from "@/lib/seo";
 
 // Public pages are tenant- and host-dependent, so never statically prerender.
 export const dynamic = "force-dynamic";
 
 // Conventional fallback when a tenant hasn't picked a homepage in settings.
 const DEFAULT_HOME_SLUG = "home";
+
+// Collection slug used by the legacy WordPress importer for recipes.
+const RECIPE_COLLECTION_SLUG = "recipe";
 
 const isRoot = (slug?: string[]): boolean => !slug || slug.length === 0;
 
@@ -28,26 +39,71 @@ const readPageNum = (searchParams?: Record<string, string | string[] | undefined
     return Math.max(1, Number(value) || 1);
 };
 
+/** Absolute canonical URL. Paginated listings keep their ?page= so each page is self-canonical. */
+const canonicalFor = (
+    origin: string | null,
+    path: string,
+    pageNum: number,
+    paginated: boolean
+): string | undefined => {
+    if (!origin) return undefined;
+    const url = new URL(absoluteUrl(origin, path));
+    if (paginated && pageNum > 1) url.searchParams.set("page", String(pageNum));
+    return url.toString();
+};
+
+/** First usable absolute http(s) image from a list of candidate values. */
+const firstImage = (origin: string | null, candidates: unknown[]): string | undefined => {
+    if (!origin) return undefined;
+    for (const candidate of candidates) {
+        const url = absoluteImageUrl(origin, candidate);
+        if (url) return url;
+    }
+    return undefined;
+};
+
+/** Ingredient names from entry data; accepts ["text"] or [{ text }] shapes. */
+const ingredientTexts = (value: unknown): string[] => {
+    if (!Array.isArray(value)) return [];
+    return value
+        .map((item) => {
+            if (typeof item === "string") return item;
+            if (item && typeof item === "object" && "text" in item && typeof item.text === "string") {
+                return item.text;
+            }
+            return "";
+        })
+        .filter(Boolean);
+};
+
 type PageParams = {
     params: Promise<{ slug?: string[] }>;
     searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-export async function generateMetadata({ params }: PageParams): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: PageParams): Promise<Metadata> {
     const { slug } = await params;
+    const pageNum = readPageNum(await searchParams);
     const settings = await loadSettings();
     const siteTitle = settings?.siteTitle;
     const withSite = (title: string) => (siteTitle ? `${title} · ${siteTitle}` : title);
     const fallback = { title: siteTitle ?? "Not found" } satisfies Metadata;
 
+    const { host, clientGuid } = await resolveHostClient();
+    const origin = clientGuid ? siteOrigin(host) : null;
+
     let title: string | null = null;
     let description: string | null | undefined;
+    let canonical: string | undefined;
+    let image: string | undefined;
+    let ogType: "article" | "website" = "website";
 
     if (isRoot(slug)) {
         const page = await loadPage(await resolveHomeSlug());
         if (!page) return fallback;
         title = page.title;
         description = page.description;
+        canonical = canonicalFor(origin, "/", pageNum, true);
     } else {
         const route = await resolvePublicRoute(slug!, 1);
         if (route.kind === "notfound") return fallback;
@@ -56,14 +112,32 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
             if (!page) return fallback;
             title = page.title;
             description = page.description;
+            canonical = canonicalFor(origin, `/${slug!.join("/")}`, 1, false);
         } else if (route.kind === "entry" && route.entry) {
             title = route.entry.title;
             description = route.entry.excerpt;
+            ogType = "article";
+            const data = (route.entry.data as Record<string, unknown>) ?? {};
+            image = firstImage(origin, [data.image, data.picture]);
+            canonical = canonicalFor(
+                origin,
+                `/${route.collection.basePath}/${route.entry.slug}`,
+                1,
+                false
+            );
         } else if (route.kind === "category" && route.category) {
             title = route.category.name;
             description = route.category.description;
+            image = firstImage(origin, [route.category.image]);
+            canonical = canonicalFor(
+                origin,
+                `/${route.collection.basePath}/${route.collection.categoryBasePath}/${route.category.slug}`,
+                pageNum,
+                true
+            );
         } else {
             title = route.collection.namePlural;
+            canonical = canonicalFor(origin, `/${route.collection.basePath}`, pageNum, true);
         }
     }
 
@@ -74,8 +148,20 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
         title: finalTitle,
         description: finalDescription,
         keywords: settings?.keywords ?? undefined,
-        openGraph: { title: finalTitle, description: finalDescription, type: "article" },
-        twitter: { card: "summary_large_image", title: finalTitle, description: finalDescription },
+        alternates: canonical ? { canonical } : undefined,
+        openGraph: {
+            title: finalTitle,
+            description: finalDescription,
+            type: ogType,
+            url: canonical,
+            images: image ? [{ url: image }] : undefined,
+        },
+        twitter: {
+            card: image ? "summary_large_image" : "summary",
+            title: finalTitle,
+            description: finalDescription,
+            images: image ? [image] : undefined,
+        },
     };
 }
 
@@ -109,6 +195,11 @@ export default async function PublicSlugPage({ params, searchParams }: PageParam
     const route = await resolvePublicRoute(slug!, pageNum);
 
     if (route.kind === "notfound") {
+        // Old WordPress URLs (/YYYY/MM/slug/, /category/x/, /page/n/, /feed/) are
+        // matched by slug inside this tenant and permanently redirected.
+        const { clientGuid } = await resolveHostClient();
+        const legacyTarget = clientGuid ? await resolveLegacyRedirect(clientGuid, slug!) : null;
+        if (legacyTarget) permanentRedirect(legacyTarget);
         notFound();
     }
 
@@ -146,15 +237,46 @@ export default async function PublicSlugPage({ params, searchParams }: PageParam
         implicitQuery: route.kind === "archive" || route.kind === "category",
     });
 
+    // Recipe structured data for entry pages (values are escaped by serializeJsonLd).
+    let recipeJsonLd: Record<string, unknown> | null = null;
+    if (route.kind === "entry" && route.entry && dataContext.entry) {
+        const { host, clientGuid } = await resolveHostClient();
+        const origin = clientGuid ? siteOrigin(host) : null;
+        const data = (route.entry.data as Record<string, unknown>) ?? {};
+        const ingredients = ingredientTexts(data.ingredients);
+        if (origin && (route.collection.slug === RECIPE_COLLECTION_SLUG || ingredients.length)) {
+            const servings = typeof data.servings === "string" ? data.servings : null;
+            recipeJsonLd = buildRecipeJsonLd({
+                url: absoluteUrl(origin, dataContext.entry.url),
+                name: route.entry.title,
+                description: route.entry.excerpt,
+                image: firstImage(origin, [data.image, data.picture]) ?? null,
+                datePublished: route.entry.publishedOn?.toISOString() ?? null,
+                dateModified: route.entry.editedOn?.toISOString() ?? null,
+                categories: dataContext.entry.categories.map((c) => c.name),
+                ingredients,
+                servings,
+            });
+        }
+    }
+
     return (
-        <PublicPage
-            components={components}
-            theme={template.theme}
-            // Only entry pages get a comment thread (keyed per entry); archive
-            // and category pages must not share one.
-            pageId={route.kind === "entry" ? template.id : undefined}
-            entryId={route.kind === "entry" ? route.entry?.id : undefined}
-            dataContext={dataContext}
-        />
+        <>
+            {recipeJsonLd && (
+                <script
+                    type="application/ld+json"
+                    dangerouslySetInnerHTML={{ __html: serializeJsonLd(recipeJsonLd) }}
+                />
+            )}
+            <PublicPage
+                components={components}
+                theme={template.theme}
+                // Only entry pages get a comment thread (keyed per entry); archive
+                // and category pages must not share one.
+                pageId={route.kind === "entry" ? template.id : undefined}
+                entryId={route.kind === "entry" ? route.entry?.id : undefined}
+                dataContext={dataContext}
+            />
+        </>
     );
 }

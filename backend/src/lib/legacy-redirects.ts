@@ -1,0 +1,147 @@
+import { ENTRY_STATUS } from "@/constants/entryStatus";
+import { categoryRepository } from "@/repository/categoryRepository";
+import { collectionRepository } from "@/repository/collectionRepository";
+import { entryRepository } from "@/repository/entryRepository";
+import { slugify } from "@/utils/helpers";
+
+/**
+ * Resolves URLs of the previous WordPress site (healthywithdeni.com) to their
+ * new equivalents. Matching is by slug only, within the requesting tenant:
+ *
+ *   /YYYY/MM/<slug>/                -> /<collection>/<slug>          (recipes)
+ *   /category/<slug>/               -> /<collection>/<cat>/<slug>    (categories)
+ *   /category/<slug>/page/<n>/      -> same, with ?page=<n>
+ *   /page/<n>/                      -> /?page=<n>                    (home list)
+ *   /feed/                          -> /feed.xml
+ *
+ * Returned targets are always built from tenant data and local paths, so the
+ * result can never point off-site.
+ */
+
+// Transliteration used by scripts/import-healthywithdeni.mjs when it created
+// slugs. Kept separate from helpers.slugify because the two differ for a few
+// letters (word-final "ия") and punctuation; both spellings are tried.
+const IMPORT_BG_MAP: Record<string, string> = {
+    а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ж: "zh", з: "z", и: "i",
+    й: "y", к: "k", л: "l", м: "m", н: "n", о: "o", п: "p", р: "r", с: "s",
+    т: "t", у: "u", ф: "f", х: "h", ц: "ts", ч: "ch", ш: "sh", щ: "sht",
+    ъ: "a", ь: "y", ю: "yu", я: "ya",
+};
+
+const importSlugify = (input: string): string =>
+    input
+        .toLowerCase()
+        .split("")
+        .map((ch) => (IMPORT_BG_MAP[ch] !== undefined ? IMPORT_BG_MAP[ch] : ch))
+        .join("")
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 200);
+
+const safeDecode = (value: string): string => {
+    try {
+        return decodeURIComponent(value);
+    } catch {
+        return value;
+    }
+};
+
+const MAX_PAGE = 10000;
+
+const parsePage = (value: string): number | null => {
+    if (!/^\d+$/.test(value)) return null;
+    const n = Number(value);
+    return n >= 1 && n <= MAX_PAGE ? n : null;
+};
+
+/** Candidate new-slugs for one legacy URL segment, most likely first. */
+const slugCandidates = (segment: string): string[] => {
+    const decoded = safeDecode(segment).trim();
+    return [...new Set([slugify(decoded), importSlugify(decoded), decoded.toLowerCase()])].filter(
+        Boolean
+    );
+};
+
+/** Only same-site paths are allowed as redirect targets. */
+const isSafeLocalPath = (path: string): boolean =>
+    path.startsWith("/") && !path.startsWith("//") && !/[\\\s]/.test(path);
+
+const withPage = (path: string, page: number): string =>
+    page > 1 ? `${path}?page=${page}` : path;
+
+const findEntryTarget = async (clientGuid: string, segment: string): Promise<string | null> => {
+    const collections = await collectionRepository.list(clientGuid);
+    for (const candidate of slugCandidates(segment)) {
+        for (const collection of collections) {
+            const entry = await entryRepository.getBySlug(
+                collection.id,
+                candidate,
+                clientGuid,
+                ENTRY_STATUS.PUBLISHED
+            );
+            if (entry) return `/${collection.basePath}/${entry.slug}`;
+        }
+    }
+    return null;
+};
+
+const findCategoryTarget = async (
+    clientGuid: string,
+    segment: string,
+    page: number
+): Promise<string | null> => {
+    const collections = await collectionRepository.list(clientGuid);
+    for (const candidate of slugCandidates(segment)) {
+        for (const collection of collections) {
+            if (!collection.hasCategories) continue;
+            const category = await categoryRepository.getBySlug(
+                candidate,
+                clientGuid,
+                collection.id
+            );
+            if (category) {
+                const path = `/${collection.basePath}/${collection.categoryBasePath}/${category.slug}`;
+                return withPage(path, page);
+            }
+        }
+    }
+    return null;
+};
+
+/**
+ * Returns the new local URL (path plus optional query) for a legacy WordPress
+ * path, or null when the path is not a known legacy pattern or nothing matches.
+ * `segments` are the raw catch-all segments of the incoming request.
+ */
+export const resolveLegacyRedirect = async (
+    clientGuid: string,
+    segments: string[]
+): Promise<string | null> => {
+    let target: string | null = null;
+
+    if (segments.length === 1 && segments[0] === "feed") {
+        target = "/feed.xml";
+    } else if (segments.length === 2 && segments[0] === "page") {
+        const page = parsePage(segments[1]);
+        if (page) target = page > 1 ? `/?page=${page}` : "/";
+    } else if (segments.length === 2 && segments[0] === "category") {
+        target = await findCategoryTarget(clientGuid, segments[1], 1);
+    } else if (
+        segments.length === 4 &&
+        segments[0] === "category" &&
+        segments[2] === "page"
+    ) {
+        const page = parsePage(segments[3]);
+        if (page) target = await findCategoryTarget(clientGuid, segments[1], page);
+    } else if (
+        segments.length === 3 &&
+        /^\d{4}$/.test(segments[0]) &&
+        /^\d{1,2}$/.test(segments[1])
+    ) {
+        target = await findEntryTarget(clientGuid, segments[2]);
+    }
+
+    return target && isSafeLocalPath(target.split("?")[0]) ? target : null;
+};
