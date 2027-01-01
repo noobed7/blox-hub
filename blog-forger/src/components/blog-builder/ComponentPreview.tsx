@@ -608,7 +608,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
           { label: 'About', link: '/about' },
           { label: 'Contact', link: '/contact' },
         ];
-        const navVertical = props.style === 'vertical';
+        const navVertical = props.variant === 'vertical';
         return (
           <nav className={cn(
             "flex gap-x-5 gap-y-0 px-4 py-1 border-b",
@@ -1135,8 +1135,8 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                 placeholder={(props.placeholder as string) || 'Search...'}
                 className={cn(
                   "pl-10 h-11 text-base",
-                  props.style === 'rounded' && "rounded-full",
-                  props.style === 'boxed' && "rounded-none"
+                  props.variant === 'rounded' && "rounded-full",
+                  props.variant === 'boxed' && "rounded-none"
                 )}
               />
             </div>
@@ -1212,8 +1212,8 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
             <hr 
               className={cn(
                 !props.color && "border-border",
-                props.style === 'dashed' && "border-dashed",
-                props.style === 'dotted' && "border-dotted",
+                props.variant === 'dashed' && "border-dashed",
+                props.variant === 'dotted' && "border-dotted",
                 props.width === 'narrow' && "max-w-xs mx-auto",
                 props.width === 'medium' && "max-w-md mx-auto"
               )}
@@ -1477,7 +1477,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
           { label: 'Snacks', link: '#' },
         ];
         const tagAlignment = (props.alignment as string) || 'center';
-        const tagStyle = (props.style as string) || 'pills';
+        const tagStyle = (props.variant as string) || 'pills';
         const tagSpacing = (props.spacing as string) || 'normal';
         const tagFont = (props.font as string) || 'heading';
         const tagColor = props.color === 'accent' ? 'hsl(var(--accent))' : props.color === 'primary' ? 'hsl(var(--primary))' : 'hsl(var(--foreground))';
@@ -1616,7 +1616,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
       case 'pagination': {
         const currentPage = (props.currentPage as number) || 1;
         const totalPages = (props.totalPages as number) || 10;
-        const paginationStyle = (props.style as string) || 'numbers';
+        const paginationStyle = (props.variant as string) || 'numbers';
         const showPageNums = (props.showPageNumbers as boolean) !== false;
         const maxVisible = (props.maxVisiblePages as number) || 5;
 

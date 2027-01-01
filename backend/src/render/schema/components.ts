@@ -53,7 +53,7 @@ export const COMPONENT_DEFAULTS: Record<ComponentType, Record<string, unknown>> 
             { label: "About", link: "/about" },
             { label: "Contact", link: "/contact" },
         ],
-        style: "horizontal",
+        variant: "horizontal",
         alignment: "left",
     },
     "text-block": {
@@ -174,7 +174,7 @@ export const COMPONENT_DEFAULTS: Record<ComponentType, Record<string, unknown>> 
         borderColor: "#e5e5e5",
         socialLinks: [],
     },
-    "search-bar": { placeholder: "Search...", style: "minimal" },
+    "search-bar": { placeholder: "Search...", variant: "minimal" },
     "social-links": {
         links: [
             { platform: "Facebook", url: "#" },
@@ -195,7 +195,7 @@ export const COMPONENT_DEFAULTS: Record<ComponentType, Record<string, unknown>> 
             { author: "User 3", timeAgo: "1 day ago", content: "Looks amazing, can't wait to make it." },
         ],
     },
-    divider: { style: "solid", color: "", width: "full" },
+    divider: { variant: "solid", color: "", width: "full" },
     spacer: { height: 40 },
     footer: {
         copyrightText: "© 2026 Blog Name. All rights reserved.",
@@ -229,7 +229,7 @@ export const COMPONENT_DEFAULTS: Record<ComponentType, Record<string, unknown>> 
         textSize: "sm",
         underlined: false,
         color: "foreground",
-        style: "pills",
+        variant: "pills",
         alignment: "center",
         spacing: "normal",
     },
@@ -248,7 +248,7 @@ export const COMPONENT_DEFAULTS: Record<ComponentType, Record<string, unknown>> 
             { title: "Quick & Easy Meal", excerpt: "A fast and simple recipe for busy weeknights.", image: "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=400", category: "Quick Meals", date: "2026-01-17" },
         ],
     },
-    pagination: { currentPage: 1, totalPages: 10, style: "numbers", showPageNumbers: true, maxVisiblePages: 5 },
+    pagination: { currentPage: 1, totalPages: 10, variant: "numbers", showPageNumbers: true, maxVisiblePages: 5 },
     "two-column-layout": { leftWidth: 70, rightWidth: 30, gap: 40, reverseOnMobile: false, leftContent: [], rightContent: [] },
     "post-meta": {
         author: "",

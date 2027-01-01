@@ -86,7 +86,7 @@ test("category tags: font, size, underline and colour are configurable", () => {
     const base = render("category-tags", { tags });
     assert.match(base, /var\(--font-heading, serif\)/);
     assert.doesNotMatch(base, /underline/);
-    const out = render("category-tags", { tags, style: "minimal", font: "ui", textSize: "xs", underlined: true, color: "accent" });
+    const out = render("category-tags", { tags, variant: "minimal", font: "ui", textSize: "xs", underlined: true, color: "accent" });
     assert.match(out, /var\(--font-ui, sans-serif\)/);
     assert.match(out, /text-xs/);
     assert.match(out, /underline underline-offset-4/);

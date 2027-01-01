@@ -75,7 +75,7 @@ export interface HeroProps {
 
 export interface NavigationProps {
   items: { label: string; link: string }[];
-  style: 'horizontal' | 'dropdown';
+  variant: 'horizontal' | 'dropdown';
   alignment: 'left' | 'center' | 'right';
 }
 
@@ -137,7 +137,7 @@ export interface SpacerProps {
 }
 
 export interface DividerProps {
-  style: 'solid' | 'dashed' | 'dotted';
+  variant: 'solid' | 'dashed' | 'dotted';
   color: string;
   width: 'full' | 'medium' | 'narrow';
 }
@@ -164,7 +164,7 @@ export interface AuthorBioProps {
 
 export interface SearchBarProps {
   placeholder: string;
-  style: 'minimal' | 'rounded' | 'boxed';
+  variant: 'minimal' | 'rounded' | 'boxed';
 }
 
 export interface SocialLinksProps {
@@ -253,7 +253,7 @@ export interface AnnouncementBarProps {
 
 export interface CategoryTagsProps {
   tags: { label: string; link: string }[];
-  style: 'pills' | 'underline' | 'minimal';
+  variant: 'pills' | 'underline' | 'minimal';
   alignment: 'left' | 'center' | 'right';
   spacing: 'compact' | 'normal' | 'relaxed';
 }
@@ -281,7 +281,7 @@ export interface RecipeListProps {
 export interface PaginationProps {
   currentPage: number;
   totalPages: number;
-  style: 'numbers' | 'prev-next' | 'load-more';
+  variant: 'numbers' | 'prev-next' | 'load-more';
   showPageNumbers: boolean;
   maxVisiblePages: number;
 }

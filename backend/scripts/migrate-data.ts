@@ -16,6 +16,9 @@ const main = async () => {
     const { rederiveRecipes } = await import("@/data-migrations/recipe-format");
     const again = await withTransaction((tx) => rederiveRecipes(tx));
     console.log(`Recipe re-derive: ${again.rederived} recipes updated, ${again.skipped} edited by hand and skipped`);
+    const { migrateStoredBlocks } = await import("@/data-migrations/stored-blocks");
+    const blocks = await withTransaction((tx) => migrateStoredBlocks(tx));
+    console.log(`Stored blocks: ${blocks.pages} pages, ${blocks.sharedBlocks} shared blocks updated`);
 };
 
 main().then(() => process.exit(0), (error) => {

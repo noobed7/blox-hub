@@ -188,7 +188,7 @@ export const archiveLayout = (siteTitle: string, styled?: StyledBlocks): BlogCom
         [
             "categories",
             "category-tags",
-            { style: "pills", alignment: "center", binding: { mode: "query", query: { limit: 50 } } },
+            { variant: "pills", alignment: "center", binding: { mode: "query", query: { limit: 50 } } },
         ],
         column(
             "columns",
@@ -212,7 +212,7 @@ export const archiveLayout = (siteTitle: string, styled?: StyledBlocks): BlogCom
                 [
                     "pagination",
                     "pagination",
-                    { style: "numbers", binding: { mode: "query", query: { target: "grid" } } },
+                    { variant: "numbers", binding: { mode: "query", query: { target: "grid" } } },
                 ],
             ],
             [popularItem(), aboutItem(siteTitle)]
@@ -314,7 +314,7 @@ export const homeLayout = (siteTitle: string): BlogComponent[] =>
             "categories",
             "category-tags",
             {
-                style: "pills",
+                variant: "pills",
                 alignment: "center",
                 binding: { mode: "query", query: { collection: RECIPE_COLLECTION.slug, limit: 50 } },
             },
@@ -339,7 +339,7 @@ export const homeLayout = (siteTitle: string): BlogComponent[] =>
             "pagination",
             "pagination",
             {
-                style: "numbers",
+                variant: "numbers",
                 binding: { mode: "query", query: { target: "grid" } },
             },
         ],

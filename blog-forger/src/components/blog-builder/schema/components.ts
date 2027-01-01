@@ -166,11 +166,11 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
         { label: "About", link: "/about" },
         { label: "Contact", link: "/contact" },
       ],
-      style: "horizontal",
+      variant: "horizontal",
       alignment: "left",
     },
     fields: [
-      { key: "style", label: "Direction", control: "select", options: [
+      { key: "variant", label: "Direction", control: "select", options: [
         { label: "In a row", value: "horizontal" }, { label: "In a column", value: "vertical" },
       ] },
       { key: "alignment", label: "Alignment", control: "select", options: ALIGN },
@@ -545,10 +545,10 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
   "search-bar": {
     label: "Search Bar",
     group: "Content",
-    defaults: { placeholder: "Search...", style: "minimal" },
+    defaults: { placeholder: "Search...", variant: "minimal" },
     fields: [
       { key: "placeholder", label: "Placeholder", control: "text" },
-      { key: "style", label: "Style", control: "select", options: [
+      { key: "variant", label: "Style", control: "select", options: [
         { label: "Minimal", value: "minimal" }, { label: "Rounded", value: "rounded" }, { label: "Boxed", value: "boxed" },
       ] },
     ],
@@ -606,9 +606,9 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
   divider: {
     label: "Divider",
     group: "Utility",
-    defaults: { style: "solid", color: "", width: "full" },
+    defaults: { variant: "solid", color: "", width: "full" },
     fields: [
-      { key: "style", label: "Style", control: "select", options: [
+      { key: "variant", label: "Style", control: "select", options: [
         { label: "Solid", value: "solid" }, { label: "Dashed", value: "dashed" }, { label: "Dotted", value: "dotted" },
       ] },
       { key: "width", label: "Width", control: "select", options: [
@@ -703,12 +703,12 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       textSize: "sm",
       underlined: false,
       color: "foreground",
-      style: "pills",
+      variant: "pills",
       alignment: "center",
       spacing: "normal",
     },
     fields: [
-      { key: "style", label: "Style", control: "select", options: [
+      { key: "variant", label: "Style", control: "select", options: [
         { label: "Pills", value: "pills" }, { label: "Underline", value: "underline" }, { label: "Minimal", value: "minimal" },
       ] },
       { key: "alignment", label: "Alignment", control: "select", options: ALIGN },
@@ -786,9 +786,9 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
   pagination: {
     label: "Pagination",
     group: "Utility",
-    defaults: { currentPage: 1, totalPages: 10, style: "numbers", showPageNumbers: true, maxVisiblePages: 5 },
+    defaults: { currentPage: 1, totalPages: 10, variant: "numbers", showPageNumbers: true, maxVisiblePages: 5 },
     fields: [
-      { key: "style", label: "Style", control: "select", options: [
+      { key: "variant", label: "Style", control: "select", options: [
         { label: "Page numbers", value: "numbers" }, { label: "Previous / Next", value: "prev-next" }, { label: "Load more", value: "load-more" },
       ] },
     ],

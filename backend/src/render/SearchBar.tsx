@@ -8,7 +8,7 @@ import { t, type PublicI18n } from "./i18n";
 
 interface SearchBarProps {
     placeholder?: string;
-    style?: string;
+    variant?: string;
     /** Drop the outer padding/centering (when placed inside another block). */
     bare?: boolean;
     i18n?: PublicI18n;
@@ -19,7 +19,7 @@ interface SearchBarProps {
 }
 
 /** Inline search block with a live results dropdown. */
-export const SearchBar = ({ placeholder, style, bare, i18n, buttonText, buttonColor, buttonTextColor }: SearchBarProps) => {
+export const SearchBar = ({ placeholder, variant, bare, i18n, buttonText, buttonColor, buttonTextColor }: SearchBarProps) => {
     const [query, setQuery] = useState("");
     const { results, state, term } = useSiteSearch(query);
 
@@ -38,8 +38,8 @@ export const SearchBar = ({ placeholder, style, bare, i18n, buttonText, buttonCo
                     maxLength={100}
                     className={cn(
                         "pl-10 h-11 text-base",
-                        style === "rounded" && "rounded-full",
-                        style === "boxed" && "rounded-none"
+                        variant === "rounded" && "rounded-full",
+                        variant === "boxed" && "rounded-none"
                     )}
                 />
                 </div>
@@ -51,7 +51,7 @@ export const SearchBar = ({ placeholder, style, bare, i18n, buttonText, buttonCo
                             backgroundColor: buttonColor || 'hsl(var(--primary))',
                             color: buttonTextColor || 'hsl(var(--primary-foreground, var(--background)))',
                             fontFamily: 'var(--font-ui, sans-serif)',
-                            borderRadius: style === 'rounded' ? 9999 : style === 'boxed' ? 0 : undefined,
+                            borderRadius: variant === 'rounded' ? 9999 : variant === 'boxed' ? 0 : undefined,
                         }}
                     >
                         {buttonText}

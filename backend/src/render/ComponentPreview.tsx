@@ -233,7 +233,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
 
             case 'navigation': {
                 const navItems = (props.items as { label: string; link: string }[]) || [];
-                const navVertical = props.style === 'vertical';
+                const navVertical = props.variant === 'vertical';
                 return (
                     <nav className={cn(
                         "flex gap-x-5 gap-y-0 px-4 py-1 border-b",
@@ -587,7 +587,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                     <SearchBar
                         i18n={dataContext?.i18n}
                         placeholder={props.placeholder as string | undefined}
-                        style={props.style as string | undefined}
+                        variant={props.variant as string | undefined}
                     />
                 );
 
@@ -629,8 +629,8 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                         <hr
                             className={cn(
                                 !props.color && "border-border",
-                                props.style === 'dashed' && "border-dashed",
-                                props.style === 'dotted' && "border-dotted",
+                                props.variant === 'dashed' && "border-dashed",
+                                props.variant === 'dotted' && "border-dotted",
                                 props.width === 'narrow' && "max-w-xs mx-auto",
                                 props.width === 'medium' && "max-w-md mx-auto"
                             )}
@@ -791,7 +791,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
             case 'category-tags': {
                 const tags = (props.tags as TagItem[]) || [];
                 const tagAlignment = (props.alignment as string) || 'center';
-                const tagStyle = (props.style as string) || 'pills';
+                const tagStyle = (props.variant as string) || 'pills';
                 const tagSpacing = (props.spacing as string) || 'normal';
                 const tagFont = (props.font as string) || 'heading';
                 const tagColor = props.color === 'accent' ? 'hsl(var(--accent))' : props.color === 'primary' ? 'hsl(var(--primary))' : 'hsl(var(--foreground))';
@@ -887,7 +887,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 // block that is not linked to data would show made-up pages.
                 const paginationBound = (props.binding as { mode?: string } | undefined)?.mode === 'query';
                 if (!paginationBound || totalPages <= 1) return null;
-                const paginationStyle = (props.style as string) || 'numbers';
+                const paginationStyle = (props.variant as string) || 'numbers';
                 const showPageNums = (props.showPageNumbers as boolean) !== false;
                 const maxVisible = (props.maxVisiblePages as number) || 5;
                 // When bound to a real query these become live links; otherwise

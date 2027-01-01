@@ -9,6 +9,8 @@
  *   }
  * A null theme value removes that override. `on` is "any" (default), "entry"
  * (the single template page of each collection) or "archive" (the list template).
+ * "style" is the universal style object; a block's own look (pills, dashed,
+ * numbers, ...) is "variant".
  */
 
 export const LOOK_KEYS = ["theme", "blocks"];
@@ -96,6 +98,9 @@ export const validateLook = (look) => {
     const on = b.on ?? "any";
     if (!ON_VALUES.includes(on)) throw new Error(`${where}.on must be one of ${ON_VALUES.join(", ")}`);
     if (!isPlain(b.set) || Object.keys(b.set).length === 0) throw new Error(`${where}.set must be a non-empty object of props`);
+    if (b.set.style !== undefined && !isPlain(b.set.style)) {
+      throw new Error(`${where}.set.style must be an object; to pick a block's look use "variant"`);
+    }
     return { type: b.type, on, set: b.set };
   });
   if (!theme && blocks.length === 0) throw new Error("The look file changes nothing (no theme, no blocks)");
