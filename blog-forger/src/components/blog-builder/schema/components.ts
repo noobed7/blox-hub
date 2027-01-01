@@ -60,6 +60,15 @@ const CARD_TITLE_SIZE_OPTIONS: SelectOption[] = [
 
 const DEFAULT_TEXT = "Empty = default in the site language";
 
+/** Extra details a hand-typed recipe grid or list item can hold. */
+const ITEM_DETAIL_FIELDS: FieldDef[] = [
+  { key: "prepTime", label: "Prep time", control: "text" },
+  { key: "cookTime", label: "Cook time", control: "text" },
+  { key: "servings", label: "Servings", control: "text" },
+  { key: "date", label: "Date", control: "text" },
+  { key: "link", label: "Link", control: "text", placeholder: "/recipes or https://..." },
+];
+
 const linkItem = () => ({ label: "New link", link: "#" });
 
 export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
@@ -275,81 +284,17 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
     ],
   },
 
-  "blog-list": {
-    label: "Blog Posts",
-    group: "Content",
-    defaults: {
-      layout: "list",
-      showImage: true,
-      showExcerpt: true,
-      showCategory: true,
-      showDate: true,
-      imageShape: "default",
-      titleSize: "default",
-      fullExcerpt: false,
-      posts: [
-        { title: "Delicious Recipe Title", excerpt: "Lorem ipsum dolor sit amet, consectetur adipiscing elit.", image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400", category: "Main Course", date: "Jan 15, 2026" },
-        { title: "Another Amazing Dish", excerpt: "Ut enim ad minim veniam, quis nostrud exercitation ullamco.", image: "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=400", category: "Appetizer", date: "Jan 12, 2026" },
-      ],
-    },
-    fields: [
-      { key: "layout", label: "Layout", control: "select", options: [
-        { label: "List", value: "list" }, { label: "Grid", value: "grid" },
-      ] },
-      { key: "showImage", label: "Show image", control: "switch" },
-      { key: "showExcerpt", label: "Show excerpt", control: "switch" },
-      { key: "showCategory", label: "Show category", control: "switch" },
-      { key: "showDate", label: "Show date", control: "switch" },
-      { key: "imageShape", label: "Image shape", control: "select", options: CARD_IMAGE_SHAPE },
-      { key: "titleSize", label: "Title size", control: "select", options: CARD_TITLE_SIZE_OPTIONS },
-      { key: "fullExcerpt", label: "Show the whole excerpt in the body font", control: "switch" },
-      {
-        key: "posts", label: "Posts", control: "list", addLabel: "Add post",
-        newItem: () => ({ title: "New post", excerpt: "", image: "", category: "", date: "" }),
-        itemLabel: (item) => (item.title as string) || "Post",
-        itemFields: [
-          { key: "title", label: "Title", control: "text" },
-          { key: "excerpt", label: "Excerpt", control: "textarea" },
-          { key: "image", label: "Image", control: "image" },
-          { key: "category", label: "Category", control: "text" },
-          { key: "date", label: "Date", control: "text" },
-        ],
-      },
-    ],
-  },
-
-  "recipe-card": {
-    label: "Recipe Card",
-    group: "Content",
-    defaults: {
-      recipe: { title: "Delicious Recipe", excerpt: "A wonderful recipe that everyone will love.", image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400", category: "Main Course", prepTime: "15 min", cookTime: "30 min", servings: "4" },
-      showCategory: true,
-      showExcerpt: true,
-      showMeta: true,
-    },
-    fields: [
-      { key: "recipe.title", label: "Title", control: "text" },
-      { key: "recipe.category", label: "Category", control: "text" },
-      { key: "recipe.excerpt", label: "Excerpt", control: "textarea" },
-      { key: "recipe.image", label: "Image", control: "image" },
-      { key: "recipe.prepTime", label: "Prep time", control: "text" },
-      { key: "recipe.cookTime", label: "Cook time", control: "text" },
-      { key: "recipe.servings", label: "Servings", control: "text" },
-      { key: "showCategory", label: "Show category", control: "switch" },
-      { key: "showExcerpt", label: "Show excerpt", control: "switch" },
-      { key: "showMeta", label: "Show meta", control: "switch" },
-    ],
-  },
-
   "recipe-grid": {
     label: "Recipe Grid",
     group: "Content",
     defaults: {
       columns: 3,
+      showImage: true,
       showCategory: true,
       showExcerpt: true,
       showMeta: false,
       showByline: false,
+      showDate: false,
       imageShape: "default",
       titleSize: "default",
       fullExcerpt: false,
@@ -360,25 +305,26 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       ],
     },
     fields: [
-      { key: "columns", label: "Columns", control: "select", options: COLUMNS_2_4 },
+      { key: "columns", label: "Columns", control: "select", options: [{ label: "1 column", value: 1 }, ...COLUMNS_2_4] },
+      { key: "showImage", label: "Show image", control: "switch" },
       { key: "showCategory", label: "Show category", control: "switch" },
       { key: "showExcerpt", label: "Show excerpt", control: "switch" },
       { key: "showMeta", label: "Show meta", control: "switch" },
       { key: "showByline", label: "Show \"Written by\" and date", control: "switch" },
+      { key: "showDate", label: "Show date", control: "switch" },
       { key: "imageShape", label: "Image shape", control: "select", options: CARD_IMAGE_SHAPE },
       { key: "titleSize", label: "Title size", control: "select", options: CARD_TITLE_SIZE_OPTIONS },
       { key: "fullExcerpt", label: "Show the whole excerpt in the body font", control: "switch" },
       {
         key: "recipes", label: "Recipes", control: "list", addLabel: "Add recipe",
-        newItem: () => ({ title: "New recipe", excerpt: "", image: "", category: "", prepTime: "", servings: "" }),
+        newItem: () => ({ title: "New recipe", excerpt: "", image: "", category: "", prepTime: "", cookTime: "", servings: "", date: "", link: "" }),
         itemLabel: (item) => (item.title as string) || "Recipe",
         itemFields: [
           { key: "title", label: "Title", control: "text" },
           { key: "excerpt", label: "Excerpt", control: "textarea" },
           { key: "image", label: "Image", control: "image" },
           { key: "category", label: "Category", control: "text" },
-          { key: "prepTime", label: "Prep time", control: "text" },
-          { key: "servings", label: "Servings", control: "text" },
+          ...ITEM_DETAIL_FIELDS,
         ],
       },
     ],
@@ -743,6 +689,7 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       showCategory: true,
       showDate: false,
       showByline: false,
+      showMeta: false,
       imagePosition: "left",
       imageShape: "default",
       titleSize: "default",
@@ -760,18 +707,19 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       { key: "showCategory", label: "Show category", control: "switch" },
       { key: "showDate", label: "Show date", control: "switch" },
       { key: "showByline", label: "Show \"Written by\"", control: "switch" },
+      { key: "showMeta", label: "Show times and servings", control: "switch" },
       { key: "imageShape", label: "Image shape", control: "select", options: CARD_IMAGE_SHAPE },
       { key: "titleSize", label: "Title size", control: "select", options: CARD_TITLE_SIZE_OPTIONS },
       {
         key: "recipes", label: "Recipes", control: "list", addLabel: "Add recipe",
-        newItem: () => ({ title: "New recipe", excerpt: "", image: "", category: "", date: "" }),
+        newItem: () => ({ title: "New recipe", excerpt: "", image: "", category: "", prepTime: "", cookTime: "", servings: "", date: "", link: "" }),
         itemLabel: (item) => (item.title as string) || "Recipe",
         itemFields: [
           { key: "title", label: "Title", control: "text" },
           { key: "excerpt", label: "Excerpt", control: "textarea" },
           { key: "image", label: "Image", control: "image" },
           { key: "category", label: "Category", control: "text" },
-          { key: "date", label: "Date", control: "text" },
+          ...ITEM_DETAIL_FIELDS,
         ],
       },
     ],

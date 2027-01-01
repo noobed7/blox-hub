@@ -6,8 +6,6 @@ export type ComponentType =
   | 'image-block'
   | 'image-gallery'
   | 'category-cards'
-  | 'blog-list'
-  | 'recipe-card'
   | 'recipe-grid'
   | 'popular-recipes'
   | 'sidebar'
@@ -100,14 +98,6 @@ export interface CategoryCardsProps {
   columns: 2 | 3 | 4;
 }
 
-export interface BlogListProps {
-  layout: 'grid' | 'list';
-  showImage: boolean;
-  showExcerpt: boolean;
-  showCategory: boolean;
-  postsPerPage: number;
-}
-
 export interface SidebarProps {
   widgets: ('popular' | 'author' | 'categories' | 'tags' | 'newsletter')[];
   position: 'left' | 'right';
@@ -184,13 +174,6 @@ export interface Recipe {
   cookTime?: string;
   servings?: string;
   link: string;
-}
-
-export interface RecipeCardProps {
-  recipe: Recipe;
-  showCategory: boolean;
-  showExcerpt: boolean;
-  showMeta: boolean;
 }
 
 export interface RecipeGridProps {

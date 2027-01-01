@@ -6,8 +6,6 @@ export type ComponentType =
     | 'image-block'
     | 'image-gallery'
     | 'category-cards'
-    | 'blog-list'
-    | 'recipe-card'
     | 'recipe-grid'
     | 'popular-recipes'
     | 'sidebar'

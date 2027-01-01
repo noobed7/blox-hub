@@ -15,7 +15,6 @@ const render = (type: string, props: Record<string, unknown> = {}) =>
     );
 
 const cards = [
-    ["blog-list", "posts"],
     ["recipe-grid", "recipes"],
     ["recipe-list", "recipes"],
 ] as const;
@@ -164,10 +163,12 @@ test("themes: body weight and display font only apply to themes that set them", 
     assert.ok(themes.some((t) => t.id === "editorial"));
 });
 
-test("recipe cards and grids show the cook time", () => {
-    const item = { title: "T", prepTime: "5 prep", cookTime: "7 cook", servings: "2" };
-    assert.match(render("recipe-card", { recipe: item }), /7 cook/);
-    assert.match(render("recipe-grid", { showMeta: true, recipes: [item] }), /7 cook/);
+test("recipe grids and lists show times, servings and the link of typed items", () => {
+    const item = { title: "T", prepTime: "5 prep", cookTime: "7 cook", servings: "2 srv", link: "/r/t" };
+    for (const type of ["recipe-grid", "recipe-list"]) {
+        const html = render(type, { showMeta: true, recipes: [item] });
+        for (const text of [/5 prep/, /7 cook/, /2 srv/, /href="\/r\/t"/]) assert.match(html, text, type);
+    }
 });
 
 test("small and large text keep the prose styles that draw lists", () => {

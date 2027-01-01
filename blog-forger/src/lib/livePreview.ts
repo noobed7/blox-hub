@@ -108,9 +108,10 @@ export const buildLivePreviewContext = ({
 
   // A pagination control pages the list it names, else the first list/grid on
   // the page (mirrors the server). That list must paginate too.
-  const pageable = new Set(["recipe-grid", "recipe-list", "blog-list"]);
-  // "static" means the owner typed the items: never filled automatically.
-  const isStatic = (c: BlogComponent) => getBinding(c.props)?.mode === "static";
+  const pageable = new Set(["recipe-grid", "recipe-list"]);
+  // "static" (typed by the owner) and "field" (the current entry) blocks are
+  // never filled by a query.
+  const isStatic = (c: BlogComponent) => ["static", "field"].includes(getBinding(c.props)?.mode ?? "");
   const firstPageable = queryComps.find((c) => pageable.has(c.type) && !isStatic(c));
   const paginationTarget = new Map<string, string | undefined>();
   const paginationTargets = new Set<string>();

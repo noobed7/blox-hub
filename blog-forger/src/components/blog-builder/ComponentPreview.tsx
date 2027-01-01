@@ -97,6 +97,17 @@ const CardByline = ({ rec, showDate = true }: { rec: RecipeItem; showDate?: bool
     </p>
   );
 };
+/** Prep time, cook time and servings of a recipe card. */
+const CardMeta = ({ rec }: { rec: RecipeItem }) => {
+  if (!rec.prepTime && !rec.cookTime && !rec.servings) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground pt-1">
+      {rec.prepTime && (<span className="flex items-center gap-1"><Clock className="h-3 w-3" />{rec.prepTime}</span>)}
+      {rec.cookTime && (<span className="flex items-center gap-1"><Flame className="h-3 w-3" />{rec.cookTime}</span>)}
+      {rec.servings && (<span className="flex items-center gap-1"><Users className="h-3 w-3" />{rec.servings}</span>)}
+    </div>
+  );
+};
 type TagItem = { label: string; link: string };
 
 const TAG_TEXT_SIZE: Record<string, string> = { xs: "text-xs", sm: "text-sm", base: "text-base", lg: "text-lg", xl: "text-xl" };
@@ -779,62 +790,6 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
         );
       }
 
-      case 'blog-list': {
-        const layout = (props.layout as string) || 'list';
-        const posts = (props.posts as { title: string; excerpt: string; image: string; category: string; categories?: { name: string }[]; date: string }[]) || [];
-        const square = props.imageShape === 'square';
-        const fullExcerpt = (props.fullExcerpt as boolean) === true;
-        return (
-          <div className={cn(
-            "p-4",
-            layout === 'grid' && "grid grid-cols-1 sm:grid-cols-2 gap-6",
-            layout === 'list' && "space-y-8"
-          )}>
-            {posts.map((post, i) => (
-              <article key={i} className={cn(
-                layout === 'list' && "flex flex-col sm:flex-row gap-6",
-                layout === 'grid' && "space-y-3"
-              )}>
-                {(props.showImage as boolean) !== false && (
-                  <img
-                    src={post.image}
-                    alt={post.title}
-                    className={cn(
-                      "object-cover rounded-lg",
-                      layout === 'list' && (square ? "w-full aspect-square sm:w-48 sm:h-48 flex-shrink-0" : "w-full h-48 sm:w-48 sm:h-32 flex-shrink-0"),
-                      layout === 'grid' && (square ? "w-full aspect-square" : "w-full aspect-video")
-                    )}
-                  />
-                )}
-                <div className="flex-1">
-                  {(props.showCategory as boolean) !== false && (
-                    <span className="text-xs uppercase tracking-wider text-muted-foreground">
-                      {categoryNames(post)}
-                    </span>
-                  )}
-                  <h3 className={cn(cardTitleSize(props, "text-xl"), "font-serif font-bold text-foreground mt-1")}>
-                    {post.title}
-                  </h3>
-                  {(props.showExcerpt as boolean) !== false && (
-                    <p
-                      className={cn("mt-2", fullExcerpt ? "text-base leading-relaxed text-foreground" : "text-sm text-muted-foreground line-clamp-2")}
-                      style={fullExcerpt ? FULL_EXCERPT_STYLE : undefined}
-                    >
-                      {post.excerpt}
-                    </p>
-                  )}
-                  {(props.showDate as boolean) !== false && post.date && (
-                    <span className="text-xs text-muted-foreground mt-2 block">
-                      {post.date}
-                    </span>
-                  )}
-                </div>
-              </article>
-            ))}
-          </div>
-        );
-      }
-
       case 'sidebar': {
         const sidebarLinks = (props.links as { label: string; link: string }[]) || [];
         const showAbout = (props.showAbout as boolean) ?? true;
@@ -1203,78 +1158,6 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
           <div style={{ height: `${(props.height as number) ?? 40}px` }} />
         );
 
-      case 'recipe-card': {
-        const recipe = (props.recipe as RecipeItem) || {
-          title: 'Delicious Recipe',
-          excerpt: 'A wonderful recipe that everyone will love.',
-          image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400',
-          category: 'Main Course',
-          prepTime: '15 min',
-          cookTime: '30 min',
-          servings: '4',
-        };
-        return (
-          <article className="p-4 max-w-sm">
-            <div className="rounded-lg overflow-hidden border" style={{
-              backgroundColor: 'hsl(var(--background))',
-              borderColor: 'hsl(var(--border, var(--foreground) / 0.1))',
-            }}>
-              <img
-                src={recipe.image}
-                alt={recipe.title}
-                className="w-full aspect-[4/3] object-cover"
-              />
-              <div className="p-4 space-y-3">
-                {(props.showCategory as boolean) !== false && recipe.category && (
-                  <Badge className="text-xs uppercase" style={{
-                    backgroundColor: 'hsl(var(--secondary))',
-                    color: 'hsl(var(--secondary-foreground, var(--foreground)))',
-                  }}>
-                    {recipe.category}
-                  </Badge>
-                )}
-                <h3 className="text-xl font-bold" style={{
-                  fontFamily: 'var(--font-heading, serif)',
-                  color: 'hsl(var(--foreground))',
-                }}>
-                  {recipe.title}
-                </h3>
-                {(props.showExcerpt as boolean) !== false && (
-                  <p className="text-sm line-clamp-2" style={{ 
-                    color: 'hsl(var(--foreground) / 0.7)',
-                    fontFamily: 'var(--font-body, sans-serif)',
-                  }}>
-                    {recipe.excerpt}
-                  </p>
-                )}
-                {(props.showMeta as boolean) !== false && (recipe.prepTime || recipe.cookTime || recipe.servings) && (
-                  <div className="flex items-center gap-4 text-xs" style={{ color: 'hsl(var(--foreground) / 0.6)' }}>
-                    {recipe.prepTime && (
-                      <div className="flex items-center gap-1">
-                        <Clock className="h-3 w-3" />
-                        {recipe.prepTime}
-                      </div>
-                    )}
-                    {recipe.cookTime && (
-                      <div className="flex items-center gap-1">
-                        <Flame className="h-3 w-3" />
-                        {recipe.cookTime}
-                      </div>
-                    )}
-                    {recipe.servings && (
-                      <div className="flex items-center gap-1">
-                        <Users className="h-3 w-3" />
-                        {recipe.servings}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-          </article>
-        );
-      }
-
       case 'recipe-grid': {
         const recipes = (props.recipes as RecipeItem[]) || [
           {
@@ -1302,17 +1185,20 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
         return (
           <div className={cn(
             "grid gap-4 sm:gap-6 p-4",
+            recipeColumns === 1 && "grid-cols-1 max-w-sm",
             recipeColumns === 2 && "grid-cols-1 sm:grid-cols-2",
             recipeColumns === 3 && "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
             recipeColumns === 4 && "grid-cols-2 md:grid-cols-4"
           )}>
             {recipes.map((rec, i) => (
               <article key={i} className="rounded-lg overflow-hidden bg-card border border-border">
-                <img
-                  src={rec.image}
-                  alt={rec.title}
-                  className={cn("w-full object-cover", gridSquare ? "aspect-square" : "aspect-[4/3]")}
-                />
+                {(props.showImage as boolean) !== false && (
+                  <img
+                    src={rec.image}
+                    alt={rec.title}
+                    className={cn("w-full object-cover", gridSquare ? "aspect-square" : "aspect-[4/3]")}
+                  />
+                )}
                 <div className="p-4 space-y-2">
                   {(props.showCategory as boolean) !== false && categoryNames(rec) && (
                     <Badge variant="secondary" className="text-xs uppercase">
@@ -1330,29 +1216,12 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                       {rec.excerpt}
                     </p>
                   )}
-                  {(props.showByline as boolean) === true && <CardByline rec={rec} />}
-                  {(props.showMeta as boolean) === true && (rec.prepTime || rec.cookTime || rec.servings) && (
-                    <div className="flex items-center gap-4 text-xs text-muted-foreground pt-1">
-                      {rec.prepTime && (
-                        <span className="flex items-center gap-1">
-                          <Clock className="h-3 w-3" />
-                          {rec.prepTime}
-                        </span>
-                      )}
-                      {rec.cookTime && (
-                        <span className="flex items-center gap-1">
-                          <Flame className="h-3 w-3" />
-                          {rec.cookTime}
-                        </span>
-                      )}
-                      {rec.servings && (
-                        <span className="flex items-center gap-1">
-                          <Users className="h-3 w-3" />
-                          {rec.servings}
-                        </span>
-                      )}
-                    </div>
-                  )}
+                  {(props.showByline as boolean) === true
+                    ? <CardByline rec={rec} />
+                    : (props.showDate as boolean) === true && rec.date && (
+                      <span className="block text-xs text-muted-foreground">{rec.date}</span>
+                    )}
+                  {(props.showMeta as boolean) === true && <CardMeta rec={rec} />}
                 </div>
               </article>
             ))}
@@ -1585,13 +1454,17 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                       </span>
                     )
                   )}
-                  <a 
-                    href="#" 
-                    className="inline-flex items-center min-h-[44px] text-sm font-medium hover:underline"
-                    style={{ color: 'hsl(var(--primary))' }}
-                  >
-                    View recipe
-                  </a>
+                  {(props.showMeta as boolean) === true && <CardMeta rec={recipe} />}
+                  {!!recipe.link && (
+                    <a
+                      href={recipe.link}
+                      onClick={(e) => e.preventDefault()}
+                      className="inline-flex items-center min-h-[44px] text-sm font-medium hover:underline"
+                      style={{ color: 'hsl(var(--primary))' }}
+                    >
+                      {strings.viewRecipe}
+                    </a>
+                  )}
                 </div>
               </article>
             ))}

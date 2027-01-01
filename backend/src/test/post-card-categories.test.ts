@@ -17,7 +17,7 @@ const ctx = (): DataContext => ({
     },
 });
 
-for (const type of ["recipe-grid", "recipe-list", "blog-list"] as const) {
+for (const type of ["recipe-grid", "recipe-list"] as const) {
     test(`${type} shows every category, each linked to its category page`, () => {
         const component = { id: "g", type, props: { binding: { mode: "query", query: {} } } };
         const out = renderToStaticMarkup(createElement(ComponentPreview, { component: component as never, dataContext: ctx() }));

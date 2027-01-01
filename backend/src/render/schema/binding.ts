@@ -71,10 +71,11 @@ export const BINDABLE_TARGETS: Partial<Record<ComponentType, BindTarget[]>> = {
         { prop: "bio", label: "Bio", accepts: "scalar" },
         { prop: "image", label: "Image", accepts: "image" },
     ],
-    "recipe-card": [
-        { prop: "recipe.title", label: "Title", accepts: "scalar" },
-        { prop: "recipe.excerpt", label: "Excerpt", accepts: "scalar" },
-        { prop: "recipe.image", label: "Image", accepts: "image" },
+    // Field binding of a grid fills its first item from the current entry.
+    "recipe-grid": [
+        { prop: "title", label: "Title", accepts: "scalar" },
+        { prop: "excerpt", label: "Excerpt", accepts: "scalar" },
+        { prop: "image", label: "Image", accepts: "image" },
     ],
 };
 
@@ -91,7 +92,6 @@ export const QUERY_COMPONENTS: ComponentType[] = [
     "recipe-list",
     "category-cards",
     "category-tags",
-    "blog-list",
     "popular-recipes",
     "pagination",
 ];
@@ -311,6 +311,12 @@ export function applyBinding(
 
     if (binding.mode === "field" && ctx.entry) {
         const entry = ctx.entry;
+        // A grid takes the values as its single item.
+        const grid = component.type === "recipe-grid";
+        const target: Record<string, unknown> = grid
+            ? { ...((props.recipes as Record<string, unknown>[] | undefined)?.[0] ?? {}) }
+            : props;
+        if (grid) props.recipes = [target];
         const targets = getBindTargets(component.type);
         const map: Record<string, string> = { ...(binding.fields ?? {}) };
         if (binding.field && targets[0] && map[targets[0].prop] === undefined) {
@@ -323,11 +329,11 @@ export function applyBinding(
             if (v == null) continue;
             if (t.accepts === "list") {
                 const items = toListItems(v);
-                if (items) setDeep(props, t.prop, items);
+                if (items) setDeep(target, t.prop, items);
             } else if (t.accepts === "image") {
-                setDeep(props, t.prop, typeof v === "string" ? v : String(v));
+                setDeep(target, t.prop, typeof v === "string" ? v : String(v));
             } else {
-                setDeep(props, t.prop, coerceScalar(v, ctx.i18n));
+                setDeep(target, t.prop, coerceScalar(v, ctx.i18n));
             }
         }
         if (component.type === "image-block" && map.src && !props.alt) {
@@ -345,9 +351,6 @@ export function applyBinding(
             case "recipe-grid":
             case "recipe-list":
                 props.recipes = result.entries.map((e) => entryToRecipe(e, imageField, ctx.i18n, result));
-                break;
-            case "blog-list":
-                props.posts = result.entries.map((e) => entryToRecipe(e, imageField, ctx.i18n, result));
                 break;
             case "popular-recipes":
                 props.recipes = result.entries.map((e) => ({

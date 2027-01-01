@@ -32,7 +32,6 @@ export function makeDefaultProps(type: ComponentType): Record<string, unknown> {
   const autoLimit: Partial<Record<ComponentType, number | undefined>> = {
     "recipe-grid": 9,
     "recipe-list": 6,
-    "blog-list": 6,
     "category-tags": undefined,
     "category-cards": undefined,
     "popular-recipes": undefined,

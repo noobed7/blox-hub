@@ -253,8 +253,7 @@ const BlogBuilder = () => {
       for (const c of list) {
         if (
           c.type === "recipe-list" ||
-          c.type === "recipe-grid" ||
-          c.type === "blog-list"
+          c.type === "recipe-grid"
         ) {
           const base = getComponentMeta(c.type)?.label ?? c.type;
           seen[c.type] = (seen[c.type] ?? 0) + 1;

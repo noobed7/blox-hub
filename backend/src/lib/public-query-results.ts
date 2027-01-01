@@ -129,7 +129,7 @@ export interface QueryBase {
 }
 
 /** Page types a pagination control can drive. */
-const PAGEABLE = new Set(["recipe-grid", "recipe-list", "blog-list"]);
+const PAGEABLE = new Set(["recipe-grid", "recipe-list"]);
 
 /** How many items a block asks for. `popular-recipes` uses its own "max items". */
 export const limitFor = (
@@ -167,8 +167,9 @@ export const resolveQueryResults = async (
     // list/grid on the page. That list must then paginate (offset by page).
     const paginationTarget = new Map<string, string | undefined>();
     const paginationTargets = new Set<string>();
-    // "static" means the owner typed the items: never filled automatically.
-    const isStatic = (c: BlogComponent) => bindingOf(c)?.mode === "static";
+    // "static" (typed by the owner) and "field" (the current entry) blocks are
+    // never filled by a query.
+    const isStatic = (c: BlogComponent) => ["static", "field"].includes(bindingOf(c)?.mode ?? "");
     const firstPageable = queryComponents.find((c) => PAGEABLE.has(c.type) && !isStatic(c));
     for (const component of queryComponents) {
         if (component.type !== "pagination") continue;

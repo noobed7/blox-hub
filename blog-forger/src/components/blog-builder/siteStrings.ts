@@ -36,6 +36,7 @@ export const SITE_STRINGS = {
     recipeServings: "Servings",
     recipeHours: "h",
     recipeMinutes: "min",
+    viewRecipe: "View recipe",
   },
   bg: {
     comments: "Коментари",
@@ -68,6 +69,7 @@ export const SITE_STRINGS = {
     recipeServings: "Порции",
     recipeHours: "ч",
     recipeMinutes: "мин",
+    viewRecipe: "Виж рецептата",
   },
 };
 
