@@ -29,6 +29,7 @@ import { SortableContext, verticalListSortingStrategy, useSortable } from "@dnd-
 import { CSS } from "@dnd-kit/utilities";
 import { StyledBlock } from "./StyledBlock";
 import { SocialIcon } from "./SocialIcon";
+import { useSiteStrings } from "./siteStrings";
 import { RecipeDetails } from "./RecipeDetails";
 import type { Recipe } from "@/lib/recipe";
 import { mergeWithDefaults, applyBinding, type StyleProps, type DataContext } from "./schema";
@@ -236,6 +237,7 @@ const NestedDropZone = ({ id, components, selectedId, onSelect, onDelete, label,
 };
 
 export const ComponentPreview = ({ component, isSelected, dataContext }: ComponentPreviewProps) => {
+  const strings = useSiteStrings();
   const { type } = component;
   const sharedInfo = useSharedInfo(component.sharedId);
   // Merge stored props over schema defaults so every field has a value and
@@ -562,13 +564,11 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                 fontFamily: 'var(--font-heading, serif)',
                 color: 'hsl(var(--foreground))',
               }}>
-                {props.title as string}
+                {(props.title as string) || strings.heroTitle}
               </h1>
-              {!!props.subtitle && (
-                <p className={cn("text-base md:text-lg max-w-2xl", heroBlockAlign)} style={{ color: 'hsl(var(--foreground) / 0.7)' }}>
-                  {props.subtitle as string}
-                </p>
-              )}
+              <p className={cn("text-base md:text-lg max-w-2xl", heroBlockAlign)} style={{ color: 'hsl(var(--foreground) / 0.7)' }}>
+                {(props.subtitle as string) || strings.heroSubtitle}
+              </p>
               {(props.showSearch as boolean) !== false && (
                 <div className={cn("mt-6 max-w-md", heroBlockAlign)}>
                   <div className={cn(props.searchButtonText ? "flex items-stretch gap-2" : "")}>
@@ -894,17 +894,17 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                 fontFamily: 'var(--font-heading, serif)',
                 color: nlTone?.fg ?? 'hsl(var(--primary-foreground, var(--background)))',
               }}>
-                {(props.title as string) || 'Sign up for email updates'}
+                {(props.title as string) || strings.newsletterTitle}
               </h3>
               {(props.showSubtitle as boolean) !== false && (
                 <p className="mb-6" style={{ color: nlTone?.soft ?? 'hsl(var(--primary-foreground, var(--background)) / 0.8)' }}>
-                  {(props.subtitle as string) || 'Get the latest recipes delivered to your inbox'}
+                  {(props.subtitle as string) || strings.newsletterSubtitle}
                 </p>
               )}
               <div className="flex flex-col sm:flex-row gap-2 max-w-md mx-auto">
                 <Input 
                   type="email" 
-                  placeholder={(props.placeholder as string) || 'Enter your email'} 
+                  placeholder={(props.placeholder as string) || strings.newsletterPlaceholder} 
                   className="flex-1"
                   style={{ backgroundColor: 'hsl(var(--background))' }}
                 />
@@ -912,7 +912,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                   backgroundColor: 'hsl(var(--secondary))',
                   color: 'hsl(var(--secondary-foreground, var(--foreground)))',
                 }}>
-                  {(props.buttonText as string) || 'Sign Up'}
+                  {(props.buttonText as string) || strings.newsletterButton}
                 </Button>
               </div>
             </div>
@@ -927,35 +927,31 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
             style={props.backgroundColor ? { backgroundColor: props.backgroundColor as string } : undefined}
           >
             <div className="max-w-xl mx-auto space-y-3">
-              {!!props.title && (
-                <h3 className="text-2xl font-bold text-center" style={{ fontFamily: 'var(--font-heading, serif)' }}>
-                  {props.title as string}
-                </h3>
-              )}
-              {props.subtitle ? (
-                <p className="text-center text-muted-foreground">{props.subtitle as string}</p>
-              ) : null}
+              <h3 className="text-2xl font-bold text-center" style={{ fontFamily: 'var(--font-heading, serif)' }}>
+                {(props.title as string) || strings.contactFormTitle}
+              </h3>
+              <p className="text-center text-muted-foreground">{(props.subtitle as string) || strings.contactFormSubtitle}</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <span className="block text-sm font-medium text-foreground">Your name</span>
+                  <span className="block text-sm font-medium text-foreground">{strings.contactName}</span>
                   <Input readOnly />
                 </div>
                 <div className="space-y-1">
-                  <span className="block text-sm font-medium text-foreground">Your email</span>
+                  <span className="block text-sm font-medium text-foreground">{strings.contactEmail}</span>
                   <Input readOnly />
                 </div>
               </div>
               {(props.showSubject as boolean) ?? true ? (
                 <div className="space-y-1">
-                  <span className="block text-sm font-medium text-foreground">Subject</span>
+                  <span className="block text-sm font-medium text-foreground">{strings.contactSubject}</span>
                   <Input readOnly />
                 </div>
               ) : null}
               <div className="space-y-1">
-                <span className="block text-sm font-medium text-foreground">Your message</span>
+                <span className="block text-sm font-medium text-foreground">{strings.contactMessage}</span>
                 <div className="flex min-h-[100px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm" />
               </div>
-              <Button type="button">{(props.buttonText as string) || 'Send message'}</Button>
+              <Button type="button">{(props.buttonText as string) || strings.contactSend}</Button>
             </div>
           </div>
         );
@@ -1156,7 +1152,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
       }
 
       case 'comments-section': {
-        const commentTitle = (props.title as string) || 'Comments';
+        const commentTitle = (props.title as string) || strings.comments;
         const showAvatar = (props.showAvatar as boolean) ?? true;
         const commentItems = (props.comments as { author: string; timeAgo: string; content: string }[]) || [];
         return (
@@ -1779,6 +1775,13 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
           ?? (props.category ? [{ name: props.category as string }] : []);
         const hasAuthor = showAuthor && !!props.author;
         const hasDate = showDate && !!props.date;
+        if (!(showCat && metaCategories.length) && !hasAuthor && !hasDate) {
+          return (
+            <p className="mx-4 my-3 rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
+              Post details (categories, author, date) are filled in from the post being shown.
+            </p>
+          );
+        }
         return (
           <div className="px-4 py-3 space-y-2">
             {showCat && metaCategories.length > 0 && (
@@ -1796,7 +1799,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                 {hasAuthor && (
                   <span className="flex items-center gap-1.5">
                     <User className="h-4 w-4" />
-                    {`${(props.authorPrefix as string) || 'Written by'} `}
+                    {`${(props.authorPrefix as string) || strings.writtenBy} `}
                     <span className="font-medium text-foreground">{props.author as string}</span>
                   </span>
                 )}
@@ -1818,7 +1821,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
           <div className="px-4 py-2">
             <span className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border px-4 text-sm font-medium text-foreground">
               <Heart className="h-4 w-4" aria-hidden="true" />
-              {(props.label as string) || 'Like'}
+              {(props.label as string) || strings.like}
               <span className="tabular-nums">12</span>
             </span>
           </div>
@@ -1828,12 +1831,12 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
         return (
           <ShareButtons
             labels={{
-              title: (props.title as string) || 'Share this:',
-              x: 'Share on X',
-              facebook: 'Share on Facebook',
-              copy: 'Copy link',
-              copied: 'Link copied',
-              share: 'Share',
+              title: (props.title as string) || strings.shareThis,
+              x: strings.shareX,
+              facebook: strings.shareFacebook,
+              copy: strings.copyLink,
+              copied: strings.linkCopied,
+              share: strings.shareNative,
             }}
             showX={(props.showX as boolean) !== false}
             showFacebook={(props.showFacebook as boolean) !== false}
@@ -1861,7 +1864,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
               className={cn("font-bold break-words", phSizeClass[phSize] || 'text-4xl')}
               style={{ fontFamily: 'var(--font-heading, serif)', color: 'hsl(var(--foreground))' }}
             >
-              {(props.title as string) || 'Page Title'}
+              {(props.title as string) || <span className="text-muted-foreground opacity-60">(no title)</span>}
             </h1>
             {props.description && (
               <p className="mt-3 text-lg text-muted-foreground max-w-2xl" style={{

@@ -2,6 +2,7 @@ import { Clock, Play, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { parseLinks, type Recipe } from "@/lib/recipe";
 import { SAMPLE_RECIPE } from "@/lib/sampleData";
+import { useSiteStrings } from "./siteStrings";
 
 export interface RecipeDetailsProps {
   recipe?: Recipe;
@@ -13,9 +14,6 @@ export interface RecipeDetailsProps {
 
 const heading = "text-xl font-bold mb-3";
 const headingStyle = { fontFamily: "var(--font-heading, serif)", color: "hsl(var(--foreground))" };
-
-const minutesLabel = (m: number) =>
-  m >= 60 ? `${Math.floor(m / 60)} ч${m % 60 ? ` ${m % 60} мин` : ""}` : `${m} мин`;
 
 const Title = ({ children }: { children: string }) =>
   children ? (
@@ -50,19 +48,24 @@ const Photos = ({ urls }: { urls: string[] }) =>
 /** Builder preview of the recipe block. Matches the public renderer's markup. */
 export const RecipeDetails = ({
   recipe,
-  ingredientsTitle = "Необходими продукти",
-  stepsTitle = "Начин на приготвяне",
-  notesTitle = "Бележки",
+  ingredientsTitle,
+  stepsTitle,
+  notesTitle,
   showTimes = true,
 }: RecipeDetailsProps) => {
   // Nothing to show yet: preview with a sample so the layout is visible.
   const r = recipe ?? SAMPLE_RECIPE;
+  const strings = useSiteStrings();
+  const minutesLabel = (m: number) =>
+    m >= 60
+      ? `${Math.floor(m / 60)} ${strings.recipeHours}${m % 60 ? ` ${m % 60} ${strings.recipeMinutes}` : ""}`
+      : `${m} ${strings.recipeMinutes}`;
   const muted = { color: "hsl(var(--foreground) / 0.85)" };
 
   const strip = [
-    r.prepMinutes ? { label: "Подготовка", value: minutesLabel(r.prepMinutes), icon: Clock } : null,
-    r.cookMinutes ? { label: "Готвене", value: minutesLabel(r.cookMinutes), icon: Clock } : null,
-    r.servings ? { label: "Порции", value: r.servings, icon: Users } : null,
+    r.prepMinutes ? { label: strings.recipePrep, value: minutesLabel(r.prepMinutes), icon: Clock } : null,
+    r.cookMinutes ? { label: strings.recipeCook, value: minutesLabel(r.cookMinutes), icon: Clock } : null,
+    r.servings ? { label: strings.recipeServings, value: r.servings, icon: Users } : null,
   ].filter((x): x is NonNullable<typeof x> => x !== null);
   let stepNo = 0;
 
@@ -90,7 +93,7 @@ export const RecipeDetails = ({
 
       {r.ingredientGroups.length > 0 && (
         <section>
-          <Title>{ingredientsTitle}</Title>
+          <Title>{ingredientsTitle?.trim() || strings.recipeIngredients}</Title>
           <div className="space-y-4">
             {r.ingredientGroups.map((g, gi) => (
               <div key={gi}>
@@ -113,7 +116,7 @@ export const RecipeDetails = ({
 
       {r.stepGroups.length > 0 && (
         <section>
-          <Title>{stepsTitle}</Title>
+          <Title>{stepsTitle?.trim() || strings.recipeSteps}</Title>
           <div className="space-y-5">
             {r.stepGroups.map((g, gi) => (
               <div key={gi}>
@@ -151,7 +154,7 @@ export const RecipeDetails = ({
 
       {r.notes && (
         <section className="rounded-lg bg-muted/50 p-4">
-          <Title>{notesTitle}</Title>
+          <Title>{notesTitle?.trim() || strings.recipeNotes}</Title>
           <p className="text-sm leading-relaxed whitespace-pre-line" style={muted}>
             <Linked text={r.notes} />
           </p>

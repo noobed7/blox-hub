@@ -49,3 +49,20 @@ test("variants move out of style, corrupted values are rebuilt, everywhere block
     assert.deepEqual(after.props, { variant: "rounded" });
     assert.deepEqual(await withTransaction((tx) => migrateStoredBlocks(tx)), { pages: 0, sharedBlocks: 0 });
 });
+
+test("old default texts are removed only on an exact match", async () => {
+    const { transformContent } = await import("@/data-migrations/stored-blocks");
+    const out = transformContent([
+        c("newsletter", { title: "Sign up for email updates", subtitle: "My own words", buttonText: "Sign Up" }),
+        c("post-meta", { author: "Author name", date: "January 6, 2025", category: "Category", showDate: true }),
+        c("recipe-details", { ingredientsTitle: "Необходими продукти", stepsTitle: "Steps" }),
+        c("comments-section", { title: "Comments " }),
+    ]) as ReturnType<typeof c>[];
+    assert.deepEqual(out.map((x) => x.props), [
+        { subtitle: "My own words" },
+        { showDate: true },
+        { stepsTitle: "Steps" },
+        { title: "Comments " },
+    ]);
+    assert.equal(transformContent(out), null);
+});

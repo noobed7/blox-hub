@@ -58,6 +58,8 @@ const CARD_TITLE_SIZE_OPTIONS: SelectOption[] = [
   { label: "Extra large", value: "xl" },
 ];
 
+const DEFAULT_TEXT = "Empty = default in the site language";
+
 const linkItem = () => ({ label: "New link", link: "#" });
 
 export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
@@ -129,8 +131,8 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
     label: "Hero Section",
     group: "Layout",
     defaults: {
-      title: "Welcome to Our Blog",
-      subtitle: "Discover amazing content and stories",
+      title: "",
+      subtitle: "",
       backgroundImage: "",
       overlayOpacity: 0.6,
       backgroundColor: "",
@@ -142,8 +144,8 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       showSearch: true,
     },
     fields: [
-      { key: "title", label: "Title", control: "text" },
-      { key: "subtitle", label: "Subtitle", control: "textarea" },
+      { key: "title", label: "Title", control: "text", placeholder: DEFAULT_TEXT },
+      { key: "subtitle", label: "Subtitle", control: "textarea", placeholder: DEFAULT_TEXT },
       { key: "backgroundImage", label: "Background image", control: "image" },
       { key: "overlayOpacity", label: "Fade background image", control: "slider", min: 0, max: 1, step: 0.05 },
       { key: "alignment", label: "Alignment", control: "select", options: ALIGN },
@@ -454,21 +456,21 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
     label: "Newsletter",
     group: "Content",
     defaults: {
-      title: "Sign up for email updates",
-      subtitle: "Get the latest recipes delivered to your inbox",
-      buttonText: "Sign Up",
-      placeholder: "Enter your email",
+      title: "",
+      subtitle: "",
+      buttonText: "",
+      placeholder: "",
       backgroundColor: "",
       showImage: false,
       showSubtitle: true,
       image: "",
     },
     fields: [
-      { key: "title", label: "Title", control: "text" },
-      { key: "subtitle", label: "Subtitle", control: "textarea" },
+      { key: "title", label: "Title", control: "text", placeholder: DEFAULT_TEXT },
+      { key: "subtitle", label: "Subtitle", control: "textarea", placeholder: DEFAULT_TEXT },
       { key: "showSubtitle", label: "Show subtitle", control: "switch", help: "The privacy notice under the form always stays" },
-      { key: "buttonText", label: "Button text", control: "text" },
-      { key: "placeholder", label: "Input placeholder", control: "text" },
+      { key: "buttonText", label: "Button text", control: "text", placeholder: DEFAULT_TEXT },
+      { key: "placeholder", label: "Input placeholder", control: "text", placeholder: DEFAULT_TEXT },
       { key: "backgroundColor", label: "Background", control: "color" },
       { key: "showImage", label: "Show image", control: "switch" },
       { key: "image", label: "Image", control: "image" },
@@ -479,16 +481,16 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
     label: "Contact Form",
     group: "Content",
     defaults: {
-      title: "Get in touch",
-      subtitle: "Have a question? Send us a message.",
-      buttonText: "Send message",
+      title: "",
+      subtitle: "",
+      buttonText: "",
       showSubject: true,
       backgroundColor: "",
     },
     fields: [
-      { key: "title", label: "Title", control: "text" },
-      { key: "subtitle", label: "Subtitle", control: "textarea" },
-      { key: "buttonText", label: "Button text", control: "text" },
+      { key: "title", label: "Title", control: "text", placeholder: DEFAULT_TEXT },
+      { key: "subtitle", label: "Subtitle", control: "textarea", placeholder: DEFAULT_TEXT },
+      { key: "buttonText", label: "Button text", control: "text", placeholder: DEFAULT_TEXT },
       { key: "showSubject", label: "Show subject field", control: "switch" },
       { key: "backgroundColor", label: "Background", control: "color" },
     ],
@@ -588,7 +590,7 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
     label: "Comments Section",
     group: "Content",
     defaults: {
-      title: "Comments",
+      title: "",
       showAvatar: true,
       allowReplies: true,
       comments: [
@@ -598,7 +600,7 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       ],
     },
     fields: [
-      { key: "title", label: "Heading", control: "text" },
+      { key: "title", label: "Heading", control: "text", placeholder: DEFAULT_TEXT },
       { key: "showAvatar", label: "Show avatar", control: "switch" },
     ],
   },
@@ -810,9 +812,9 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
     label: "Post Meta",
     group: "Content",
     defaults: {
-      author: "Author name",
-      date: "January 6, 2025",
-      category: "Category",
+      author: "",
+      date: "",
+      category: "",
       authorPrefix: "",
       showAuthor: true,
       showDate: true,
@@ -832,7 +834,7 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
   "page-header": {
     label: "Page Header",
     group: "Layout",
-    defaults: { title: "Page Title", description: "", align: "left", size: "2xl", fromCategory: false },
+    defaults: { title: "", description: "", align: "left", size: "2xl", fromCategory: false },
     fields: [
       { key: "title", label: "Title", control: "text" },
       { key: "description", label: "Description", control: "textarea" },
@@ -875,16 +877,16 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
     label: "Recipe",
     group: "Content",
     defaults: {
-      ingredientsTitle: "Необходими продукти",
-      stepsTitle: "Начин на приготвяне",
-      notesTitle: "Бележки",
+      ingredientsTitle: "",
+      stepsTitle: "",
+      notesTitle: "",
       showTimes: true,
       binding: { mode: "field" },
     },
     fields: [
-      { key: "ingredientsTitle", label: "Ingredients heading", control: "text" },
-      { key: "stepsTitle", label: "Steps heading", control: "text" },
-      { key: "notesTitle", label: "Notes heading", control: "text" },
+      { key: "ingredientsTitle", label: "Ingredients heading", control: "text", placeholder: DEFAULT_TEXT },
+      { key: "stepsTitle", label: "Steps heading", control: "text", placeholder: DEFAULT_TEXT },
+      { key: "notesTitle", label: "Notes heading", control: "text", placeholder: DEFAULT_TEXT },
       { key: "showTimes", label: "Show times and servings", control: "switch" },
     ],
   },
@@ -901,9 +903,9 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
   "share-buttons": {
     label: "Share Buttons",
     group: "Content",
-    defaults: { title: "Share this:", showX: true, showFacebook: true, showCopy: true, showNative: true },
+    defaults: { title: "", showX: true, showFacebook: true, showCopy: true, showNative: true },
     fields: [
-      { key: "title", label: "Heading", control: "text" },
+      { key: "title", label: "Heading", control: "text", placeholder: DEFAULT_TEXT },
       { key: "showX", label: "X button", control: "switch" },
       { key: "showFacebook", label: "Facebook button", control: "switch" },
       { key: "showCopy", label: "Copy link button", control: "switch" },

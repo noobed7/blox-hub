@@ -26,10 +26,10 @@ const templates: Template[] = [
   { id: "blank", name: "Blank Canvas", description: "Start from scratch", thumbnail: "", components: [] },
   starter("home", "Home", "Header, hero with search, latest posts and newsletter sign-up", [
     header,
-    ["hero", { title: "My Blog", subtitle: "", showSearch: true }],
+    ["hero", { showSearch: true }],
     ["recipe-grid", { columns: 2, showCategory: true, showExcerpt: true, recipes: [], binding: { mode: "query", query: { limit: 10, paginate: true } } }],
     ["pagination", { variant: "numbers", binding: { mode: "query", query: {} } }],
-    ["newsletter", { title: "Subscribe", subtitle: "", buttonText: "Sign Up", placeholder: "Email" }],
+    ["newsletter", {}],
     footer,
   ]),
   starter("about", "About", "Title, photo and text", [
@@ -42,7 +42,7 @@ const templates: Template[] = [
   starter("contact", "Contact", "Title and contact form", [
     header,
     ["page-header", { title: "Contact", description: "", align: "center" }],
-    ["contact-form", { title: "", subtitle: "", buttonText: "Send message", showSubject: true }],
+    ["contact-form", { showSubject: true }],
     footer,
   ]),
 ];

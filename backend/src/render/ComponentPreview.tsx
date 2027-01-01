@@ -205,13 +205,11 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                         )}
                         <div className="relative z-10">
                             <h1 className="text-3xl md:text-4xl font-bold mb-4 break-words" style={{ fontFamily: 'var(--font-heading, serif)', color: 'hsl(var(--foreground))' }}>
-                                {props.title as string}
+                                {(props.title as string) || t(dataContext?.i18n, 'heroTitle')}
                             </h1>
-                            {!!props.subtitle && (
-                                <p className={cn("text-base md:text-lg max-w-2xl", heroBlockAlign)} style={{ color: 'hsl(var(--foreground) / 0.7)' }}>
-                                    {props.subtitle as string}
-                                </p>
-                            )}
+                            <p className={cn("text-base md:text-lg max-w-2xl", heroBlockAlign)} style={{ color: 'hsl(var(--foreground) / 0.7)' }}>
+                                {(props.subtitle as string) || t(dataContext?.i18n, 'heroSubtitle')}
+                            </p>
                             {(props.showSearch as boolean) !== false && (
                                 <div className={cn("mt-6 max-w-md", heroBlockAlign)}>
                                     <SearchBar
@@ -447,16 +445,16 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                 <img src={props.image as string} alt="" className="w-full max-w-xs aspect-[4/3] object-cover rounded-lg mx-auto mb-4" />
                             ) : null}
                             <h3 className={cn("text-2xl sm:text-3xl font-light", (props.showSubtitle as boolean) !== false ? "mb-2" : "mb-6")} style={{ fontFamily: 'var(--font-heading, serif)', color: nlTone?.fg ?? 'hsl(var(--primary-foreground, var(--background)))' }}>
-                                {(props.title as string) || 'Sign up for email updates'}
+                                {(props.title as string) || t(dataContext?.i18n, 'newsletterTitle')}
                             </h3>
                             {(props.showSubtitle as boolean) !== false && (
                                 <p className="mb-6" style={{ color: nlTone?.soft ?? 'hsl(var(--primary-foreground, var(--background)) / 0.8)' }}>
-                                    {(props.subtitle as string) || 'Get the latest recipes delivered to your inbox'}
+                                    {(props.subtitle as string) || t(dataContext?.i18n, 'newsletterSubtitle')}
                                 </p>
                             )}
                             <NewsletterForm
-                                placeholder={(props.placeholder as string) || 'Enter your email'}
-                                buttonText={(props.buttonText as string) || 'Sign Up'}
+                                placeholder={(props.placeholder as string) || t(dataContext?.i18n, 'newsletterPlaceholder')}
+                                buttonText={(props.buttonText as string) || t(dataContext?.i18n, 'newsletterButton')}
                                 i18n={dataContext?.i18n}
                                 textColor={nlTone?.soft}
                             />
@@ -469,14 +467,10 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 return (
                     <div className="p-6 md:p-10" style={props.backgroundColor ? { backgroundColor: props.backgroundColor as string } : undefined}>
                         <div className="max-w-xl mx-auto">
-                            {!!props.title && (
-                                <h3 className="text-2xl font-bold mb-2 text-center" style={{ fontFamily: 'var(--font-heading, serif)' }}>
-                                    {props.title as string}
-                                </h3>
-                            )}
-                            {props.subtitle ? (
-                                <p className="mb-6 text-center text-muted-foreground">{props.subtitle as string}</p>
-                            ) : null}
+                            <h3 className="text-2xl font-bold mb-2 text-center" style={{ fontFamily: 'var(--font-heading, serif)' }}>
+                                {(props.title as string) || t(dataContext?.i18n, 'contactFormTitle')}
+                            </h3>
+                            <p className="mb-6 text-center text-muted-foreground">{(props.subtitle as string) || t(dataContext?.i18n, 'contactFormSubtitle')}</p>
                             <ContactForm
                                 buttonText={(props.buttonText as string) || t(dataContext?.i18n, 'contactSend')}
                                 showSubject={(props.showSubject as boolean) ?? true}
@@ -1058,11 +1052,14 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 const phAlign = (props.align as string) || 'left';
                 const phSize = (props.size as string) || '2xl';
                 const phSizeClass: Record<string, string> = { lg: 'text-2xl', xl: 'text-2xl sm:text-3xl', '2xl': 'text-3xl sm:text-4xl', '3xl': 'text-4xl sm:text-5xl' };
+                if (!props.title && !props.description) return null;
                 return (
                     <div className={cn("px-4 py-10", phAlign === 'center' && 'text-center', phAlign === 'right' && 'text-right')}>
-                        <h1 className={cn("font-bold break-words", phSizeClass[phSize] || 'text-4xl')} style={{ fontFamily: 'var(--font-heading, serif)', color: 'hsl(var(--foreground))' }}>
-                            {(props.title as string) || 'Page Title'}
-                        </h1>
+                        {!!props.title && (
+                            <h1 className={cn("font-bold break-words", phSizeClass[phSize] || 'text-4xl')} style={{ fontFamily: 'var(--font-heading, serif)', color: 'hsl(var(--foreground))' }}>
+                                {props.title as string}
+                            </h1>
+                        )}
                         {!!props.description && (
                             <p className="mt-3 text-lg text-muted-foreground max-w-2xl" style={{
                                 marginRight: phAlign === 'center' ? 'auto' : undefined,

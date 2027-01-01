@@ -30,9 +30,9 @@ export const RECIPE_FIELDS: CollectionField[] = [
 
 /** The single block that shows everything a recipe holds. */
 export const recipeDetailsProps = (): Record<string, unknown> => ({
-    ingredientsTitle: "Необходими продукти",
-    stepsTitle: "Начин на приготвяне",
-    notesTitle: "Бележки",
+    ingredientsTitle: "",
+    stepsTitle: "",
+    notesTitle: "",
     showTimes: true,
     binding: { mode: "field" },
 });
@@ -281,7 +281,7 @@ export const entryLayout = (siteTitle: string, styled?: StyledBlocks): BlogCompo
                 ["recipe", "recipe-details", recipeDetailsProps()],
                 ["share", "share-buttons", shareProps()],
                 ["like", "like-button", likeProps()],
-                ["comments", "comments-section", { title: "Коментари", showAvatar: true }],
+                ["comments", "comments-section", { title: "", showAvatar: true }],
             ],
             [popularItem(), aboutItem(siteTitle)]
         ),
@@ -373,7 +373,7 @@ export const aboutLayout = (siteTitle: string): BlogComponent[] =>
         footer(siteTitle),
     ]);
 
-/** Wording of the contacts layout; defaults to the seed wording stored with a new blog. */
+/** Wording of the contacts layout; the defaults are what a new blog stores. */
 export interface ContactsLabels {
     heading: string;
     formTitle: string;
@@ -383,9 +383,10 @@ export interface ContactsLabels {
 
 const DEFAULT_CONTACTS_LABELS: ContactsLabels = {
     heading: "Контакти",
-    formTitle: "Пиши ми",
-    formSubtitle: "Имаш въпрос или предложение? Изпрати ми съобщение.",
-    formButton: "Изпрати",
+    // Empty: the form shows its wording in the site language.
+    formTitle: "",
+    formSubtitle: "",
+    formButton: "",
 };
 
 export const contactsLayout = (
