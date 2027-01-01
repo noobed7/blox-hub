@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/select";
 import { Upload, Save, ImageIcon, Loader2 } from "lucide-react";
 import { MediaPicker } from "@/components/media/MediaPicker";
+import { ThemeOverridesEditor } from "@/components/settings/ThemeOverridesEditor";
 import { DomainsManager } from "@/components/settings/DomainsManager";
 import { useSettings, useUpdateSettings } from "@/hooks/useSettings";
 import { usePagesList } from "@/hooks/usePages";
@@ -98,9 +99,10 @@ const Settings = () => {
     <AdminLayout title="Settings" subtitle="Configure your blog settings and preferences">
       <div className="space-y-6">
         <Tabs defaultValue="general" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-3 h-12 [&>button]:h-full sm:inline-flex sm:w-auto sm:h-10">
+          <TabsList className="grid w-full grid-cols-4 h-12 [&>button]:h-full sm:inline-flex sm:w-auto sm:h-10">
             <TabsTrigger value="general">General</TabsTrigger>
             <TabsTrigger value="comments">Comments</TabsTrigger>
+            <TabsTrigger value="appearance">Look</TabsTrigger>
             <TabsTrigger value="domains">Domains</TabsTrigger>
           </TabsList>
 
@@ -382,6 +384,23 @@ const Settings = () => {
                     />
                   </div>
                 </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="appearance" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Colours and fonts</CardTitle>
+                <CardDescription>
+                  Override the theme for every page of your blog. Reset a value to go back to the theme.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ThemeOverridesEditor
+                  value={form.themeOverrides}
+                  onChange={(next) => handleChange("themeOverrides", next)}
+                />
               </CardContent>
             </Card>
           </TabsContent>

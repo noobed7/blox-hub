@@ -30,6 +30,8 @@ import { CopyBlocksDialog } from "@/components/blog-builder/CopyBlocksDialog";
 import { BuilderCanvas } from "@/components/blog-builder/BuilderCanvas";
 import { PropertyPanel } from "@/components/blog-builder/PropertyPanel";
 import { TemplateSelector } from "@/components/blog-builder/TemplateSelector";
+import { applyThemeToElement } from "@/lib/theme";
+import { useSettings } from "@/hooks/useSettings";
 import { ThemeSelector, themes } from "@/components/blog-builder/ThemeSelector";
 import { ComponentPreview } from "@/components/blog-builder/ComponentPreview";
 import { BlogComponent, ComponentType, Theme } from "@/components/blog-builder/types";
@@ -133,6 +135,7 @@ const BlogBuilder = () => {
     icon: React.ReactNode;
   } | null>(null);
   const [selectedTheme, setSelectedTheme] = useState("default");
+  const themeOverrides = useSettings().data?.themeOverrides;
   const [showPreview, setShowPreview] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
   const [showCopy, setShowCopy] = useState(false);
@@ -917,7 +920,7 @@ const BlogBuilder = () => {
       const previewElement = document.getElementById("full-screen-preview");
       const currentTheme = themes.find((t) => t.id === selectedTheme);
       if (previewElement && currentTheme) {
-        setTimeout(() => applyThemeToElement(previewElement, currentTheme), 0);
+        setTimeout(() => applyThemeToElement(previewElement, currentTheme, themeOverrides), 0);
       }
       const handleKeyDown = (e: KeyboardEvent) => {
         if (e.key === "Escape") setShowPreview(false);
@@ -925,7 +928,7 @@ const BlogBuilder = () => {
       window.addEventListener("keydown", handleKeyDown);
       return () => window.removeEventListener("keydown", handleKeyDown);
     }
-  }, [showPreview, selectedTheme]);
+  }, [showPreview, selectedTheme, themeOverrides]);
 
   // Re-apply the selected theme to the canvas on load and whenever the theme or
   // the rendered components change (the canvas node is remounted with content).
@@ -933,9 +936,9 @@ const BlogBuilder = () => {
     const canvasElement = document.getElementById("blog-builder-canvas");
     const currentTheme = themes.find((t) => t.id === selectedTheme);
     if (canvasElement && currentTheme) {
-      setTimeout(() => applyThemeToElement(canvasElement, currentTheme), 0);
+      setTimeout(() => applyThemeToElement(canvasElement, currentTheme, themeOverrides), 0);
     }
-  }, [selectedTheme, components]);
+  }, [selectedTheme, components, themeOverrides]);
 
   const handleSelectTemplate = (templateComponents: BlogComponent[], templateId?: string) => {
     if (
@@ -951,27 +954,12 @@ const BlogBuilder = () => {
     setShowTemplates(false);
   };
 
-  const applyThemeToElement = (element: HTMLElement, theme: Theme) => {
-    element.style.setProperty("--primary", theme.colors.primary);
-    element.style.setProperty("--secondary", theme.colors.secondary);
-    element.style.setProperty("--background", theme.colors.background);
-    element.style.setProperty("--foreground", theme.colors.text);
-    element.style.setProperty("--accent", theme.colors.accent);
-    // Same font keys and stacks as backend/src/render/themes.ts (fontStack).
-    const stack = (key: string | undefined) =>
-      ({ serif: "Lora, serif", "sans-serif": "Inter, sans-serif", literata: "Literata, serif", jost: "Jost, sans-serif", playfair: '"Playfair Display", serif' } as Record<string, string>)[key ?? ""] ?? "Inter, sans-serif";
-    element.style.setProperty("--font-heading", stack(theme.fonts.heading));
-    element.style.setProperty("--font-body", stack(theme.fonts.body));
-    element.style.setProperty("--font-ui", stack(theme.fonts.ui ?? theme.fonts.body));
-    element.style.fontWeight = theme.fonts.bodyWeight ? String(theme.fonts.bodyWeight) : "";
-  };
-
   const handleThemeChange = (theme: Theme) => {
     setSelectedTheme(theme.id);
     const canvasElement = document.getElementById("blog-builder-canvas");
-    if (canvasElement) applyThemeToElement(canvasElement, theme);
+    if (canvasElement) applyThemeToElement(canvasElement, theme, themeOverrides);
     const previewElement = document.getElementById("full-screen-preview");
-    if (previewElement) applyThemeToElement(previewElement, theme);
+    if (previewElement) applyThemeToElement(previewElement, theme, themeOverrides);
     toast.success(`Theme "${theme.name}" applied`);
   };
 
