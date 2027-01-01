@@ -177,3 +177,114 @@ export interface SettingsResponse {
 }
 
 export type UpdateSettingsInput = Partial<SettingsResponse>;
+
+// --- Collections / Entries / Categories ---
+
+export type EntryStatus = "draft" | "published";
+
+export type CollectionFieldType =
+  | "text"
+  | "textarea"
+  | "richtext"
+  | "number"
+  | "image"
+  | "boolean"
+  | "select"
+  | "date"
+  | "list"
+  | "category";
+
+export interface CollectionFieldOption {
+  label: string;
+  value: string;
+}
+
+export interface CollectionField {
+  key: string;
+  label: string;
+  type: CollectionFieldType;
+  required?: boolean;
+  help?: string;
+  options?: CollectionFieldOption[];
+  listItemFields?: CollectionField[];
+}
+
+export interface CollectionRecord {
+  id: string;
+  name: string;
+  namePlural: string;
+  slug: string;
+  basePath: string;
+  categoryBasePath: string;
+  hasCategories: boolean;
+  fields: CollectionField[];
+  singleTemplatePageId: string | null;
+  archiveTemplatePageId: string | null;
+  entryCount?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateCollectionInput {
+  name: string;
+  namePlural: string;
+  basePath: string;
+  categoryBasePath?: string;
+  hasCategories?: boolean;
+  fields: CollectionField[];
+  singleTemplatePageId?: string | null;
+  archiveTemplatePageId?: string | null;
+}
+
+export type UpdateCollectionInput = Partial<CreateCollectionInput>;
+
+export interface EntryRecord {
+  id: string;
+  collectionId: string;
+  slug: string;
+  title: string;
+  excerpt: string | null;
+  status: EntryStatus;
+  data: Record<string, unknown>;
+  categoryIds: string[];
+  publishedOn: string | null;
+  createdOn: string;
+  editedOn: string | null;
+}
+
+export interface ListEntriesResponse {
+  entries: EntryRecord[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface CreateEntryInput {
+  title: string;
+  excerpt?: string | null;
+  status?: EntryStatus;
+  data: Record<string, unknown>;
+  categoryIds: string[];
+}
+
+export type UpdateEntryInput = Partial<CreateEntryInput>;
+
+export interface CategoryRecord {
+  id: string;
+  collectionId: string | null;
+  name: string;
+  slug: string;
+  description: string | null;
+  image: string | null;
+  createdAt: string;
+}
+
+export interface CreateCategoryInput {
+  collectionId?: string | null;
+  name: string;
+  description?: string | null;
+  image?: string | null;
+}
+
+export type UpdateCategoryInput = Partial<CreateCategoryInput>;

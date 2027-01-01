@@ -6,6 +6,7 @@ import {
     NotFoundError,
     InternalServerError,
     ConflictError,
+    TooManyRequestsError,
 } from "./errors";
 import { getRequestLogger } from "./logger";
 
@@ -30,6 +31,23 @@ export const handleError = (
     }
     if (err instanceof ConflictError) {
         return NextResponse.json({ error: err.message }, { status: 409 });
+    }
+
+    if (err instanceof TooManyRequestsError) {
+        return NextResponse.json({ error: err.message }, { status: 429 });
+    }
+
+    // Postgres errors (Drizzle wraps the driver error in `cause`).
+    const dbError = err as { code?: string; cause?: { code?: string } } | null;
+    const dbCode = dbError?.cause?.code ?? dbError?.code;
+    if (dbCode === "22P02") {
+        return NextResponse.json({ error: "Invalid identifier or value" }, { status: 400 });
+    }
+    if (dbCode === "23503") {
+        return NextResponse.json({ error: "Record is referenced by, or references, another record" }, { status: 409 });
+    }
+    if (dbCode === "23505") {
+        return NextResponse.json({ error: "Record already exists" }, { status: 409 });
     }
 
     if (err instanceof InternalServerError) {

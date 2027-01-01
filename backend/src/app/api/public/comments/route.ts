@@ -1,5 +1,6 @@
 import { publicTenantApiHandler, publicTenantCorsPreflight } from "@/lib/public-tenant-api-handler";
-import { BadRequestError } from "@/lib/errors";
+import { BadRequestError, TooManyRequestsError } from "@/lib/errors";
+import { isRateLimited } from "@/lib/rate-limit";
 import { getRequestLogger } from "@/lib/logger";
 import { commentService } from "@/services/commentService";
 import { PublicTenantRouteContext } from "@/types/auth";
@@ -41,6 +42,11 @@ export const POST = publicTenantApiHandler(async (
         endpoint: '/api/public/comments',
         clientGuid
     });
+
+    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    if (isRateLimited(`comment:${clientGuid}:${ip}`, 5, 60_000)) {
+        throw new TooManyRequestsError("Too many comments, try again shortly");
+    }
 
     const body = await req.json();
     const parseResult = createCommentSchema.safeParse(body);

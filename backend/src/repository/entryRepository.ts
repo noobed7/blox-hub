@@ -1,0 +1,196 @@
+import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
+import db, { DbOrTx } from "@/db";
+import { collectionEntriesTable, entryCategoriesTable } from "@/db/index";
+import { EntryStatus } from "@/constants/entryStatus";
+
+type EntryRow = typeof collectionEntriesTable.$inferSelect;
+type NewEntry = typeof collectionEntriesTable.$inferInsert;
+
+type ListEntriesOptions = {
+    status?: EntryStatus;
+    categoryId?: string;
+    limit: number;
+    offset: number;
+    orderBy?: "publishedOn" | "title" | "createdOn";
+    order?: "asc" | "desc";
+};
+
+const orderColumn = (key: ListEntriesOptions["orderBy"]) => {
+    switch (key) {
+        case "title":
+            return collectionEntriesTable.title;
+        case "publishedOn":
+            return collectionEntriesTable.publishedOn;
+        default:
+            return collectionEntriesTable.createdOn;
+    }
+};
+
+export const entryRepository = {
+    listByCollection: async (
+        clientGuid: string,
+        collectionId: string,
+        options: ListEntriesOptions
+    ): Promise<{ rows: EntryRow[]; total: number }> => {
+        const conditions = [
+            eq(collectionEntriesTable.clientGuid, clientGuid),
+            eq(collectionEntriesTable.collectionId, collectionId),
+        ];
+
+        if (options.status) {
+            conditions.push(eq(collectionEntriesTable.status, options.status));
+        }
+
+        if (options.categoryId) {
+            const entryIds = db
+                .select({ id: entryCategoriesTable.entryId })
+                .from(entryCategoriesTable)
+                .where(eq(entryCategoriesTable.categoryId, options.categoryId));
+            conditions.push(inArray(collectionEntriesTable.id, entryIds));
+        }
+
+        const where = and(...conditions);
+        const col = orderColumn(options.orderBy);
+        const direction = options.order === "asc" ? asc(col) : desc(col);
+
+        const [rows, [{ total }]] = await Promise.all([
+            db
+                .select()
+                .from(collectionEntriesTable)
+                .where(where)
+                .orderBy(direction)
+                .limit(options.limit)
+                .offset(options.offset),
+            db.select({ total: count() }).from(collectionEntriesTable).where(where),
+        ]);
+
+        return { rows, total };
+    },
+
+    getById: async (id: string, clientGuid: string): Promise<EntryRow | undefined> => {
+        return await db.query.collectionEntriesTable.findFirst({
+            where: and(
+                eq(collectionEntriesTable.id, id),
+                eq(collectionEntriesTable.clientGuid, clientGuid)
+            ),
+        });
+    },
+
+    getBySlug: async (
+        collectionId: string,
+        slug: string,
+        clientGuid: string,
+        status?: EntryStatus
+    ): Promise<EntryRow | undefined> => {
+        const conditions = [
+            eq(collectionEntriesTable.clientGuid, clientGuid),
+            eq(collectionEntriesTable.collectionId, collectionId),
+            eq(collectionEntriesTable.slug, slug),
+        ];
+        if (status) {
+            conditions.push(eq(collectionEntriesTable.status, status));
+        }
+        return await db.query.collectionEntriesTable.findFirst({
+            where: and(...conditions),
+        });
+    },
+
+    create: async (data: NewEntry, tx?: DbOrTx): Promise<EntryRow> => {
+        const client = tx ?? db;
+        const [created] = await client
+            .insert(collectionEntriesTable)
+            .values(data)
+            .returning();
+        return created;
+    },
+
+    update: async (
+        id: string,
+        clientGuid: string,
+        data: Partial<NewEntry>,
+        tx?: DbOrTx
+    ): Promise<EntryRow | null> => {
+        const client = tx ?? db;
+        const [updated] = await client
+            .update(collectionEntriesTable)
+            .set(data)
+            .where(and(
+                eq(collectionEntriesTable.id, id),
+                eq(collectionEntriesTable.clientGuid, clientGuid)
+            ))
+            .returning();
+        return updated ?? null;
+    },
+
+    delete: async (id: string, clientGuid: string, tx?: DbOrTx): Promise<EntryRow | null> => {
+        const client = tx ?? db;
+        const [deleted] = await client
+            .delete(collectionEntriesTable)
+            .where(and(
+                eq(collectionEntriesTable.id, id),
+                eq(collectionEntriesTable.clientGuid, clientGuid)
+            ))
+            .returning();
+        return deleted ?? null;
+    },
+
+    countByCollection: async (collectionId: string, clientGuid: string): Promise<number> => {
+        const [{ total }] = await db
+            .select({ total: count() })
+            .from(collectionEntriesTable)
+            .where(and(
+                eq(collectionEntriesTable.clientGuid, clientGuid),
+                eq(collectionEntriesTable.collectionId, collectionId)
+            ));
+        return total;
+    },
+
+    // --- category links (many-to-many) ---
+
+    getCategoryIds: async (entryId: string): Promise<string[]> => {
+        const rows = await db
+            .select({ categoryId: entryCategoriesTable.categoryId })
+            .from(entryCategoriesTable)
+            .where(eq(entryCategoriesTable.entryId, entryId));
+        return rows.map((r) => r.categoryId);
+    },
+
+    getCategoryIdsForEntries: async (
+        entryIds: string[]
+    ): Promise<Map<string, string[]>> => {
+        if (!entryIds.length) return new Map();
+        const rows = await db
+            .select({
+                entryId: entryCategoriesTable.entryId,
+                categoryId: entryCategoriesTable.categoryId,
+            })
+            .from(entryCategoriesTable)
+            .where(inArray(entryCategoriesTable.entryId, entryIds));
+
+        const map = new Map<string, string[]>();
+        for (const row of rows) {
+            const list = map.get(row.entryId) ?? [];
+            list.push(row.categoryId);
+            map.set(row.entryId, list);
+        }
+        return map;
+    },
+
+    setCategories: async (
+        entryId: string,
+        categoryIds: string[],
+        clientGuid: string,
+        tx?: DbOrTx
+    ): Promise<void> => {
+        const client = tx ?? db;
+        await client
+            .delete(entryCategoriesTable)
+            .where(eq(entryCategoriesTable.entryId, entryId));
+
+        if (categoryIds.length) {
+            await client.insert(entryCategoriesTable).values(
+                categoryIds.map((categoryId) => ({ entryId, categoryId, clientGuid }))
+            );
+        }
+    },
+};

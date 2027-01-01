@@ -105,7 +105,8 @@ export const commentRepository = {
                 eq(commentsTable.pageId, pageId),
                 eq(commentsTable.status, "approved")
             ))
-            .orderBy(commentsTable.createdOn);
+            .orderBy(commentsTable.createdOn)
+            .limit(1000);
     },
 
     insert: async (comment: NewComment, tx?: DbOrTx): Promise<CommentRow> => {

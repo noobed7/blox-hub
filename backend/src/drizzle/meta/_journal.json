@@ -71,6 +71,13 @@
       "when": 1784391993991,
       "tag": "0009_little_jetstream",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1784409052492,
+      "tag": "0010_purple_dreaming_celestial",
+      "breakpoints": true
     }
   ]
 }

@@ -10,8 +10,8 @@ import { z } from "zod";
 const saveMediaSchema = z.object({
     objectKey: z.string().min(1),
     filename: z.string().min(1),
-    alt: z.string().optional(),
-    caption: z.string().optional(),
+    alt: z.string().max(512).optional(),
+    caption: z.string().max(2048).optional(),
 });
 
 export const GET = apiHandler(async (

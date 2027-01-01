@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   DndContext,
@@ -21,12 +21,20 @@ import { TemplateSelector } from "@/components/blog-builder/TemplateSelector";
 import { ThemeSelector, themes } from "@/components/blog-builder/ThemeSelector";
 import { ComponentPreview } from "@/components/blog-builder/ComponentPreview";
 import { BlogComponent, ComponentType, Theme } from "@/components/blog-builder/types";
-import { makeDefaultProps } from "@/components/blog-builder/schema";
+import { makeDefaultProps, getBinding } from "@/components/blog-builder/schema";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -58,6 +66,10 @@ import {
   Loader2,
   FileText,
   GripVertical,
+  ExternalLink,
+  Database,
+  Plus,
+  SlidersHorizontal,
 } from "lucide-react";
 import { toast } from "sonner";
 import { templateStore } from "@/lib/templateStore";
@@ -67,6 +79,20 @@ import {
   usePage,
   useUpdatePage,
 } from "@/hooks/usePages";
+import { useCollectionsList } from "@/hooks/useCollections";
+import { useEntriesList } from "@/hooks/useEntries";
+import { useCategoriesList } from "@/hooks/useCategories";
+import { useDomainsList } from "@/hooks/useDomains";
+import { API_BASE_URL } from "@/lib/api/client";
+import { buildSampleContext } from "@/lib/sampleData";
+import { buildLivePreviewContext } from "@/lib/livePreview";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 type PageMeta = {
   title: string;
@@ -105,9 +131,181 @@ const BlogBuilder = () => {
     })
   );
 
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
+  const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
+  const [mobilePropsOpen, setMobilePropsOpen] = useState(false);
+
   const pageQuery = usePage(currentPageId);
   const createPage = useCreatePage();
   const updatePage = useUpdatePage();
+  const collectionsQuery = useCollectionsList();
+  const domainsQuery = useDomainsList();
+
+  // If this page is assigned as a collection's single/archive template, expose
+  // that collection's fields for binding and a sample entry for preview.
+  const templateCollection = useMemo(() => {
+    const collections = collectionsQuery.data ?? [];
+    if (!currentPageId) return undefined;
+    return collections.find(
+      (c) =>
+        c.singleTemplatePageId === currentPageId ||
+        c.archiveTemplatePageId === currentPageId
+    );
+  }, [collectionsQuery.data, currentPageId]);
+
+  // Which template slot this page fills (drives the banner copy + preview data).
+  const templateRole = useMemo<"single" | "archive" | null>(() => {
+    if (!templateCollection || !currentPageId) return null;
+    if (templateCollection.archiveTemplatePageId === currentPageId) return "archive";
+    if (templateCollection.singleTemplatePageId === currentPageId) return "single";
+    return null;
+  }, [templateCollection, currentPageId]);
+
+  const publicBase = useMemo(() => {
+    const domains = domainsQuery.data ?? [];
+    const pick =
+      domains.find((d) => d.isPrimary && d.status === "verified") ??
+      domains.find((d) => d.status === "verified") ??
+      domains.find((d) => d.isPrimary) ??
+      domains[0];
+    if (pick) {
+      const scheme = pick.domain.startsWith("localhost") ? "http" : "https";
+      return `${scheme}://${pick.domain}`;
+    }
+    return API_BASE_URL;
+  }, [domainsQuery.data]);
+
+  // Collection slugs referenced by explicit query bindings anywhere in the tree.
+  const referencedCollectionSlugs = useMemo(() => {
+    const slugs = new Set<string>();
+    const walk = (list: BlogComponent[]) => {
+      for (const c of list) {
+        const b = getBinding(c.props);
+        if (b?.mode === "query" && b.query?.collection) slugs.add(b.query.collection);
+        if (c.type === "two-column-layout") {
+          walk((c.props.leftContent as BlogComponent[]) ?? []);
+          walk((c.props.rightContent as BlogComponent[]) ?? []);
+        }
+      }
+    };
+    walk(components);
+    return slugs;
+  }, [components]);
+
+  // The collection whose real data drives the preview. Prefer the template's
+  // own collection; otherwise a collection explicitly referenced on this page;
+  // otherwise the sole collection (single-collection tenants "just work").
+  const previewCollection = useMemo(() => {
+    const cols = collectionsQuery.data ?? [];
+    if (templateCollection) return templateCollection;
+    const referenced = cols.find((c) => referencedCollectionSlugs.has(c.slug));
+    if (referenced) return referenced;
+    return cols.length === 1 ? cols[0] : undefined;
+  }, [templateCollection, collectionsQuery.data, referencedCollectionSlugs]);
+
+  // List/grid components a pagination control can page through.
+  const paginatable = useMemo(() => {
+    const out: { id: string; label: string }[] = [];
+    const seen: Record<string, number> = {};
+    const walk = (list: BlogComponent[]) => {
+      for (const c of list) {
+        if (
+          c.type === "recipe-list" ||
+          c.type === "recipe-grid" ||
+          c.type === "blog-list"
+        ) {
+          const base = getComponentMeta(c.type)?.label ?? c.type;
+          seen[c.type] = (seen[c.type] ?? 0) + 1;
+          out.push({
+            id: c.id,
+            label: seen[c.type] > 1 ? `${base} #${seen[c.type]}` : base,
+          });
+        }
+        if (c.type === "two-column-layout") {
+          walk((c.props.leftContent as BlogComponent[]) ?? []);
+          walk((c.props.rightContent as BlogComponent[]) ?? []);
+        }
+      }
+    };
+    walk(components);
+    return out;
+  }, [components]);
+
+  const bindingContext = useMemo(
+    () => ({
+      fields: templateCollection?.fields ?? [],
+      collections: (collectionsQuery.data ?? []).map((c) => ({
+        slug: c.slug,
+        name: c.namePlural,
+      })),
+      // On an archive template the "current" collection is meaningful; elsewhere
+      // components should target a concrete collection by default.
+      currentCollectionSlug:
+        templateRole === "archive" ? templateCollection?.slug : undefined,
+      paginatable,
+    }),
+    [templateCollection, templateRole, collectionsQuery.data, paginatable]
+  );
+
+  // Real entries + categories for the preview collection, so the builder can
+  // preview against actual published content instead of placeholder data.
+  const entriesQuery = useEntriesList(previewCollection?.id, { limit: 50 });
+  const categoriesQuery = useCategoriesList(previewCollection?.id, {
+    enabled: Boolean(previewCollection),
+  });
+
+  const previewEntries = useMemo(
+    () => entriesQuery.data?.entries ?? [],
+    [entriesQuery.data]
+  );
+  const previewCategories = useMemo(
+    () => categoriesQuery.data ?? [],
+    [categoriesQuery.data]
+  );
+
+  const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
+
+  // Default the previewed entry to the first one, and reset when the collection
+  // or its entries change.
+  useEffect(() => {
+    if (previewEntries.length === 0) {
+      if (selectedEntryId !== null) setSelectedEntryId(null);
+      return;
+    }
+    if (!previewEntries.some((e) => e.id === selectedEntryId)) {
+      setSelectedEntryId(previewEntries[0].id);
+    }
+  }, [previewEntries, selectedEntryId]);
+
+  const selectedEntry = useMemo(
+    () => previewEntries.find((e) => e.id === selectedEntryId) ?? null,
+    [previewEntries, selectedEntryId]
+  );
+
+  // Prefer a live context built from real data; fall back to synthetic sample
+  // data only when a templated collection has no entries yet.
+  const previewContext = useMemo(() => {
+    if (!previewCollection) return undefined;
+    if (previewEntries.length === 0) {
+      return templateCollection ? buildSampleContext(templateCollection) : undefined;
+    }
+    return buildLivePreviewContext({
+      collection: previewCollection,
+      entries: previewEntries,
+      categories: previewCategories,
+      components,
+      selectedEntry,
+      implicit: templateRole === "archive",
+    });
+  }, [
+    previewCollection,
+    templateCollection,
+    templateRole,
+    previewEntries,
+    previewCategories,
+    components,
+    selectedEntry,
+  ]);
 
   // Hydrate from server when an id is present (or changes).
   useEffect(() => {
@@ -580,6 +778,53 @@ const BlogBuilder = () => {
       : "Editing existing page"
     : "Design your blog with drag and drop";
 
+  // Shared panel bodies so the desktop rail and the mobile drawers render the
+  // same UI without duplicating markup (only one copy is mounted at a time).
+  const paletteContent = (
+    <div className="flex h-full flex-col">
+      <div className="p-3 border-b border-border">
+        <div className="relative">
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search components..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-8 h-9"
+          />
+        </div>
+      </div>
+      <Tabs defaultValue="components" className="flex-1 flex flex-col min-h-0">
+        <TabsList className="mx-3 mt-2 flex-shrink-0">
+          <TabsTrigger value="components" className="flex-1">Components</TabsTrigger>
+          <TabsTrigger value="theme" className="flex-1">Theme</TabsTrigger>
+        </TabsList>
+        <TabsContent value="components" className="flex-1 m-0 overflow-hidden">
+          <ScrollArea className="h-full">
+            <div className="p-3">
+              <ComponentPalette searchQuery={searchQuery} />
+            </div>
+          </ScrollArea>
+        </TabsContent>
+        <TabsContent value="theme" className="flex-1 m-0 overflow-hidden">
+          <ScrollArea className="h-full">
+            <div className="p-3">
+              <ThemeSelector selectedTheme={selectedTheme} onSelect={handleThemeChange} />
+            </div>
+          </ScrollArea>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+
+  const propertyContent = (
+    <PropertyPanel
+      component={selectedComponent}
+      onUpdate={handleUpdateComponent}
+      onDelete={handleDeleteComponent}
+      bindingContext={bindingContext}
+    />
+  );
+
   return (
     <AdminLayout title="Blog Builder" subtitle={subtitle}>
       <DndContext
@@ -590,40 +835,12 @@ const BlogBuilder = () => {
         onDragCancel={handleDragCancel}
       >
         <div className="flex gap-4 h-[calc(100vh-140px)]">
-          {/* Left Panel - Components */}
-          <div className="w-72 flex-shrink-0 bg-card border border-border rounded-lg overflow-hidden flex flex-col">
-            <div className="p-3 border-b border-border">
-              <div className="relative">
-                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search components..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-8 h-9"
-                />
-              </div>
+          {/* Left Panel - Components (desktop only) */}
+          {isDesktop && (
+            <div className="w-72 flex-shrink-0 bg-card border border-border rounded-lg overflow-hidden flex flex-col">
+              {paletteContent}
             </div>
-            <Tabs defaultValue="components" className="flex-1 flex flex-col min-h-0">
-              <TabsList className="mx-3 mt-2 flex-shrink-0">
-                <TabsTrigger value="components" className="flex-1">Components</TabsTrigger>
-                <TabsTrigger value="theme" className="flex-1">Theme</TabsTrigger>
-              </TabsList>
-              <TabsContent value="components" className="flex-1 m-0 overflow-hidden">
-                <ScrollArea className="h-full">
-                  <div className="p-3">
-                    <ComponentPalette searchQuery={searchQuery} />
-                  </div>
-                </ScrollArea>
-              </TabsContent>
-              <TabsContent value="theme" className="flex-1 m-0 overflow-hidden">
-                <ScrollArea className="h-full">
-                  <div className="p-3">
-                    <ThemeSelector selectedTheme={selectedTheme} onSelect={handleThemeChange} />
-                  </div>
-                </ScrollArea>
-              </TabsContent>
-            </Tabs>
-          </div>
+          )}
 
           {/* Center - Canvas */}
           <div className="flex-1 flex flex-col min-w-0">
@@ -701,6 +918,70 @@ const BlogBuilder = () => {
               </div>
             </div>
 
+            {templateCollection && (
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2.5">
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <Database className="h-4 w-4 text-primary" />
+                  <span>
+                    Editing the{" "}
+                    <span className="font-medium">
+                      {templateRole === "archive" ? "archive" : "single"}
+                    </span>{" "}
+                    template for{" "}
+                    <span className="font-medium">{templateCollection.namePlural}</span>.
+                  </span>
+                  {previewEntries.length > 0 ? (
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs text-muted-foreground">
+                        Preview entry:
+                      </span>
+                      <Select
+                        value={selectedEntryId ?? undefined}
+                        onValueChange={setSelectedEntryId}
+                      >
+                        <SelectTrigger className="h-8 w-[200px]">
+                          <SelectValue placeholder="Select entry" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {previewEntries.map((e) => (
+                            <SelectItem key={e.id} value={e.id}>
+                              {e.title}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  ) : (
+                    <Badge variant="outline" className="font-normal">
+                      No entries yet — showing sample data
+                    </Badge>
+                  )}
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={templateRole === "single" && !selectedEntry}
+                  title={
+                    templateRole === "single"
+                      ? selectedEntry
+                        ? "Open the previewed entry on the live site"
+                        : "Add a published entry to preview this single template"
+                      : "Open the live archive in a new tab"
+                  }
+                  onClick={() => {
+                    const url =
+                      templateRole === "single" && selectedEntry
+                        ? `${publicBase}/${templateCollection.basePath}/${selectedEntry.slug}`
+                        : `${publicBase}/${templateCollection.basePath}`;
+                    window.open(url, "_blank", "noopener,noreferrer");
+                  }}
+                >
+                  <ExternalLink className="mr-2 h-4 w-4" />
+                  View live
+                </Button>
+              </div>
+            )}
+
             <ScrollArea className="flex-1 bg-muted/30 rounded-lg p-4">
               <div
                 id="blog-builder-canvas"
@@ -722,23 +1003,69 @@ const BlogBuilder = () => {
                   <BuilderCanvas
                     components={components}
                     selectedId={selectedId}
-                    onSelect={setSelectedId}
+                    onSelect={(id) => {
+                      setSelectedId(id);
+                      if (!isDesktop) setMobilePropsOpen(true);
+                    }}
                     onDelete={handleDeleteComponent}
+                    dataContext={previewContext}
                   />
                 )}
               </div>
             </ScrollArea>
           </div>
 
-          {/* Right Panel - Properties */}
-          <div className="w-80 flex-shrink-0 bg-card border border-border rounded-lg overflow-hidden">
-            <PropertyPanel
-              component={selectedComponent}
-              onUpdate={handleUpdateComponent}
-              onDelete={handleDeleteComponent}
-            />
-          </div>
+          {/* Right Panel - Properties (desktop only) */}
+          {isDesktop && (
+            <div className="w-80 flex-shrink-0 bg-card border border-border rounded-lg overflow-hidden">
+              {propertyContent}
+            </div>
+          )}
         </div>
+
+        {/* Mobile drawers for palette + properties */}
+        {!isDesktop && (
+          <>
+            <Sheet open={mobilePaletteOpen} onOpenChange={setMobilePaletteOpen}>
+              <SheetContent side="left" className="w-[88vw] max-w-sm p-0 flex flex-col">
+                <SheetHeader className="p-3 border-b border-border text-left">
+                  <SheetTitle>Add components</SheetTitle>
+                </SheetHeader>
+                <div className="flex-1 min-h-0">{paletteContent}</div>
+              </SheetContent>
+            </Sheet>
+
+            <Sheet open={mobilePropsOpen} onOpenChange={setMobilePropsOpen}>
+              <SheetContent side="right" className="w-[88vw] max-w-sm p-0 flex flex-col">
+                <SheetHeader className="p-3 border-b border-border text-left">
+                  <SheetTitle>Properties</SheetTitle>
+                </SheetHeader>
+                <div className="flex-1 min-h-0 overflow-y-auto">{propertyContent}</div>
+              </SheetContent>
+            </Sheet>
+
+            {/* Floating quick-access buttons */}
+            <div className="fixed bottom-4 right-4 z-40 flex flex-col gap-2 lg:hidden">
+              <Button
+                size="icon"
+                variant="secondary"
+                className="h-12 w-12 rounded-full shadow-lg"
+                onClick={() => setMobilePropsOpen(true)}
+                aria-label="Open properties"
+              >
+                <SlidersHorizontal className="h-5 w-5" />
+              </Button>
+              <Button
+                size="icon"
+                className="h-14 w-14 rounded-full shadow-lg"
+                onClick={() => setMobilePaletteOpen(true)}
+                aria-label="Add components"
+              >
+                <Plus className="h-6 w-6" />
+              </Button>
+            </div>
+          </>
+        )}
 
         <DragOverlay dropAnimation={null}>
           {activeDrag ? (
@@ -920,7 +1247,11 @@ const BlogBuilder = () => {
                     )
                     .map((component) => (
                       <div key={component.id}>
-                        <ComponentPreview component={component} isSelected={false} />
+                        <ComponentPreview
+                          component={component}
+                          isSelected={false}
+                          dataContext={previewContext}
+                        />
                       </div>
                     ))}
                 </div>

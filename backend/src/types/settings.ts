@@ -1,5 +1,12 @@
 import { z } from "zod";
 
+const webUrl = z
+    .string()
+    .max(512)
+    .refine((v) => v === "" || /^https?:\/\//i.test(v), "Must be an http(s) URL")
+    .nullable()
+    .optional();
+
 export const updateSettingsSchema = z.object({
     siteTitle: z.string().min(1).max(255),
     tagline: z.string().max(255),
@@ -15,10 +22,10 @@ export const updateSettingsSchema = z.object({
     requirePreviousApproval: z.boolean(),
     dateFormat: z.string().min(1).max(64),
     timeFormat: z.string().min(1).max(64),
-    facebookUrl: z.string().max(512).nullable().optional(),
-    instagramUrl: z.string().max(512).nullable().optional(),
-    twitterUrl: z.string().max(512).nullable().optional(),
-    youtubeUrl: z.string().max(512).nullable().optional(),
+    facebookUrl: webUrl,
+    instagramUrl: webUrl,
+    twitterUrl: webUrl,
+    youtubeUrl: webUrl,
     metaDescription: z.string().max(1024).nullable().optional(),
     keywords: z.string().max(512).nullable().optional(),
 }).partial();

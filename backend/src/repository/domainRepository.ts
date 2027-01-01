@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import db from "@/db";
+import { DOMAIN_STATUS } from "@/db/schema/tenantDomains";
 import { tenantDomainsTable } from "@/db/index";
 
 type NewDomain = typeof tenantDomainsTable.$inferInsert;
@@ -14,7 +15,15 @@ export const domainRepository = {
         const [row] = await db
             .select({ clientGuid: tenantDomainsTable.clientGuid })
             .from(tenantDomainsTable)
-            .where(eq(tenantDomainsTable.domain, domain))
+            .where(
+                // In production only verified domains may serve a tenant's content.
+                process.env.NODE_ENV === "production"
+                    ? and(
+                          eq(tenantDomainsTable.domain, domain),
+                          eq(tenantDomainsTable.status, DOMAIN_STATUS.VERIFIED)
+                      )
+                    : eq(tenantDomainsTable.domain, domain)
+            )
             .limit(1);
 
         return row?.clientGuid ?? null;

@@ -18,7 +18,12 @@ const isValidDomainInput = (value: string): boolean => {
         return false;
     }
 
-    // Local development support: localhost or localhost:port
+    // Local development support: localhost or localhost:port (never in production)
+    const isLocal = value === "localhost" || value.startsWith("localhost:");
+    if (isLocal && process.env.NODE_ENV === "production") {
+        return false;
+    }
+
     if (value === "localhost") {
         return true;
     }
