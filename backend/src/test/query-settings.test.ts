@@ -154,3 +154,15 @@ test("a tenant with no collections resolves to nothing", async () => {
     const r = await run(EMPTY, [comp("tags", "category-tags", query({})), comp("g", "recipe-grid", query({}))]);
     assert.deepEqual(r, {});
 });
+
+test("manual blocks are not filled, even on list templates, and pagination skips them", async () => {
+    const manual = { binding: { mode: "static" } };
+    const r = await run(T, [
+        comp("typed", "recipe-grid", manual),
+        comp("tags", "category-tags", manual),
+        comp("grid", "recipe-grid"),
+        comp("pager", "pagination"),
+    ], { implicit: true, current: true });
+    assert.deepEqual(Object.keys(r).sort(), ["grid", "pager"]);
+    assert.equal(r.pager.total, 7);
+});

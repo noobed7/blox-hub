@@ -109,13 +109,15 @@ export const buildLivePreviewContext = ({
   // A pagination control pages the list it names, else the first list/grid on
   // the page (mirrors the server). That list must paginate too.
   const pageable = new Set(["recipe-grid", "recipe-list", "blog-list"]);
-  const firstPageable = queryComps.find((c) => pageable.has(c.type));
+  // "static" means the owner typed the items: never filled automatically.
+  const isStatic = (c: BlogComponent) => getBinding(c.props)?.mode === "static";
+  const firstPageable = queryComps.find((c) => pageable.has(c.type) && !isStatic(c));
   const paginationTarget = new Map<string, string | undefined>();
   const paginationTargets = new Set<string>();
   for (const comp of queryComps) {
     if (comp.type !== "pagination") continue;
     const b = getBinding(comp.props);
-    if (b?.mode !== "query" && !implicit) continue;
+    if (isStatic(comp) || (b?.mode !== "query" && !implicit)) continue;
     const named = b?.mode === "query" ? b.query?.target : undefined;
     const target =
       named && queryComps.some((c) => c.id === named) ? named : firstPageable?.id;
@@ -125,7 +127,7 @@ export const buildLivePreviewContext = ({
 
   // First pass: lists / grids / categories (skip pagination).
   for (const comp of queryComps) {
-    if (comp.type === "pagination") continue;
+    if (comp.type === "pagination" || isStatic(comp)) continue;
     const binding = getBinding(comp.props);
     const explicit = binding?.mode === "query";
     const q = explicit ? (binding!.query ?? {}) : {};

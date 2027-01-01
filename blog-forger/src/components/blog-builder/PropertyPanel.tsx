@@ -402,9 +402,15 @@ export const PropertyPanel = ({
   };
 
   const binding = getBinding(component.props);
+  // On a list template a block with no data source is filled automatically.
+  const isAutomatic =
+    isQueryComponent(component.type) &&
+    (binding?.mode === "query" || (!binding && Boolean(bindingContext?.currentCollectionSlug)));
 
   const setBinding = (next: Binding | undefined) => {
-    if (!next || next.mode === "static") {
+    // Lists keep an explicit "static": without it a list template fills the
+    // block automatically again and overwrites what was typed.
+    if (!next || (next.mode === "static" && !isQueryComponent(component.type))) {
       const { binding: _drop, ...rest } = props;
       onUpdate(component.id, rest);
       return;
@@ -545,7 +551,7 @@ export const PropertyPanel = ({
     }
 
     // Query binding UI (a list of entries/categories).
-    const mode = binding?.mode === "query" ? "query" : "static";
+    const mode = isAutomatic ? "query" : "static";
     const q = binding?.query ?? {};
     const setQuery = (patch: Partial<NonNullable<Binding["query"]>>) =>
       setBinding({ mode: "query", query: { ...q, ...patch } });
@@ -621,7 +627,7 @@ export const PropertyPanel = ({
               setBinding(
                 v === "query"
                   ? { mode: "query", query: isCategoryComponent || isPopular ? {} : { limit: 12 } }
-                  : undefined
+                  : { mode: "static" }
               )
             }
           >
@@ -769,8 +775,6 @@ export const PropertyPanel = ({
   const contentFields = schema?.fields ?? [];
   // In automatic mode the hand-typed item lists are replaced by live data, so
   // hide them rather than show settings that do nothing.
-  const isAutomatic =
-    isQueryComponent(component.type) && getBinding(component.props)?.mode === "query";
   const visibleContentFields = isAutomatic
     ? contentFields.filter((f) => !["tags", "categories", "recipes", "posts"].includes(f.key))
     : contentFields;

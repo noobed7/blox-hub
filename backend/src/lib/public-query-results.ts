@@ -167,11 +167,13 @@ export const resolveQueryResults = async (
     // list/grid on the page. That list must then paginate (offset by page).
     const paginationTarget = new Map<string, string | undefined>();
     const paginationTargets = new Set<string>();
-    const firstPageable = queryComponents.find((c) => PAGEABLE.has(c.type));
+    // "static" means the owner typed the items: never filled automatically.
+    const isStatic = (c: BlogComponent) => bindingOf(c)?.mode === "static";
+    const firstPageable = queryComponents.find((c) => PAGEABLE.has(c.type) && !isStatic(c));
     for (const component of queryComponents) {
         if (component.type !== "pagination") continue;
         const b = bindingOf(component);
-        if (b?.mode !== "query" && !base.implicitQuery) continue;
+        if (isStatic(component) || (b?.mode !== "query" && !base.implicitQuery)) continue;
         const named = b?.mode === "query" ? b.query?.target : undefined;
         const target =
             named && queryComponents.some((c) => c.id === named) ? named : firstPageable?.id;
@@ -206,7 +208,7 @@ export const resolveQueryResults = async (
         if (component.type === "pagination") continue;
         const binding = bindingOf(component);
         const isExplicit = binding?.mode === "query";
-        if (!isExplicit && !base.implicitQuery) continue;
+        if (isStatic(component) || (!isExplicit && !base.implicitQuery)) continue;
 
         const q = (isExplicit ? binding?.query : undefined) ?? {};
         const targetCollection = q.collection ? bySlug(q.collection) : fallbackCollection;
@@ -265,7 +267,7 @@ export const resolveQueryResults = async (
         if (component.type !== "pagination") continue;
         const binding = bindingOf(component);
         const isExplicit = binding?.mode === "query";
-        if (!isExplicit && !base.implicitQuery) continue;
+        if (isStatic(component) || (!isExplicit && !base.implicitQuery)) continue;
 
         const target = paginationTarget.get(component.id);
         const tgt = target ? results[target] : undefined;
