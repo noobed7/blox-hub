@@ -12,9 +12,6 @@ const main = async () => {
     const { migrateRecipeLikeButtons } = await import("@/data-migrations/recipe-standard-pages");
     const likeButtons = await withTransaction((tx) => migrateRecipeLikeButtons(tx));
     console.log(`Recipe like button: ${likeButtons} templates updated`);
-    const { migrateRealBlogParity } = await import("@/data-migrations/real-blog-parity");
-    const parity = await withTransaction((tx) => migrateRealBlogParity(tx));
-    console.log(`Real blog parity: ${parity.pages} pages, ${parity.settings} settings updated`);
     console.log(`Recipe format: ${done.entries} recipes, ${done.collections} collections, ${done.pages} pages updated`);
     const { rederiveRecipes } = await import("@/data-migrations/recipe-format");
     const again = await withTransaction((tx) => rederiveRecipes(tx));
