@@ -48,6 +48,9 @@ export const PublicHeader = ({ props, i18n }: PublicHeaderProps) => {
     const showMenu = (props.showMenu as boolean) ?? true;
     const showSearch = (props.showSearch as boolean) ?? true;
     const sticky = (props.sticky as boolean) ?? false;
+    const titleItalic = props.titleStyle === 'italic';
+    const titleWrap = (props.titleWrap as boolean) === true;
+    const titleWeightClass = props.titleWeight === 'light' ? 'font-light' : props.titleWeight === 'normal' ? 'font-normal' : 'font-bold';
     const navItems = (props.navItems as { label: string; link: string }[]) || [];
     const hasMenu = showMenu && navItems.length > 0;
     // Keep equal-width side slots when the title is centred so it stays centred.
@@ -116,10 +119,11 @@ export const PublicHeader = ({ props, i18n }: PublicHeaderProps) => {
                     )}
                     {!!props.title && (
                         <span
-                            className={`${sizeClasses[titleSize]} font-bold truncate`}
+                            className={cn(sizeClasses[titleSize], titleWeightClass, titleWrap ? "break-words" : "truncate", titleWrap && titleAlign === 'center' && "text-center")}
                             style={{
                                 fontFamily: fontFamilies[titleFont],
                                 color: titleColor,
+                                fontStyle: titleItalic ? 'italic' : undefined,
                             }}
                         >
                             {props.title as string}

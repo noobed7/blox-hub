@@ -96,6 +96,12 @@ const CardByline = ({ rec, showDate = true }: { rec: RecipeItem; showDate?: bool
 };
 type TagItem = { label: string; link: string };
 
+/** Title size override for post cards; empty keeps each card type's own size. */
+const CARD_TITLE_SIZE: Record<string, string> = { lg: "text-2xl sm:text-3xl", xl: "text-3xl sm:text-4xl" };
+const cardTitleSize = (props: Record<string, unknown>, fallback: string) => CARD_TITLE_SIZE[props.titleSize as string] ?? fallback;
+/** Excerpt that shows in full, in the body font and the main text colour. */
+const FULL_EXCERPT_STYLE: React.CSSProperties = { fontFamily: 'var(--font-body, sans-serif)' };
+
 interface ComponentPreviewProps {
   component: BlogComponent;
   isSelected: boolean;
@@ -270,6 +276,9 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
           const showMenu = (props.showMenu as boolean) ?? true;
           const showSearch = (props.showSearch as boolean) ?? true;
           const sticky = (props.sticky as boolean) ?? false;
+          const titleItalic = props.titleStyle === 'italic';
+          const titleWrap = (props.titleWrap as boolean) === true;
+          const titleWeightClass = props.titleWeight === 'light' ? 'font-light' : props.titleWeight === 'normal' ? 'font-normal' : 'font-bold';
           const navItems = (props.navItems as { label: string; link: string }[]) || [];
           const hasMenu = showMenu && navItems.length > 0;
           // Keep equal-width side slots when the title is centred so it stays centred.
@@ -340,10 +349,11 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                   )}
                   {props.title && (
                     <span 
-                      className={`${sizeClasses[titleSize]} font-bold truncate`}
+                      className={cn(sizeClasses[titleSize], titleWeightClass, titleWrap ? "break-words" : "truncate", titleWrap && titleAlign === 'center' && "text-center")}
                       style={{ 
                         fontFamily: fontFamilies[titleFont],
                         color: titleColor,
+                        fontStyle: titleItalic ? 'italic' : undefined,
                       }}
                     >
                       {props.title as string}
@@ -516,13 +526,17 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
         return (
           <div 
             className={cn("relative py-12 px-4 md:py-16", heroAlignClass)}
-            style={{
-              backgroundImage: props.backgroundImage 
-                ? `linear-gradient(to bottom, hsl(var(--primary) / 0.1), hsl(var(--background))), url(${props.backgroundImage})`
-                : `linear-gradient(to bottom, hsl(var(--primary) / 0.1), hsl(var(--background)))`,
-              backgroundSize: 'cover',
-              backgroundPosition: 'center',
-            }}
+            style={
+              !props.backgroundImage && props.backgroundColor
+                ? { backgroundColor: props.backgroundColor as string }
+                : {
+                    backgroundImage: props.backgroundImage 
+                      ? `linear-gradient(to bottom, hsl(var(--primary) / 0.1), hsl(var(--background))), url(${props.backgroundImage})`
+                      : `linear-gradient(to bottom, hsl(var(--primary) / 0.1), hsl(var(--background)))`,
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'center',
+                  }
+            }
           >
             {props.backgroundImage && (
               <div 
@@ -547,16 +561,31 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
               )}
               {(props.showSearch as boolean) !== false && (
                 <div className={cn("mt-6 max-w-md", heroBlockAlign)}>
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
-                    <Input 
-                      placeholder="Search..." 
-                      className="pl-10 h-11 text-base backdrop-blur"
-                      style={{
-                        backgroundColor: 'hsl(var(--background) / 0.8)',
-                        borderColor: 'hsl(var(--border, var(--foreground) / 0.2))',
-                      }}
-                    />
+                  <div className={cn(props.searchButtonText ? "flex items-stretch gap-2" : "")}>
+                    <div className={cn("relative", !!props.searchButtonText && "min-w-0 flex-1")}>
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
+                      <Input 
+                        placeholder={(props.searchPlaceholder as string) || "Search..."} 
+                        className="pl-10 h-11 text-base backdrop-blur"
+                        style={{
+                          backgroundColor: 'hsl(var(--background) / 0.8)',
+                          borderColor: 'hsl(var(--border, var(--foreground) / 0.2))',
+                        }}
+                      />
+                    </div>
+                    {!!props.searchButtonText && (
+                      <button
+                        type="button"
+                        className="inline-flex h-11 flex-shrink-0 items-center justify-center px-4 text-sm font-medium uppercase tracking-wide"
+                        style={{
+                          backgroundColor: (props.searchButtonColor as string) || 'hsl(var(--primary))',
+                          color: (props.searchButtonTextColor as string) || 'hsl(var(--primary-foreground, var(--background)))',
+                          fontFamily: 'var(--font-ui, sans-serif)',
+                        }}
+                      >
+                        {props.searchButtonText as string}
+                      </button>
+                    )}
                   </div>
                 </div>
               )}
@@ -620,6 +649,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
         return (
           <figure className={cn(
             "p-4",
+            (props.fullWidthOnMobile as boolean) === true && "max-sm:px-0",
             props.alignment === 'center' && "text-center",
             props.alignment === 'right' && "text-right"
           )}>
@@ -628,10 +658,12 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                 src={props.src as string}
                 alt={(props.alt as string) || (props.caption as string) || ''}
                 className={cn(
-                  "rounded-lg h-auto inline-block w-full",
+                  "h-auto inline-block w-full",
+                  (props.rounded as boolean) !== false && ((props.fullWidthOnMobile as boolean) === true ? "sm:rounded-lg" : "rounded-lg"),
                   props.size === 'small' && "max-w-xs",
                   (!props.size || props.size === 'medium') && "max-w-md",
-                  props.size === 'large' && "max-w-2xl"
+                  props.size === 'large' && "max-w-2xl",
+                  (props.fullWidthOnMobile as boolean) === true && "max-sm:max-w-none"
                 )}
               />
             ) : (
@@ -646,7 +678,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
               />
             )}
             {props.caption && (
-              <figcaption className="mt-2 text-sm text-muted-foreground">
+              <figcaption className={cn("mt-2 text-sm text-muted-foreground", (props.fullWidthOnMobile as boolean) === true && "max-sm:px-4")}>
                 {props.caption as string}
               </figcaption>
             )}
@@ -740,6 +772,8 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
       case 'blog-list': {
         const layout = (props.layout as string) || 'list';
         const posts = (props.posts as { title: string; excerpt: string; image: string; category: string; categories?: { name: string }[]; date: string }[]) || [];
+        const square = props.imageShape === 'square';
+        const fullExcerpt = (props.fullExcerpt as boolean) === true;
         return (
           <div className={cn(
             "p-4",
@@ -757,8 +791,8 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                     alt={post.title}
                     className={cn(
                       "object-cover rounded-lg",
-                      layout === 'list' && "w-full h-48 sm:w-48 sm:h-32 flex-shrink-0",
-                      layout === 'grid' && "w-full aspect-video"
+                      layout === 'list' && (square ? "w-full aspect-square sm:w-48 sm:h-48 flex-shrink-0" : "w-full h-48 sm:w-48 sm:h-32 flex-shrink-0"),
+                      layout === 'grid' && (square ? "w-full aspect-square" : "w-full aspect-video")
                     )}
                   />
                 )}
@@ -768,11 +802,14 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                       {categoryNames(post)}
                     </span>
                   )}
-                  <h3 className="text-xl font-serif font-bold text-foreground mt-1">
+                  <h3 className={cn(cardTitleSize(props, "text-xl"), "font-serif font-bold text-foreground mt-1")}>
                     {post.title}
                   </h3>
                   {(props.showExcerpt as boolean) !== false && (
-                    <p className="text-sm text-muted-foreground mt-2 line-clamp-2">
+                    <p
+                      className={cn("mt-2", fullExcerpt ? "text-base leading-relaxed text-foreground" : "text-sm text-muted-foreground line-clamp-2")}
+                      style={fullExcerpt ? FULL_EXCERPT_STYLE : undefined}
+                    >
                       {post.excerpt}
                     </p>
                   )}
@@ -843,15 +880,17 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                   className="w-full max-w-xs aspect-[4/3] object-cover rounded-lg mx-auto mb-4"
                 />
               ) : null}
-              <h3 className="text-2xl sm:text-3xl font-light mb-2" style={{
+              <h3 className={cn("text-2xl sm:text-3xl font-light", (props.showSubtitle as boolean) !== false ? "mb-2" : "mb-6")} style={{
                 fontFamily: 'var(--font-heading, serif)',
                 color: nlTone?.fg ?? 'hsl(var(--primary-foreground, var(--background)))',
               }}>
                 {(props.title as string) || 'Sign up for email updates'}
               </h3>
-              <p className="mb-6" style={{ color: nlTone?.soft ?? 'hsl(var(--primary-foreground, var(--background)) / 0.8)' }}>
-                {(props.subtitle as string) || 'Get the latest recipes delivered to your inbox'}
-              </p>
+              {(props.showSubtitle as boolean) !== false && (
+                <p className="mb-6" style={{ color: nlTone?.soft ?? 'hsl(var(--primary-foreground, var(--background)) / 0.8)' }}>
+                  {(props.subtitle as string) || 'Get the latest recipes delivered to your inbox'}
+                </p>
+              )}
               <div className="flex flex-col sm:flex-row gap-2 max-w-md mx-auto">
                 <Input 
                   type="email" 
@@ -1269,6 +1308,8 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
           },
         ];
         const recipeColumns = (props.columns as number) || 3;
+        const gridSquare = props.imageShape === 'square';
+        const gridFullExcerpt = (props.fullExcerpt as boolean) === true;
         return (
           <div className={cn(
             "grid gap-4 sm:gap-6 p-4",
@@ -1281,7 +1322,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                 <img
                   src={rec.image}
                   alt={rec.title}
-                  className="w-full aspect-[4/3] object-cover"
+                  className={cn("w-full object-cover", gridSquare ? "aspect-square" : "aspect-[4/3]")}
                 />
                 <div className="p-4 space-y-2">
                   {(props.showCategory as boolean) !== false && categoryNames(rec) && (
@@ -1289,11 +1330,14 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                       {categoryNames(rec)}
                     </Badge>
                   )}
-                  <h3 className="text-lg font-serif font-bold text-foreground break-words">
+                  <h3 className={cn(cardTitleSize(props, "text-lg"), "font-serif font-bold text-foreground break-words")}>
                     {rec.title}
                   </h3>
                   {(props.showExcerpt as boolean) !== false && (
-                    <p className="text-sm text-muted-foreground line-clamp-2">
+                    <p
+                      className={gridFullExcerpt ? "text-base leading-relaxed text-foreground" : "text-sm text-muted-foreground line-clamp-2"}
+                      style={gridFullExcerpt ? FULL_EXCERPT_STYLE : undefined}
+                    >
                       {rec.excerpt}
                     </p>
                   )}
@@ -1428,6 +1472,8 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
         const tagAlignment = (props.alignment as string) || 'center';
         const tagStyle = (props.style as string) || 'pills';
         const tagSpacing = (props.spacing as string) || 'normal';
+        const tagFont = (props.font as string) || 'heading';
+        const tagColor = props.color === 'accent' ? 'hsl(var(--accent))' : props.color === 'primary' ? 'hsl(var(--primary))' : 'hsl(var(--foreground))';
         const tagGap = tagSpacing === 'compact' ? 'gap-2' : tagSpacing === 'relaxed' ? 'gap-5' : 'gap-3';
         
         return (
@@ -1445,14 +1491,16 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                 key={i}
                 href={tag.link}
                 className={cn(
-                  "text-sm transition-colors inline-flex items-center min-h-[40px]",
+                  props.textSize === 'xs' ? "text-xs" : "text-sm",
+                  "transition-colors inline-flex items-center min-h-[40px]",
+                  (props.underlined as boolean) === true && "underline underline-offset-4",
                   tagStyle === 'pills' && "px-4 py-2 rounded-full bg-muted hover:bg-muted/80",
                   tagStyle === 'underline' && "hover:underline",
                   tagStyle === 'minimal' && "uppercase tracking-wide hover:text-primary"
                 )}
                 style={{
-                  color: 'hsl(var(--foreground))',
-                  fontFamily: 'var(--font-heading, serif)',
+                  color: tagColor,
+                  fontFamily: `var(--font-${tagFont === 'ui' || tagFont === 'body' ? tagFont : 'heading'}, ${tagFont === 'heading' ? 'serif' : 'sans-serif'})`,
                 }}
               >
                 {tag.label}
@@ -1485,6 +1533,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
         const showRecipeCategory = (props.showCategory as boolean) !== false;
         const showRecipeDate = (props.showDate as boolean) === true;
         const imagePos = (props.imagePosition as string) || 'left';
+        const listSquare = props.imageShape === 'square';
 
         return (
           <div className="space-y-8 p-4">
@@ -1501,8 +1550,8 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                 {showRecipeImage && (
                   <div className={cn(
                     "flex-shrink-0 overflow-hidden rounded-lg",
-                    recipeLayout === 'list' && imagePos === 'left' && "w-full h-56 sm:w-48 sm:h-48",
-                  imagePos === 'top' && "w-full aspect-[4/3]"
+                    recipeLayout === 'list' && imagePos === 'left' && (listSquare ? "w-full aspect-square sm:w-48 sm:h-48" : "w-full h-56 sm:w-48 sm:h-48"),
+                    imagePos === 'top' && (listSquare ? "w-full aspect-square" : "w-full aspect-[4/3]")
                   )}>
                     <img
                       src={recipe.image}
@@ -1521,7 +1570,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                     </span>
                   )}
                   <h3 
-                    className="text-xl sm:text-2xl font-bold hover:text-primary transition-colors cursor-pointer break-words"
+                    className={cn(cardTitleSize(props, "text-xl sm:text-2xl"), "font-bold hover:text-primary transition-colors cursor-pointer break-words")}
                     style={{
                       fontFamily: 'var(--font-heading, serif)',
                       color: 'hsl(var(--foreground))',

@@ -147,6 +147,12 @@ const CardByline = ({ rec, showDate = true }: { rec: RecipeItem; showDate?: bool
 };
 type TagItem = { label: string; link: string };
 
+/** Title size override for post cards; empty keeps each card type's own size. */
+const CARD_TITLE_SIZE: Record<string, string> = { lg: "text-2xl sm:text-3xl", xl: "text-3xl sm:text-4xl" };
+const cardTitleSize = (props: Record<string, unknown>, fallback: string) => CARD_TITLE_SIZE[props.titleSize as string] ?? fallback;
+/** Excerpt that shows in full, in the body font and the main text colour. */
+const FULL_EXCERPT_STYLE: React.CSSProperties = { fontFamily: 'var(--font-body, sans-serif)' };
+
 interface ComponentPreviewProps {
     component: BlogComponent;
     /** When set, a comments-section renders live comments for this page. */
@@ -181,13 +187,17 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 return (
                     <div
                         className={cn("relative py-12 px-4 md:py-16", heroAlignClass)}
-                        style={{
-                            backgroundImage: props.backgroundImage
-                                ? `linear-gradient(to bottom, hsl(var(--primary) / 0.1), hsl(var(--background))), url(${props.backgroundImage})`
-                                : `linear-gradient(to bottom, hsl(var(--primary) / 0.1), hsl(var(--background)))`,
-                            backgroundSize: 'cover',
-                            backgroundPosition: 'center',
-                        }}
+                        style={
+                            !props.backgroundImage && props.backgroundColor
+                                ? { backgroundColor: props.backgroundColor as string }
+                                : {
+                                    backgroundImage: props.backgroundImage
+                                        ? `linear-gradient(to bottom, hsl(var(--primary) / 0.1), hsl(var(--background))), url(${props.backgroundImage})`
+                                        : `linear-gradient(to bottom, hsl(var(--primary) / 0.1), hsl(var(--background)))`,
+                                    backgroundSize: 'cover',
+                                    backgroundPosition: 'center',
+                                }
+                        }
                     >
                         {!!props.backgroundImage && (
                             <div
@@ -206,7 +216,14 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                             )}
                             {(props.showSearch as boolean) !== false && (
                                 <div className={cn("mt-6 max-w-md", heroBlockAlign)}>
-                                    <SearchBar i18n={dataContext?.i18n} bare />
+                                    <SearchBar
+                                        i18n={dataContext?.i18n}
+                                        bare
+                                        placeholder={(props.searchPlaceholder as string) || undefined}
+                                        buttonText={(props.searchButtonText as string) || undefined}
+                                        buttonColor={(props.searchButtonColor as string) || undefined}
+                                        buttonTextColor={(props.searchButtonTextColor as string) || undefined}
+                                    />
                                 </div>
                             )}
                         </div>
@@ -258,6 +275,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 return (
                     <figure className={cn(
                         "p-4",
+                        (props.fullWidthOnMobile as boolean) === true && "max-sm:px-0",
                         props.alignment === 'center' && "text-center",
                         props.alignment === 'right' && "text-right"
                     )}>
@@ -265,14 +283,16 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                             src={props.src as string}
                             alt={(props.alt as string) || (props.caption as string) || ''}
                             className={cn(
-                                "rounded-lg h-auto inline-block w-full",
+                                "h-auto inline-block w-full",
+                                (props.rounded as boolean) !== false && ((props.fullWidthOnMobile as boolean) === true ? "sm:rounded-lg" : "rounded-lg"),
                                 (props.size === 'small') && "max-w-xs",
                                 (!props.size || props.size === 'medium') && "max-w-md",
-                                props.size === 'large' && "max-w-2xl"
+                                props.size === 'large' && "max-w-2xl",
+                                (props.fullWidthOnMobile as boolean) === true && "max-sm:max-w-none"
                             )}
                         />
                         {!!props.caption && (
-                            <figcaption className="mt-2 text-sm text-muted-foreground">
+                            <figcaption className={cn("mt-2 text-sm text-muted-foreground", (props.fullWidthOnMobile as boolean) === true && "max-sm:px-4")}>
                                 {props.caption as string}
                             </figcaption>
                         )}
@@ -338,6 +358,8 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
             case 'blog-list': {
                 const layout = (props.layout as string) || 'list';
                 const posts = (props.posts as { title: string; excerpt: string; image: string; category: string; categories?: { name: string; link?: string }[]; date: string; link?: string }[]) || [];
+                const square = props.imageShape === 'square';
+                const fullExcerpt = (props.fullExcerpt as boolean) === true;
                 return (
                     <div className={cn(
                         "p-4",
@@ -356,8 +378,8 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                             alt={post.title}
                                             className={cn(
                                                 "object-cover rounded-lg",
-                                                layout === 'list' && "w-full h-48 sm:w-48 sm:h-32",
-                                                layout === 'grid' && "w-full aspect-video"
+                                                layout === 'list' && (square ? "w-full aspect-square sm:w-48 sm:h-48" : "w-full h-48 sm:w-48 sm:h-32"),
+                                                layout === 'grid' && (square ? "w-full aspect-square" : "w-full aspect-video")
                                             )}
                                         />
                                     </MaybeLink>
@@ -366,11 +388,11 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                     {(props.showCategory as boolean) !== false && (
                                         <CardCategories rec={post} className="text-xs uppercase tracking-wider text-muted-foreground" />
                                     )}
-                                    <h3 className="text-xl font-serif font-bold text-foreground mt-1 break-words">
+                                    <h3 className={cn(cardTitleSize(props, "text-xl"), "font-serif font-bold text-foreground mt-1 break-words")}>
                                         <MaybeLink href={post.link} className="hover:underline">{post.title}</MaybeLink>
                                     </h3>
                                     {(props.showExcerpt as boolean) !== false && (
-                                        <p className="text-sm text-muted-foreground mt-2 line-clamp-2">{post.excerpt}</p>
+                                        <p className={cn("mt-2", fullExcerpt ? "text-base leading-relaxed text-foreground" : "text-sm text-muted-foreground line-clamp-2")} style={fullExcerpt ? FULL_EXCERPT_STYLE : undefined}>{post.excerpt}</p>
                                     )}
                                     {(props.showDate as boolean) !== false && post.date && (
                                         <span className="text-xs text-muted-foreground mt-2 block">{post.date}</span>
@@ -426,12 +448,14 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                             {(props.showImage as boolean) && props.image ? (
                                 <img src={props.image as string} alt="" className="w-full max-w-xs aspect-[4/3] object-cover rounded-lg mx-auto mb-4" />
                             ) : null}
-                            <h3 className="text-2xl sm:text-3xl font-light mb-2" style={{ fontFamily: 'var(--font-heading, serif)', color: nlTone?.fg ?? 'hsl(var(--primary-foreground, var(--background)))' }}>
+                            <h3 className={cn("text-2xl sm:text-3xl font-light", (props.showSubtitle as boolean) !== false ? "mb-2" : "mb-6")} style={{ fontFamily: 'var(--font-heading, serif)', color: nlTone?.fg ?? 'hsl(var(--primary-foreground, var(--background)))' }}>
                                 {(props.title as string) || 'Sign up for email updates'}
                             </h3>
-                            <p className="mb-6" style={{ color: nlTone?.soft ?? 'hsl(var(--primary-foreground, var(--background)) / 0.8)' }}>
-                                {(props.subtitle as string) || 'Get the latest recipes delivered to your inbox'}
-                            </p>
+                            {(props.showSubtitle as boolean) !== false && (
+                                <p className="mb-6" style={{ color: nlTone?.soft ?? 'hsl(var(--primary-foreground, var(--background)) / 0.8)' }}>
+                                    {(props.subtitle as string) || 'Get the latest recipes delivered to your inbox'}
+                                </p>
+                            )}
                             <NewsletterForm
                                 placeholder={(props.placeholder as string) || 'Enter your email'}
                                 buttonText={(props.buttonText as string) || 'Sign Up'}
@@ -657,6 +681,8 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
             case 'recipe-grid': {
                 const recipes = (props.recipes as RecipeItem[]) || [];
                 const recipeColumns = (props.columns as number) || 3;
+                const gridSquare = props.imageShape === 'square';
+                const gridFullExcerpt = (props.fullExcerpt as boolean) === true;
                 return (
                     <div className={cn(
                         "grid gap-4 sm:gap-6 p-4",
@@ -667,16 +693,16 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                         {recipes.map((rec, i) => (
                             <article key={i} className="rounded-lg overflow-hidden bg-card border border-border">
                                 <MaybeLink href={rec.link} className="block">
-                                    <SafeImage src={rec.image} alt={rec.title} className="w-full aspect-[4/3] object-cover" />
+                                    <SafeImage src={rec.image} alt={rec.title} className={cn("w-full object-cover", gridSquare ? "aspect-square" : "aspect-[4/3]")} />
                                 </MaybeLink>
                                 <div className="p-3 sm:p-4 space-y-2">
                                     {(props.showCategory as boolean) !== false && (
                                         <CardCategories rec={rec} className="text-xs uppercase tracking-wide text-muted-foreground" />
                                     )}
                                     <MaybeLink href={rec.link} className="block space-y-2">
-                                        <h3 className="text-lg font-serif font-bold text-foreground break-words">{rec.title}</h3>
+                                        <h3 className={cn(cardTitleSize(props, "text-lg"), "font-serif font-bold text-foreground break-words")}>{rec.title}</h3>
                                         {(props.showExcerpt as boolean) !== false && (
-                                            <p className="text-sm text-muted-foreground line-clamp-2">{rec.excerpt}</p>
+                                            <p className={gridFullExcerpt ? "text-base leading-relaxed text-foreground" : "text-sm text-muted-foreground line-clamp-2"} style={gridFullExcerpt ? FULL_EXCERPT_STYLE : undefined}>{rec.excerpt}</p>
                                         )}
                                         {(props.showByline as boolean) === true && <CardByline rec={rec} />}
                                         {(props.showMeta as boolean) === true && (rec.prepTime || rec.servings) && (
@@ -767,6 +793,8 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 const tagAlignment = (props.alignment as string) || 'center';
                 const tagStyle = (props.style as string) || 'pills';
                 const tagSpacing = (props.spacing as string) || 'normal';
+                const tagFont = (props.font as string) || 'heading';
+                const tagColor = props.color === 'accent' ? 'hsl(var(--accent))' : props.color === 'primary' ? 'hsl(var(--primary))' : 'hsl(var(--foreground))';
                 const tagGap = tagSpacing === 'compact' ? 'gap-2' : tagSpacing === 'relaxed' ? 'gap-5' : 'gap-3';
 
                 return (
@@ -782,12 +810,14 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                 key={i}
                                 href={tag.link}
                                 className={cn(
-                                    "text-sm transition-colors inline-flex items-center min-h-[40px]",
+                                    props.textSize === 'xs' ? "text-xs" : "text-sm",
+                                    "transition-colors inline-flex items-center min-h-[40px]",
+                                    (props.underlined as boolean) === true && "underline underline-offset-4",
                                     tagStyle === 'pills' && "px-4 py-2 rounded-full bg-muted hover:bg-muted/80",
                                     tagStyle === 'underline' && "hover:underline",
                                     tagStyle === 'minimal' && "uppercase tracking-wide hover:text-primary"
                                 )}
-                                style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-heading, serif)' }}
+                                style={{ color: tagColor, fontFamily: `var(--font-${tagFont === 'ui' || tagFont === 'body' ? tagFont : 'heading'}, ${tagFont === 'heading' ? 'serif' : 'sans-serif'})` }}
                             >
                                 {tag.label}
                             </a>
@@ -804,6 +834,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 const showRecipeCategory = (props.showCategory as boolean) !== false;
                 const showRecipeDate = (props.showDate as boolean) === true;
                 const imagePos = (props.imagePosition as string) || 'left';
+                const listSquare = props.imageShape === 'square';
 
                 return (
                     <div className="space-y-8 p-4">
@@ -820,8 +851,8 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                 {showRecipeImage && (
                                     <div className={cn(
                                         "flex-shrink-0 overflow-hidden rounded-lg",
-                                        recipeLayout === 'list' && imagePos === 'left' && "w-full h-56 sm:w-48 sm:h-48",
-                                        imagePos === 'top' && "w-full aspect-[4/3]"
+                                        recipeLayout === 'list' && imagePos === 'left' && (listSquare ? "w-full aspect-square sm:w-48 sm:h-48" : "w-full h-56 sm:w-48 sm:h-48"),
+                                        imagePos === 'top' && (listSquare ? "w-full aspect-square" : "w-full aspect-[4/3]")
                                     )}>
                                         <MaybeLink href={recipe.link} className="block w-full h-full">
                                             <SafeImage src={recipe.image} alt={recipe.title} className="w-full h-full object-cover hover:scale-105 transition-transform duration-300" />
@@ -832,7 +863,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                     {showRecipeCategory && (
                                         <CardCategories rec={recipe} className="text-xs uppercase tracking-[0.12em] text-foreground" style={{ fontFamily: 'var(--font-ui, sans-serif)' }} />
                                     )}
-                                    <h3 className="text-xl sm:text-2xl font-bold hover:text-primary transition-colors break-words" style={{ fontFamily: 'var(--font-heading, serif)', color: 'hsl(var(--foreground))' }}>
+                                    <h3 className={cn(cardTitleSize(props, "text-xl sm:text-2xl"), "font-bold hover:text-primary transition-colors break-words")} style={{ fontFamily: 'var(--font-heading, serif)', color: 'hsl(var(--foreground))' }}>
                                         <MaybeLink href={recipe.link}>{recipe.title}</MaybeLink>
                                     </h3>
                                     {showRecipeExcerpt && (<p className="text-muted-foreground leading-relaxed">{recipe.excerpt}</p>)}

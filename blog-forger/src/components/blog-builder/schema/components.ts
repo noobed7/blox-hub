@@ -48,6 +48,16 @@ const SOCIAL_PLATFORMS: SelectOption[] = [
   { label: "Website", value: "Website" },
 ];
 
+const CARD_IMAGE_SHAPE: SelectOption[] = [
+  { label: "Standard", value: "default" },
+  { label: "Square", value: "square" },
+];
+const CARD_TITLE_SIZE_OPTIONS: SelectOption[] = [
+  { label: "Standard", value: "default" },
+  { label: "Large", value: "lg" },
+  { label: "Extra large", value: "xl" },
+];
+
 const linkItem = () => ({ label: "New link", link: "#" });
 
 export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
@@ -60,6 +70,9 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       titleSize: "xl",
       titleFont: "heading",
       titleColor: "#111111",
+      titleStyle: "normal",
+      titleWeight: "bold",
+      titleWrap: false,
       titleAlign: "left",
       logoSize: "md",
       logoSpacing: "normal",
@@ -83,6 +96,13 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       { key: "titleSize", label: "Title size", control: "select", options: TITLE_SIZE },
       { key: "titleFont", label: "Title font", control: "select", options: FONT_FAMILY },
       { key: "titleColor", label: "Title color", control: "color" },
+      { key: "titleStyle", label: "Title style", control: "select", options: [
+        { label: "Normal", value: "normal" }, { label: "Italic", value: "italic" },
+      ] },
+      { key: "titleWeight", label: "Title weight", control: "select", options: [
+        { label: "Bold", value: "bold" }, { label: "Regular", value: "normal" }, { label: "Light", value: "light" },
+      ] },
+      { key: "titleWrap", label: "Let a long name wrap onto more lines", control: "switch" },
       { key: "titleAlign", label: "Name position", control: "select", options: ALIGN },
       { key: "logoSize", label: "Logo size", control: "select", options: [
         { label: "Small", value: "sm" }, { label: "Medium", value: "md" }, { label: "Large", value: "lg" }, { label: "XL", value: "xl" },
@@ -111,6 +131,11 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       subtitle: "Discover amazing content and stories",
       backgroundImage: "",
       overlayOpacity: 0.6,
+      backgroundColor: "",
+      searchPlaceholder: "",
+      searchButtonText: "",
+      searchButtonColor: "",
+      searchButtonTextColor: "",
       alignment: "center",
       showSearch: true,
     },
@@ -120,7 +145,12 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       { key: "backgroundImage", label: "Background image", control: "image" },
       { key: "overlayOpacity", label: "Fade background image", control: "slider", min: 0, max: 1, step: 0.05 },
       { key: "alignment", label: "Alignment", control: "select", options: ALIGN },
+      { key: "backgroundColor", label: "Plain background colour (used when there is no image)", control: "color" },
       { key: "showSearch", label: "Show search", control: "switch" },
+      { key: "searchPlaceholder", label: "Search placeholder (leave empty for the default)", control: "text" },
+      { key: "searchButtonText", label: "Search button text (leave empty for no button)", control: "text" },
+      { key: "searchButtonColor", label: "Search button colour", control: "color" },
+      { key: "searchButtonTextColor", label: "Search button text colour", control: "color" },
     ],
   },
 
@@ -175,7 +205,7 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
   "image-block": {
     label: "Image",
     group: "Content",
-    defaults: { src: "", alt: "", caption: "", size: "medium", alignment: "left" },
+    defaults: { src: "", alt: "", caption: "", size: "medium", alignment: "left", fullWidthOnMobile: false, rounded: true },
     fields: [
       { key: "src", label: "Image", control: "image" },
       { key: "alt", label: "Image description", control: "text", help: "Read aloud for people who cannot see the photo" },
@@ -184,6 +214,8 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
         { label: "Small", value: "small" }, { label: "Medium", value: "medium" }, { label: "Large", value: "large" }, { label: "Full", value: "full" },
       ] },
       { key: "alignment", label: "Alignment", control: "select", options: ALIGN },
+      { key: "fullWidthOnMobile", label: "Full width on phones", control: "switch" },
+      { key: "rounded", label: "Rounded corners", control: "switch" },
     ],
   },
 
@@ -252,6 +284,9 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       showExcerpt: true,
       showCategory: true,
       showDate: true,
+      imageShape: "default",
+      titleSize: "default",
+      fullExcerpt: false,
       posts: [
         { title: "Delicious Recipe Title", excerpt: "Lorem ipsum dolor sit amet, consectetur adipiscing elit.", image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400", category: "Main Course", date: "Jan 15, 2026" },
         { title: "Another Amazing Dish", excerpt: "Ut enim ad minim veniam, quis nostrud exercitation ullamco.", image: "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=400", category: "Appetizer", date: "Jan 12, 2026" },
@@ -265,6 +300,9 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       { key: "showExcerpt", label: "Show excerpt", control: "switch" },
       { key: "showCategory", label: "Show category", control: "switch" },
       { key: "showDate", label: "Show date", control: "switch" },
+      { key: "imageShape", label: "Image shape", control: "select", options: CARD_IMAGE_SHAPE },
+      { key: "titleSize", label: "Title size", control: "select", options: CARD_TITLE_SIZE_OPTIONS },
+      { key: "fullExcerpt", label: "Show the whole excerpt in the body font", control: "switch" },
       {
         key: "posts", label: "Posts", control: "list", addLabel: "Add post",
         newItem: () => ({ title: "New post", excerpt: "", image: "", category: "", date: "" }),
@@ -312,6 +350,9 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       showExcerpt: true,
       showMeta: false,
       showByline: false,
+      imageShape: "default",
+      titleSize: "default",
+      fullExcerpt: false,
       recipes: [
         { title: "Recipe One", excerpt: "Delicious and easy to make.", image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400", category: "Desserts", prepTime: "10 min", servings: "2" },
         { title: "Recipe Two", excerpt: "Perfect for any occasion.", image: "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=400", category: "Main Course", prepTime: "25 min", servings: "4" },
@@ -324,6 +365,9 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       { key: "showExcerpt", label: "Show excerpt", control: "switch" },
       { key: "showMeta", label: "Show meta", control: "switch" },
       { key: "showByline", label: "Show \"Written by\" and date", control: "switch" },
+      { key: "imageShape", label: "Image shape", control: "select", options: CARD_IMAGE_SHAPE },
+      { key: "titleSize", label: "Title size", control: "select", options: CARD_TITLE_SIZE_OPTIONS },
+      { key: "fullExcerpt", label: "Show the whole excerpt in the body font", control: "switch" },
       {
         key: "recipes", label: "Recipes", control: "list", addLabel: "Add recipe",
         newItem: () => ({ title: "New recipe", excerpt: "", image: "", category: "", prepTime: "", servings: "" }),
@@ -414,11 +458,13 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       placeholder: "Enter your email",
       backgroundColor: "",
       showImage: false,
+      showSubtitle: true,
       image: "",
     },
     fields: [
       { key: "title", label: "Title", control: "text" },
       { key: "subtitle", label: "Subtitle", control: "textarea" },
+      { key: "showSubtitle", label: "Show subtitle", control: "switch", help: "The privacy notice under the form always stays" },
       { key: "buttonText", label: "Button text", control: "text" },
       { key: "placeholder", label: "Input placeholder", control: "text" },
       { key: "backgroundColor", label: "Background", control: "color" },
@@ -651,6 +697,10 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
         { label: "Desserts", link: "#" },
         { label: "Snacks", link: "#" },
       ],
+      font: "heading",
+      textSize: "sm",
+      underlined: false,
+      color: "foreground",
       style: "pills",
       alignment: "center",
       spacing: "normal",
@@ -662,6 +712,16 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       { key: "alignment", label: "Alignment", control: "select", options: ALIGN },
       { key: "spacing", label: "Spacing", control: "select", options: [
         { label: "Compact", value: "compact" }, { label: "Normal", value: "normal" }, { label: "Relaxed", value: "relaxed" },
+      ] },
+      { key: "font", label: "Font", control: "select", options: [
+        { label: "Heading font", value: "heading" }, { label: "Body font", value: "body" }, { label: "Small label font (theme)", value: "ui" },
+      ] },
+      { key: "textSize", label: "Text size", control: "select", options: [
+        { label: "Small", value: "sm" }, { label: "Extra small", value: "xs" },
+      ] },
+      { key: "underlined", label: "Always underlined", control: "switch" },
+      { key: "color", label: "Text colour", control: "select", options: [
+        { label: "Main text colour", value: "foreground" }, { label: "Theme main colour", value: "primary" }, { label: "Theme accent colour", value: "accent" },
       ] },
       {
         key: "tags", label: "Tags", control: "list", addLabel: "Add tag", newItem: linkItem,
@@ -685,6 +745,8 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       showDate: false,
       showByline: false,
       imagePosition: "left",
+      imageShape: "default",
+      titleSize: "default",
       recipes: [
         { title: "Delicious Recipe", excerpt: "This is a wonderful recipe that everyone will love.", image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400", category: "Main Dishes", date: "2026-01-18" },
         { title: "Quick & Easy Meal", excerpt: "A fast and simple recipe for busy weeknights.", image: "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=400", category: "Quick Meals", date: "2026-01-17" },
@@ -702,6 +764,8 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       { key: "showCategory", label: "Show category", control: "switch" },
       { key: "showDate", label: "Show date", control: "switch" },
       { key: "showByline", label: "Show \"Written by\"", control: "switch" },
+      { key: "imageShape", label: "Image shape", control: "select", options: CARD_IMAGE_SHAPE },
+      { key: "titleSize", label: "Title size", control: "select", options: CARD_TITLE_SIZE_OPTIONS },
       {
         key: "recipes", label: "Recipes", control: "list", addLabel: "Add recipe",
         newItem: () => ({ title: "New recipe", excerpt: "", image: "", category: "", date: "" }),
