@@ -454,7 +454,7 @@ const SubscribersTab = () => {
 const Feedback = () => (
   <AdminLayout title="Feedback" subtitle="Contact messages and newsletter subscribers from your site">
     <Tabs defaultValue="messages" className="space-y-4">
-      <TabsList className="grid w-full grid-cols-2 h-11 sm:inline-flex sm:w-auto sm:h-10">
+      <TabsList className="grid w-full grid-cols-2 h-12 [&>button]:h-full sm:inline-flex sm:w-auto sm:h-10">
         <TabsTrigger value="messages">Messages</TabsTrigger>
         <TabsTrigger value="subscribers">Subscribers</TabsTrigger>
       </TabsList>

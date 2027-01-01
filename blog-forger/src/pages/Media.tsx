@@ -233,7 +233,7 @@ const Media = () => {
           <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
             <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as MediaKind | "all")}>
               <div className="mb-4 overflow-x-auto sm:mb-6">
-              <TabsList className="h-11 w-max sm:h-10">
+              <TabsList className="h-12 w-max [&>button]:h-full sm:h-10">
                 <TabsTrigger value="all">All</TabsTrigger>
                 <TabsTrigger value="image">Images</TabsTrigger>
                 <TabsTrigger value="video">Videos</TabsTrigger>

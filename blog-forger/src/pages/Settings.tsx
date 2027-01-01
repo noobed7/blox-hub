@@ -98,7 +98,7 @@ const Settings = () => {
     <AdminLayout title="Settings" subtitle="Configure your blog settings and preferences">
       <div className="space-y-6">
         <Tabs defaultValue="general" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-3 h-11 sm:inline-flex sm:w-auto sm:h-10">
+          <TabsList className="grid w-full grid-cols-3 h-12 [&>button]:h-full sm:inline-flex sm:w-auto sm:h-10">
             <TabsTrigger value="general">General</TabsTrigger>
             <TabsTrigger value="comments">Comments</TabsTrigger>
             <TabsTrigger value="domains">Domains</TabsTrigger>

@@ -186,7 +186,7 @@ const CollectionEntries = () => {
                   setPage(1);
                 }}
               >
-                <TabsList className="grid w-full grid-cols-3 h-11 sm:inline-flex sm:w-auto sm:h-10">
+                <TabsList className="grid w-full grid-cols-3 h-12 [&>button]:h-full sm:inline-flex sm:w-auto sm:h-10">
                   <TabsTrigger value={ALL}>All</TabsTrigger>
                   <TabsTrigger value="published">Published</TabsTrigger>
                   <TabsTrigger value="draft">Drafts</TabsTrigger>
