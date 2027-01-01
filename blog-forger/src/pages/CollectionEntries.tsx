@@ -37,7 +37,7 @@ import { toast } from "sonner";
 import { useCollection } from "@/hooks/useCollections";
 import { useDeleteEntry, useEntriesList } from "@/hooks/useEntries";
 import { useCategoriesList } from "@/hooks/useCategories";
-import { usePublicBase } from "@/hooks/usePublicBase";
+import { useSiteUrl } from "@/hooks/useSiteUrl";
 import { ApiError } from "@/lib/api";
 import type { EntryRecord, EntryStatus, ListEntriesParams } from "@/lib/api/types";
 
@@ -132,7 +132,7 @@ const CollectionEntries = () => {
     }
   }, [data, page]);
 
-  const publicBase = usePublicBase();
+  const { siteUrl: publicBase } = useSiteUrl();
 
   const viewEntry = (entry: EntryRecord) => {
     if (!collection) return;

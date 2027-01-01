@@ -179,6 +179,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
             }
 
             case 'image-block':
+                if (!props.src) return null;
                 return (
                     <figure className={cn(
                         "p-4",
@@ -186,7 +187,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                         props.alignment === 'right' && "text-right"
                     )}>
                         <img
-                            src={(props.src as string) || 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800'}
+                            src={props.src as string}
                             alt={(props.alt as string) || 'Image'}
                             className={cn(
                                 "rounded-lg object-cover inline-block max-w-full",

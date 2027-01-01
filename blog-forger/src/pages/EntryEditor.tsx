@@ -34,7 +34,7 @@ import { MediaPicker } from "@/components/media/MediaPicker";
 import { useCollection } from "@/hooks/useCollections";
 import { useCreateEntry, useEntry, useUpdateEntry } from "@/hooks/useEntries";
 import { useCategoriesList } from "@/hooks/useCategories";
-import { usePublicBase } from "@/hooks/usePublicBase";
+import { useSiteUrl } from "@/hooks/useSiteUrl";
 import { ApiError, entriesApi } from "@/lib/api";
 import type {
   CollectionField,
@@ -83,7 +83,7 @@ const EntryEditor = () => {
   const [savedSnapshot, setSavedSnapshot] = useState(() =>
     snapshotOf({ title: "", excerpt: "", status: "draft", data: {}, categoryIds: [] })
   );
-  const publicBase = usePublicBase();
+  const { siteUrl: publicBase } = useSiteUrl();
 
   const [mediaOpen, setMediaOpen] = useState(false);
   const [mediaTarget, setMediaTarget] = useState<((url: string) => void) | null>(null);

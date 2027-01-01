@@ -75,8 +75,9 @@ const firstImg = (html) => {
  * <p><em>…</em></p> per ingredient, ending at the first plain (non-italic,
  * longer) instructions paragraph. Falls back to <ul>/<br> splitting.
  */
-const parseIngredients = (html) => {
+const parseIngredientsDetailed = (html) => {
   let items = [];
+  const paragraphs = []; // raw <p>…</p> markup of the paragraphs parsed as ingredients
   const idx = html.search(/Нужн[^<:]*продукт/i);
 
   if (idx >= 0) {
@@ -97,6 +98,7 @@ const parseIngredients = (html) => {
       const looksLikeIngredient = isItalic || text.length <= 70;
       if (looksLikeIngredient) {
         items.push(text);
+        paragraphs.push(m[0]);
         if (items.length >= 60) break;
       } else {
         break; // instructions paragraph reached
@@ -110,11 +112,52 @@ const parseIngredients = (html) => {
       const lis = [...ul[1].matchAll(/<li[^>]*>([\s\S]*?)<\/li>/gi)]
         .map((m) => stripTags(m[1]))
         .filter(Boolean);
-      if (lis.length >= 2) items = lis;
+      if (lis.length >= 2) {
+        items = lis;
+        paragraphs.length = 0; // <ul> fallback: nothing safe to strip from the body
+      }
     }
   }
 
-  return items.slice(0, 60).map((t) => ({ text: t.slice(0, 400) }));
+  return {
+    items: items.slice(0, 60).map((t) => ({ text: t.slice(0, 400) })),
+    paragraphs,
+  };
+};
+
+const parseIngredients = (html) => parseIngredientsDetailed(html).items;
+
+/**
+ * Remove from the body only what was extracted into separate fields: the first
+ * <img> whose src is the featured image (with its wrapping <figure> if it has
+ * one) and the exact ingredient paragraphs. Anything not found is left alone.
+ */
+const stripExtracted = (html, picture, paragraphs) => {
+  let body = html;
+  if (picture) {
+    const imgRe = /<img\b[^>]*>/gi;
+    let m;
+    while ((m = imgRe.exec(body))) {
+      const src = m[0].match(/\bsrc=["']([^"']+)["']/i);
+      if (!src || src[1] !== picture) continue;
+      const figRe = /<figure\b[^>]*>[\s\S]*?<\/figure>/gi;
+      let f;
+      let range = [m.index, m.index + m[0].length];
+      while ((f = figRe.exec(body))) {
+        if (f.index <= m.index && f.index + f[0].length >= m.index + m[0].length) {
+          range = [f.index, f.index + f[0].length];
+          break;
+        }
+      }
+      body = body.slice(0, range[0]) + body.slice(range[1]);
+      break;
+    }
+  }
+  for (const para of paragraphs) {
+    const i = body.indexOf(para);
+    if (i >= 0) body = body.slice(0, i) + body.slice(i + para.length);
+  }
+  return body;
 };
 
 const fetchJson = async (url, tries = 3) => {
@@ -227,14 +270,15 @@ const main = async () => {
     const contentHtml = p.content?.rendered || "";
     const picture =
       (p.featured_media && mediaMap.get(p.featured_media)) || firstImg(contentHtml) || "";
-    const ingredients = parseIngredients(contentHtml);
+    const { items: ingredients, paragraphs: ingredientParas } =
+      parseIngredientsDetailed(contentHtml);
     if (picture) withImage++;
     if (ingredients.length) withIngredients++;
 
     const data = {
       picture,
       image: picture,
-      body: contentHtml,
+      body: stripExtracted(contentHtml, picture, ingredientParas),
       prepTime: "",
       servings: "",
       ingredients,
