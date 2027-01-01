@@ -855,6 +855,7 @@ export const PropertyPanel = ({
             </div>
           ) : (
             onMakeShared &&
+            tab === "content" &&
             component.type !== "two-column-layout" && (
               <Button variant="outline" className="h-11 w-full border-violet-500/60 text-violet-700 dark:text-violet-300" onClick={onMakeShared}>
                 <Link2 className="mr-2 h-4 w-4" /> Make shared
