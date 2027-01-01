@@ -835,7 +835,12 @@ export const PropertyPanel = ({
       )}
       <ScrollArea className="flex-1 min-h-0">
         <div className="p-4 space-y-5 pb-24 lg:pb-4">
-          {shared ? (
+          {shared && tab === "style" ? (
+            <p className="flex items-center gap-2 text-sm font-medium text-violet-700 dark:text-violet-300">
+              <Link2 className="h-4 w-4 shrink-0" />
+              Shared - changes show on {pagesLabel(shared.info.pageCount)}
+            </p>
+          ) : shared ? (
             <div className="rounded-lg border-2 border-violet-500 bg-violet-50 p-3 space-y-2 text-sm text-violet-950 dark:bg-violet-950/30 dark:text-violet-100">
               <p className="flex items-center gap-2 font-semibold">
                 <Link2 className="h-4 w-4 shrink-0" />

@@ -24,13 +24,17 @@ const COLOR_LABELS: Record<ColorKey, string> = {
 };
 const DERIVED: Record<(typeof EXTRA_COLOR_KEYS)[number], string> = { card: "--card", muted: "--muted", border: "--border" };
 const SIZED: PartName[] = ["title", "text", "meta", "link", "button", "chip"];
+/** A plain picture, so the example has photos without belonging to any blog. */
+const SAMPLE_IMAGE =
+  "data:image/svg+xml," +
+  encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 3"><rect width="4" height="3" fill="#d4d4d8"/><circle cx="1.2" cy="1" r=".35" fill="#a1a1aa"/><path d="M0 3l1.6-1.4 1 .8L3.3 1.7 4 2.3V3z" fill="#a1a1aa"/></svg>');
 /** Made-up content, only for the example beside the settings. */
 const SAMPLES: [BlogComponent["type"], Record<string, unknown>][] = [
   ["page-header", { title: "Page title", description: "A line of introduction under the title." }],
   ["category-tags", { tags: [{ label: "First tag", link: "#" }, { label: "Second tag", link: "#" }] }],
   ["recipe-grid", { columns: 2, showDate: true, recipes: [
-    { title: "A post title", excerpt: "A short summary of the post.", category: "Category", date: "1 January" },
-    { title: "Another post title", excerpt: "A short summary of the post.", category: "Category", date: "2 January" },
+    { title: "A post title", excerpt: "A short summary of the post.", category: "Category", date: "1 January", image: SAMPLE_IMAGE },
+    { title: "Another post title", excerpt: "A short summary of the post.", category: "Category", date: "2 January", image: SAMPLE_IMAGE },
   ] }],
   ["newsletter", { title: "Newsletter title", subtitle: "What readers get when they sign up." }],
 ];

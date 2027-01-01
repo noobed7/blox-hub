@@ -135,7 +135,8 @@ const BlogBuilder = () => {
   } | null>(null);
   // The blog-wide look. Edits made here (all blocks of a type, whole blog) are
   // kept as a draft and saved with the page.
-  const savedDesign = useSettings().data?.design;
+  const blogSettings = useSettings().data;
+  const savedDesign = blogSettings?.design;
   const updateSettings = useUpdateSettings();
   const [designDraft, setDesignDraft] = useState<Design | null>(null);
   const design = useMemo<Design>(() => designDraft ?? savedDesign ?? {}, [designDraft, savedDesign]);
@@ -522,7 +523,10 @@ const BlogBuilder = () => {
   // Bring the block being edited into the part of the screen above the panel.
   useEffect(() => {
     if (!mobilePropsOpen || !selectedId) return;
-    const block = document.querySelector<HTMLElement>(`#blog-builder-canvas [data-bf-id="${selectedId}"]`);
+    // The wrapper includes the "Shared" badge above the block; nested blocks have no wrapper of their own.
+    const block =
+      document.querySelector<HTMLElement>(`#blog-builder-canvas [data-block-id="${selectedId}"]`) ??
+      document.querySelector<HTMLElement>(`#blog-builder-canvas [data-bf-id="${selectedId}"]`);
     if (!block) return;
     block.style.scrollMarginTop = "5rem";
     block.scrollIntoView({ block: "start", behavior: "smooth" });
@@ -1218,7 +1222,8 @@ const BlogBuilder = () => {
             setSelectedId(id);
             setMobilePropsOpen(true);
           }}
-          dataContext={previewContext}
+          dataContext={previewContext && { ...previewContext, authorName: blogSettings?.authorName ?? "" }}
+          editing={mobilePropsOpen}
         />
         </SharedInfoContext.Provider>
       )}

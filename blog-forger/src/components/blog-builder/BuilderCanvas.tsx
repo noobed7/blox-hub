@@ -21,12 +21,13 @@ interface SortableItemProps {
   canMoveDown: boolean;
   label: string;
   dataContext?: DataContext;
+  editing?: boolean;
 }
 
 const actionBtn =
   "inline-flex items-center justify-center rounded-md min-h-11 min-w-11 lg:min-h-0 lg:min-w-0 lg:p-1.5 bg-muted hover:bg-muted/80 text-foreground disabled:opacity-40 disabled:pointer-events-none";
 
-const SortableItem = ({ component, isSelected, selectedId, onSelect, onDelete, onMove, onDuplicate, onEdit, canMoveUp, canMoveDown, label, dataContext }: SortableItemProps) => {
+const SortableItem = ({ component, isSelected, selectedId, onSelect, onDelete, onMove, onDuplicate, onEdit, canMoveUp, canMoveDown, label, dataContext, editing }: SortableItemProps) => {
   const {
     attributes,
     listeners,
@@ -69,7 +70,7 @@ const SortableItem = ({ component, isSelected, selectedId, onSelect, onDelete, o
       onClick={onSelect}
     >
       {/* Mobile / touch: action bar above the selected block (no hover needed) */}
-      {isSelected && (
+      {isSelected && !editing && (
         <div
           className="lg:hidden flex items-center gap-1 mb-1 sticky top-[4.25rem] z-20 rounded-md bg-card border border-border p-1 shadow-sm"
           onClick={(e) => e.stopPropagation()}
@@ -157,9 +158,11 @@ interface BuilderCanvasProps {
   onDuplicate: (id: string) => void;
   onEdit: (id: string) => void;
   dataContext?: DataContext;
+  /** The phone editing panel is open, so the block's action bar would only cover it. */
+  editing?: boolean;
 }
 
-export const BuilderCanvas = ({ components, selectedId, onSelect, onDelete, onMove, onDuplicate, onEdit, dataContext }: BuilderCanvasProps) => {
+export const BuilderCanvas = ({ components, selectedId, onSelect, onDelete, onMove, onDuplicate, onEdit, dataContext, editing }: BuilderCanvasProps) => {
   const { setNodeRef, isOver } = useDroppable({
     id: 'canvas',
   });
@@ -204,6 +207,7 @@ export const BuilderCanvas = ({ components, selectedId, onSelect, onDelete, onMo
                 canMoveDown={i < components.length - 1}
                 label={getComponentMeta(component.type)?.label ?? component.type}
                 dataContext={dataContext}
+                editing={editing}
               />
             ))}
           </div>

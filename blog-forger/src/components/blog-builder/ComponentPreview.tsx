@@ -76,14 +76,16 @@ type RecipeItem = {
   link?: string;
 };
 
-/** "Written by X · date" line under a card title (sample author in the builder). */
+/** "Written by X · date" line under a card title, as on the public page. */
 const CardByline = ({ rec, showDate = true }: { rec: RecipeItem; showDate?: boolean }) => {
   const date = showDate ? rec.date : "";
-  const author = rec.author || "Author name";
+  const strings = useSiteStrings();
+  if (!rec.author && !date) return null;
   return (
     <p data-bf-part="meta" className="text-xs uppercase tracking-wide text-muted-foreground">
-      {`${rec.authorPrefix || "Written by"} ${author}`}
-      {date ? ` · ${date}` : ""}
+      {rec.author && `${rec.authorPrefix || strings.writtenBy} ${rec.author}`}
+      {rec.author && date ? " · " : ""}
+      {date}
     </p>
   );
 };

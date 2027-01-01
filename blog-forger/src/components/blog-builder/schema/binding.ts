@@ -171,6 +171,8 @@ export interface DataContext {
         imageField?: string;
     };
     page?: number;
+    /** The blog's author, shown in card bylines as on the public page. */
+    authorName?: string;
     /** Prefetched query results, keyed by component id. */
     results?: Record<string, QueryResultView>;
 }
@@ -215,7 +217,7 @@ const minutesText = (m: number | null | undefined): string => {
     return m >= 60 ? `${Math.floor(m / 60)} ч${m % 60 ? ` ${m % 60} мин` : ""}` : `${m} мин`;
 };
 
-const entryToRecipe = (entry: DataEntryView, imageField: string) => {
+const entryToRecipe = (entry: DataEntryView, imageField: string, authorName = "") => {
   const recipe = normalizeRecipe(entry.data.recipe);
   return {
     id: entry.id,
@@ -226,6 +228,7 @@ const entryToRecipe = (entry: DataEntryView, imageField: string) => {
     prepTime: minutesText(recipe?.prepMinutes),
     cookTime: minutesText(recipe?.cookMinutes),
     servings: recipe?.servings ?? "",
+    author: authorName,
     date: formatEntryDate(entry.publishedOn),
     link: entry.url,
   };
@@ -363,7 +366,7 @@ export function applyBinding(
         switch (component.type) {
             case "recipe-grid":
             case "recipe-list":
-                props.recipes = result.entries.map((e) => entryToRecipe(e, imageField));
+                props.recipes = result.entries.map((e) => entryToRecipe(e, imageField, ctx.authorName));
                 break;
             case "popular-recipes":
                 props.recipes = result.entries.map((e) => ({
