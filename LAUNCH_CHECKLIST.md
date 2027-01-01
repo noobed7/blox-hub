@@ -26,7 +26,8 @@ Steps that need account access, secrets or a person. Do them in order.
 ## 3. Database
 
 - [ ] Back up the production database if it already has data.
-- [ ] From `backend/`: `DATABASE_URL='<production>' npm run db:migrate` (includes 0010 to 0013).
+- [ ] From `backend/`: `DATABASE_URL='<production>' npm run db:migrate` (includes 0010 to 0013, then the recipe format conversion,
+      which keeps the originals in the `recipe_data_backup` table).
 - [ ] Create her account:
       `INSERT INTO tenant_metadata (admin_email) VALUES ('<her Google email>') RETURNING client_guid;`
 

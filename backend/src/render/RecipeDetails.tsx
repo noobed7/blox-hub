@@ -1,14 +1,12 @@
 /* eslint-disable @next/next/no-img-element */
 import { Clock, Users } from "lucide-react";
-import type { LegacyRecipe, Recipe } from "@/types/recipe";
+import type { Recipe } from "@/types/recipe";
 import { formatMinutes, resolveVideo, safeImageUrl, safeLinkUrl, totalMinutes } from "@/lib/recipe-format";
-import { sanitizeContent } from "./sanitize";
 import { t, type PublicI18n, type StringKey } from "./i18n";
 import { cn } from "./cn";
 
 interface Props {
     recipe?: Recipe;
-    legacy?: LegacyRecipe;
     ingredientsTitle?: string;
     stepsTitle?: string;
     notesTitle?: string;
@@ -110,7 +108,6 @@ const Meta = ({ icon, label, value }: { icon: React.ReactNode; label: string; va
 
 export const RecipeDetails = ({
     recipe,
-    legacy,
     ingredientsTitle,
     stepsTitle,
     notesTitle,
@@ -124,14 +121,12 @@ export const RecipeDetails = ({
     const iconStyle = { color: "hsl(var(--primary))" };
 
     const metas: { icon: React.ReactNode; label: string; value: string }[] = [];
-    const servings = recipe?.servings ?? legacy?.servings ?? "";
+    const servings = recipe?.servings ?? "";
     if (showTimes && recipe) {
         const total = totalMinutes(recipe);
         if (recipe.prepMinutes) metas.push({ icon: <Clock className={iconCls} style={iconStyle} />, label: t(i18n, "recipePrep"), value: time(recipe.prepMinutes) });
         if (recipe.cookMinutes) metas.push({ icon: <Clock className={iconCls} style={iconStyle} />, label: t(i18n, "recipeCook"), value: time(recipe.cookMinutes) });
         if (total && recipe.prepMinutes && recipe.cookMinutes) metas.push({ icon: <Clock className={iconCls} style={iconStyle} />, label: t(i18n, "recipeTotal"), value: time(total) });
-    } else if (showTimes && legacy?.prepTime) {
-        metas.push({ icon: <Clock className={iconCls} style={iconStyle} />, label: t(i18n, "recipePrep"), value: legacy.prepTime });
     }
     if (servings) metas.push({ icon: <Users className={iconCls} style={iconStyle} />, label: t(i18n, "recipeServings"), value: servings });
 
@@ -146,18 +141,7 @@ export const RecipeDetails = ({
 
     const ingTitle = pickTitle(ingredientsTitle, "recipeIngredients", i18n);
 
-    if (!recipe) {
-        if (!legacy) return null;
-        const html = legacy.html ? sanitizeContent(legacy.html) : "";
-        if (!legacy.ingredients.length && !html && !metas.length) return null;
-        return (
-            <div className="max-w-none p-4">
-                {strip}
-                <Ingredients groups={[{ title: "", items: legacy.ingredients }]} title={ingTitle} />
-                {html && <div className="prose max-w-none dark:prose-invert" dangerouslySetInnerHTML={{ __html: html }} />}
-            </div>
-        );
-    }
+    if (!recipe) return null;
 
     const video = recipe.videoUrl ? resolveVideo(recipe.videoUrl) : null;
     const photos = recipe.photos.map(safeImageUrl).filter(Boolean);

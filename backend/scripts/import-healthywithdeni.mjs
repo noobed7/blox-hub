@@ -9,12 +9,14 @@
  * Idempotent: entries/categories are upserted on their (tenant, collection,
  * slug) unique index, so running it again refreshes content in place.
  *
- * Usage (from backend/):  node --env-file=.env scripts/import-healthywithdeni.mjs <clientGuid>
+ * Usage (from backend/):  node --env-file=.env --import tsx scripts/import-healthywithdeni.mjs <clientGuid>
  */
 import pg from "pg";
+import recipeFormat from "../src/data-migrations/recipe-format.ts";
 
 const API = "https://healthywithdeni.com/wp-json/wp/v2";
 const COLLECTION_SLUG = "recipe";
+const { recipeEntryData } = recipeFormat;
 
 // ---------------------------------------------------------------- helpers ---
 
@@ -275,14 +277,14 @@ const main = async () => {
     if (picture) withImage++;
     if (ingredients.length) withIngredients++;
 
-    const data = {
+    const data = recipeEntryData({
       picture,
       image: picture,
       body: stripExtracted(contentHtml, picture, ingredientParas),
       prepTime: "",
       servings: "",
       ingredients,
-    };
+    });
     const publishedOn = p.date_gmt
       ? new Date(`${p.date_gmt}Z`)
       : p.date

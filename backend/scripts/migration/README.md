@@ -14,7 +14,7 @@ and is a **dry-run unless `--apply` is passed**. Env comes from your shell or
 
 ```bash
 T=<tenant client_guid>
-node --env-file=.env scripts/import-healthywithdeni.mjs $T            # if not already done
+node --env-file=.env --import tsx scripts/import-healthywithdeni.mjs $T            # if not already done
 node --env-file=.env scripts/migration/migrate-images.mjs --tenant $T           # dry-run
 node --env-file=.env scripts/migration/migrate-images.mjs --tenant $T --apply
 node --env-file=.env scripts/migration/import-comments.mjs --tenant $T          # dry-run

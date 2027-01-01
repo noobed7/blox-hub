@@ -52,7 +52,7 @@ import {
   useUpdateCollection,
 } from "@/hooks/useCollections";
 import { usePagesList } from "@/hooks/usePages";
-import { useRecipeBlogSetup, useStandardRecipePages } from "@/hooks/useRecipeBlogSetup";
+import { useRecipeBlogSetup } from "@/hooks/useRecipeBlogSetup";
 import { useDomainsList } from "@/hooks/useDomains";
 import { ApiError } from "@/lib/api";
 import { API_BASE_URL } from "@/lib/api/client";
@@ -115,8 +115,6 @@ const Collections = () => {
   const updateCollection = useUpdateCollection();
   const deleteCollection = useDeleteCollection();
   const recipeSetup = useRecipeBlogSetup();
-  const standardPages = useStandardRecipePages();
-  const [confirmStandard, setConfirmStandard] = useState(false);
 
   const [showDialog, setShowDialog] = useState(false);
   const [editing, setEditing] = useState<CollectionRecord | null>(null);
@@ -443,17 +441,6 @@ const Collections = () => {
                       <ListTree className="mr-2 h-4 w-4" />
                       Entries
                     </Button>
-                    {c.slug === "recipe" && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="min-h-11 sm:min-h-0"
-                        onClick={() => setConfirmStandard(true)}
-                      >
-                        <Wand2 className="mr-2 h-4 w-4" />
-                        Update recipe pages
-                      </Button>
-                    )}
                     <Button variant="outline" size="sm" onClick={() => openEdit(c)}>
                       <Pencil className="mr-2 h-4 w-4" />
                       Edit
@@ -638,41 +625,6 @@ const Collections = () => {
             <Button onClick={handleSave} disabled={saving}>
               {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {editing ? "Save changes" : "Create"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={confirmStandard} onOpenChange={setConfirmStandard}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Update recipe pages?</DialogTitle>
-          </DialogHeader>
-          <p className="text-sm text-muted-foreground">
-            This gives your recipes one combined Recipe field (ingredients, steps, times,
-            notes) and updates your single recipe page to show it in the same place. Recipes
-            you already wrote are kept exactly as they are and still display. It also makes
-            sure a recipe list page and a single recipe page are in use, styled like your home
-            page. Your other pages are not deleted, and pressing it again is safe.
-          </p>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirmStandard(false)}>
-              Cancel
-            </Button>
-            <Button
-              disabled={standardPages.isPending}
-              onClick={() =>
-                standardPages.mutate(undefined, {
-                  onSuccess: () => {
-                    toast.success("Recipe pages are up to date");
-                    setConfirmStandard(false);
-                  },
-                  onError: (e) => toast.error(e.message || "Could not set up the pages"),
-                })
-              }
-            >
-              {standardPages.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Update now
             </Button>
           </DialogFooter>
         </DialogContent>

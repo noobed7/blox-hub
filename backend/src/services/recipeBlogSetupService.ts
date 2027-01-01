@@ -8,9 +8,6 @@ import { ConflictError } from "@/lib/errors";
 import {
     ABOUT_SLUG,
     CONTACTS_SLUG,
-    LEGACY_RECIPE_FIELD_KEYS,
-    RECIPE_FIELD,
-    recipeDetailsProps,
     HOME_SLUG,
     RECIPE_COLLECTION,
     RECIPE_FIELDS,
@@ -19,11 +16,9 @@ import {
     contactsLayout,
     entryLayout,
     homeLayout,
-    type StyledBlocks,
 } from "@/lib/recipe-blog-layouts";
 import type { BlogComponent } from "@/render/types";
 import type { Component } from "@/types/page";
-import type { CollectionField } from "@/types/collection";
 
 export type SetupAction = "created" | "existing" | "updated" | "skipped";
 
@@ -78,117 +73,6 @@ const ensurePage = async (
     return { id: draft.id, action: "created" };
 };
 
-export const STANDARD_LIST_SLUG = "standard-recipe-list";
-export const STANDARD_SINGLE_SLUG = "standard-recipe-page";
-
-export interface StandardRecipePagesResult {
-    collection: { id: string; action: SetupAction };
-    pages: { slug: string; title: string; action: SetupAction }[];
-    /** Block types copied from the home page so the look matches. */
-    reused: string[];
-    /** Whether the recipe field was added / old per-field definitions removed. */
-    fields: { action: SetupAction; added: string[]; removed: string[] };
-    /** Single-recipe template rows that now use the recipe-details block. */
-    upgradedTemplates: number;
-}
-
-const LEGACY_BOUND_KEYS = new Set(["ingredients", "body"]);
-const LEGACY_BOUND_TYPES = new Set(["ingredients-list", "text-block"]);
-
-const isLegacyRecipeBlock = (c: BlogComponent): boolean => {
-    if (!LEGACY_BOUND_TYPES.has(c.type)) return false;
-    const binding = (c.props as { binding?: { mode?: string; fields?: Record<string, unknown> } } | undefined)
-        ?.binding;
-    if (binding?.mode !== "field" || !binding.fields) return false;
-    return Object.values(binding.fields).some((v) => typeof v === "string" && LEGACY_BOUND_KEYS.has(v));
-};
-
-/**
- * Replaces blocks field-bound to ingredients/body with ONE recipe-details block
- * at the position of the first of them (also inside two-column layouts). Pure:
- * returns null when nothing needs changing (already upgraded or no legacy
- * blocks), so repeated runs are no-ops.
- */
-export const upgradeRecipeBlocks = (content: unknown): BlogComponent[] | null => {
-    if (!Array.isArray(content)) return null;
-    const hasDetails = (list: unknown): boolean =>
-        Array.isArray(list) &&
-        (list as BlogComponent[]).some((c) => {
-            if (!c || typeof c !== "object") return false;
-            if (c.type === "recipe-details") return true;
-            const p = c.props as Record<string, unknown> | undefined;
-            return hasDetails(p?.leftContent) || hasDetails(p?.rightContent);
-        });
-    if (hasDetails(content)) return null;
-
-    let replaced = false;
-    const convert = (list: BlogComponent[]): BlogComponent[] => {
-        const out: BlogComponent[] = [];
-        for (const c of list) {
-            if (c && typeof c === "object" && isLegacyRecipeBlock(c)) {
-                if (!replaced) {
-                    replaced = true;
-                    out.push({ id: "recipe", type: "recipe-details", props: recipeDetailsProps(), order: 0 });
-                }
-                continue;
-            }
-            const p = c?.props as Record<string, unknown> | undefined;
-            if (p && (Array.isArray(p.leftContent) || Array.isArray(p.rightContent))) {
-                out.push({
-                    ...c,
-                    props: {
-                        ...p,
-                        ...(Array.isArray(p.leftContent) ? { leftContent: convert(p.leftContent as BlogComponent[]) } : {}),
-                        ...(Array.isArray(p.rightContent) ? { rightContent: convert(p.rightContent as BlogComponent[]) } : {}),
-                    },
-                });
-                continue;
-            }
-            out.push(c);
-        }
-        return out.map((c, order) => ({ ...c, order }));
-    };
-    const next = convert(content as BlogComponent[]);
-    return replaced ? next : null;
-};
-
-/** Adds the recipe field and drops only the legacy definitions; custom fields stay. */
-export const upgradeRecipeFields = (
-    fields: CollectionField[]
-): { fields: CollectionField[]; added: string[]; removed: string[] } => {
-    const legacy = new Set<string>(LEGACY_RECIPE_FIELD_KEYS);
-    const removed = fields.filter((f) => legacy.has(f.key)).map((f) => f.key);
-    const kept = fields.filter((f) => !legacy.has(f.key));
-    const added: string[] = [];
-    if (!kept.some((f) => f.key === RECIPE_FIELD.key)) {
-        kept.push({ ...RECIPE_FIELD });
-        added.push(RECIPE_FIELD.key);
-    }
-    return { fields: kept, added, removed };
-};
-
-const STYLED_TYPES = ["header", "footer", "announcement-bar", "newsletter"] as const;
-
-/** Picks the styled header/footer/announcement/newsletter blocks off a page. */
-const liftStyledBlocks = (content: unknown): StyledBlocks => {
-    const found: StyledBlocks = {};
-    const walk = (list: unknown) => {
-        if (!Array.isArray(list)) return;
-        for (const c of list as BlogComponent[]) {
-            if (!c || typeof c !== "object") continue;
-            const type = c.type as (typeof STYLED_TYPES)[number];
-            if ((STYLED_TYPES as readonly string[]).includes(type) && !found[type]) {
-                found[type] = JSON.parse(JSON.stringify(c)) as BlogComponent;
-            }
-            const p = c.props as Record<string, unknown> | undefined;
-            walk(p?.leftContent);
-            walk(p?.rightContent);
-        }
-    };
-    walk(content);
-    return found;
-};
-
 export const recipeBlogSetupService = {
     /**
      * Explicit repair: creates NEW list and single-recipe template pages (draft
@@ -196,117 +80,6 @@ export const recipeBlogSetupService = {
      * pages are never edited or deleted; pressing it again reuses the pages it
      * made before, so no duplicates appear.
      */
-    useStandardPages: async (
-        clientGuid: string,
-        collectionId?: string
-    ): Promise<StandardRecipePagesResult> => {
-        const result = await withTransaction(async (tx) => {
-            const collection = await tx.query.collectionsTable.findFirst({
-                where: and(
-                    eq(collectionsTable.clientGuid, clientGuid),
-                    collectionId
-                        ? eq(collectionsTable.id, collectionId)
-                        : eq(collectionsTable.slug, RECIPE_COLLECTION.slug)
-                ),
-            });
-            if (!collection) {
-                throw new ConflictError("No recipe collection found. Set up the recipe blog first.");
-            }
-
-            const settingsRow = await tx.query.settingsTable.findFirst({
-                where: eq(settingsTable.clientGuid, clientGuid),
-            });
-            const currentTitle = settingsRow?.siteTitle?.trim();
-            const siteTitle =
-                currentTitle && currentTitle !== "My Blog" ? currentTitle : collection.namePlural;
-
-            const homeSlug = settingsRow?.homeSlug?.trim() || HOME_SLUG;
-            const home = await pageRepository.getBySlugAll(homeSlug, clientGuid, tx);
-            const homePage = home.draft ?? home.published;
-            const styled = liftStyledBlocks(homePage?.content);
-
-            const list = await ensurePage(tx, clientGuid, {
-                slug: STANDARD_LIST_SLUG,
-                title: "Рецепти - списък (стандартна)",
-                content: archiveLayout(siteTitle, styled),
-                publish: false,
-            });
-            const single = await ensurePage(tx, clientGuid, {
-                slug: STANDARD_SINGLE_SLUG,
-                title: "Рецепта - страница (стандартна)",
-                content: entryLayout(siteTitle, styled),
-                publish: false,
-            });
-
-            // Upgrade the field definitions (entry data is never touched).
-            const fieldUpgrade = upgradeRecipeFields((collection.fields ?? []) as CollectionField[]);
-            let fieldsAction: SetupAction = "existing";
-            if (fieldUpgrade.added.length || fieldUpgrade.removed.length) {
-                await tx
-                    .update(collectionsTable)
-                    .set({ fields: fieldUpgrade.fields, updatedAt: new Date() })
-                    .where(eq(collectionsTable.id, collection.id));
-                fieldsAction = "updated";
-            }
-
-            // Upgrade the single-recipe template(s): the one assigned before this
-            // run and the standard one. A page can exist as a draft row and a
-            // published row (same slug); the live site reads the assigned row,
-            // so every row of that slug is upgraded to keep them in step.
-            const upgradeTargets = new Set<string>([single.id]);
-            if (collection.singleTemplatePageId) upgradeTargets.add(collection.singleTemplatePageId);
-            let upgradedTemplates = 0;
-            const doneIds = new Set<string>();
-            for (const id of upgradeTargets) {
-                const page = await pageRepository.getById(id, clientGuid, tx);
-                if (!page) continue;
-                const rows = await tx.query.pagesTable.findMany({
-                    where: and(eq(pagesTable.clientGuid, clientGuid), eq(pagesTable.slug, page.slug)),
-                });
-                for (const row of rows) {
-                    if (doneIds.has(row.id)) continue;
-                    doneIds.add(row.id);
-                    const next = upgradeRecipeBlocks(row.content);
-                    if (!next) continue;
-                    await tx
-                        .update(pagesTable)
-                        .set({ content: next as unknown as Component[], editedOn: new Date() })
-                        .where(eq(pagesTable.id, row.id));
-                    upgradedTemplates++;
-                }
-            }
-
-            let action: SetupAction = fieldsAction === "updated" ? "updated" : "existing";
-            if (
-                collection.archiveTemplatePageId !== list.id ||
-                collection.singleTemplatePageId !== single.id
-            ) {
-                await tx
-                    .update(collectionsTable)
-                    .set({
-                        archiveTemplatePageId: list.id,
-                        singleTemplatePageId: single.id,
-                        updatedAt: new Date(),
-                    })
-                    .where(eq(collectionsTable.id, collection.id));
-                action = "updated";
-            }
-
-            return {
-                collection: { id: collection.id, action },
-                pages: [
-                    { slug: STANDARD_LIST_SLUG, title: "Рецепти - списък (стандартна)", action: list.action },
-                    { slug: STANDARD_SINGLE_SLUG, title: "Рецепта - страница (стандартна)", action: single.action },
-                ],
-                reused: Object.keys(styled),
-                fields: { action: fieldsAction, added: fieldUpgrade.added, removed: fieldUpgrade.removed },
-                upgradedTemplates,
-            } satisfies StandardRecipePagesResult;
-        });
-        logger.info({ clientGuid, collection: result.collection }, "Standard recipe pages assigned");
-        return result;
-    },
-
     /**
      * Idempotent: creates whatever is missing for a Bulgarian recipe blog and
      * leaves everything that already exists untouched (except filling empty

@@ -32,14 +32,6 @@ export interface Recipe {
     photos: string[];
 }
 
-/** What an entry saved before the recipe field existed still holds. */
-export interface LegacyRecipe {
-    ingredients: string[];
-    html: string;
-    prepTime: string;
-    servings: string;
-}
-
 const isRecord = (v: unknown): v is Record<string, unknown> =>
     typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
@@ -95,22 +87,4 @@ export const normalizeRecipe = (value: unknown): Recipe | null => {
         Array.isArray(v) ? v.length > 0 : Boolean(v)
     );
     return hasContent ? recipe : null;
-};
-
-/** Reads an entry's data: the structured recipe if saved, else the old fields. */
-export const readRecipe = (
-    data: Record<string, unknown>
-): { recipe: Recipe; legacy?: undefined } | { recipe?: undefined; legacy: LegacyRecipe } => {
-    const recipe = normalizeRecipe(data.recipe);
-    if (recipe) return { recipe };
-    return {
-        legacy: {
-            ingredients: list(data.ingredients)
-                .map((i) => (typeof i === "string" ? i : isRecord(i) ? str(i.text) : ""))
-                .filter(Boolean),
-            html: str(data.body),
-            prepTime: str(data.prepTime),
-            servings: str(data.servings),
-        },
-    };
 };

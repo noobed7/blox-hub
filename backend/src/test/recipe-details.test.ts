@@ -46,24 +46,13 @@ test("empty sections are skipped and unknown video hosts become links", () => {
     assert.deepEqual(resolveVideo("https://vimeo.com/123456"), { kind: "embed", src: "https://player.vimeo.com/video/123456" });
 });
 
-test("legacy entries show ingredients then sanitized html; English labels follow the site language", () => {
-    const legacy = { ingredients: ["яйца"], html: '<p onclick="x()">стар<script>1</script></p>', prepTime: "10 мин", servings: "2" };
-    const out = html({ legacy });
-    assert.ok(out.indexOf("яйца") < out.indexOf("стар"));
-    assert.ok(!out.includes("<script") && !out.includes("onclick"));
-    const en = renderToStaticMarkup(createElement(RecipeDetails, { recipe, i18n: DEFAULT_I18N, ingredientsTitle: "Необходими продукти" }));
-    assert.match(en, />Ingredients</);
-});
-
-test("binding fills recipe or legacy from the entry", () => {
+test("binding fills the recipe from the entry", () => {
     const entry = (data: Record<string, unknown>) =>
         ({ id: "1", slug: "s", title: "T", excerpt: null, data, categories: [], publishedOn: null, url: "/t" }) as DataContext["entry"];
     const comp = { id: "c", type: "recipe-details" as const, props: { binding: { mode: "field" } } };
     const a = applyBinding(comp, { entry: entry({ recipe }), i18n: DEFAULT_I18N } as DataContext);
     assert.equal((a.recipe as Recipe).servings, "4");
-    assert.equal(a.legacy, undefined);
-    const b = applyBinding(comp, { entry: entry({ ingredients: ["x"], body: "<p>y</p>" }), i18n: DEFAULT_I18N } as DataContext);
-    assert.deepEqual((b.legacy as { ingredients: string[] }).ingredients, ["x"]);
+    const b = applyBinding(comp, { entry: entry({}), i18n: DEFAULT_I18N } as DataContext);
     assert.equal(b.recipe, undefined);
 });
 

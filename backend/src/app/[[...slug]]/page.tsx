@@ -69,19 +69,6 @@ const firstImage = (origin: string | null, candidates: unknown[]): string | unde
     return undefined;
 };
 
-/** Ingredient names from entry data; accepts ["text"] or [{ text }] shapes. */
-const ingredientTexts = (value: unknown): string[] => {
-    if (!Array.isArray(value)) return [];
-    return value
-        .map((item) => {
-            if (typeof item === "string") return item;
-            if (item && typeof item === "object" && "text" in item && typeof item.text === "string") {
-                return item.text;
-            }
-            return "";
-        })
-        .filter(Boolean);
-};
 type PageParams = {
     params: Promise<{ slug?: string[] }>;
     searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -276,9 +263,7 @@ export default async function PublicSlugPage({ params, searchParams }: PageParam
         const origin = clientGuid ? siteOrigin(host) : null;
         const data = (route.entry.data as Record<string, unknown>) ?? {};
         const structured = normalizeRecipe(data.recipe);
-        const ingredients = ingredientTexts(data.ingredients);
-        if (origin && (route.collection.slug === RECIPE_COLLECTION_SLUG || ingredients.length || structured)) {
-            const servings = typeof data.servings === "string" ? data.servings : null;
+        if (origin && (route.collection.slug === RECIPE_COLLECTION_SLUG || structured)) {
             recipeJsonLd = buildRecipeJsonLd({
                 url: absoluteUrl(origin, dataContext.entry.url),
                 name: route.entry.title,
@@ -287,8 +272,6 @@ export default async function PublicSlugPage({ params, searchParams }: PageParam
                 datePublished: route.entry.publishedOn?.toISOString() ?? null,
                 dateModified: route.entry.editedOn?.toISOString() ?? null,
                 categories: dataContext.entry.categories.map((c) => c.name),
-                ingredients,
-                servings,
                 structured: structured ? recipeSchemaFields(structured) : undefined,
             });
         }

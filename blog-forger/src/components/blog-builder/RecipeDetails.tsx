@@ -1,12 +1,10 @@
-import DOMPurify from "dompurify";
 import { Clock, Play, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { LegacyRecipe, Recipe } from "@/lib/recipe";
+import type { Recipe } from "@/lib/recipe";
 import { SAMPLE_RECIPE } from "@/lib/sampleData";
 
 export interface RecipeDetailsProps {
   recipe?: Recipe;
-  legacy?: LegacyRecipe;
   ingredientsTitle?: string;
   stepsTitle?: string;
   notesTitle?: string;
@@ -26,63 +24,18 @@ const Title = ({ children }: { children: string }) =>
     </h3>
   ) : null;
 
-const isEmptyLegacy = (l: LegacyRecipe) =>
-  !l.ingredients.length && !l.html.trim() && !l.prepTime && !l.servings;
-
 /** Builder preview of the recipe block. Matches the public renderer's markup. */
 export const RecipeDetails = ({
   recipe,
-  legacy,
   ingredientsTitle = "Необходими продукти",
   stepsTitle = "Начин на приготвяне",
   notesTitle = "Бележки",
   showTimes = true,
 }: RecipeDetailsProps) => {
   // Nothing to show yet: preview with a sample so the layout is visible.
-  const shown = recipe ?? (legacy && !isEmptyLegacy(legacy) ? undefined : SAMPLE_RECIPE);
+  const r = recipe ?? SAMPLE_RECIPE;
   const muted = { color: "hsl(var(--foreground) / 0.85)" };
 
-  if (!shown && legacy) {
-    return (
-      <div className="px-4 py-6 max-w-2xl mx-auto space-y-6">
-        {showTimes && (legacy.prepTime || legacy.servings) && (
-          <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm" style={muted}>
-            {legacy.prepTime && (
-              <span className="inline-flex items-center gap-1.5">
-                <Clock className="h-4 w-4" /> {legacy.prepTime}
-              </span>
-            )}
-            {legacy.servings && (
-              <span className="inline-flex items-center gap-1.5">
-                <Users className="h-4 w-4" /> {legacy.servings}
-              </span>
-            )}
-          </div>
-        )}
-        {legacy.ingredients.length > 0 && (
-          <section>
-            <Title>{ingredientsTitle}</Title>
-            <ul className="space-y-2">
-              {legacy.ingredients.map((item, i) => (
-                <li key={i} className="flex items-start gap-3 text-sm" style={muted}>
-                  <span className="mt-1.5 h-1.5 w-1.5 rounded-full flex-shrink-0" style={{ backgroundColor: "hsl(var(--primary))" }} />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-        {legacy.html.trim() && (
-          <div
-            className="prose dark:prose-invert max-w-none"
-            dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(legacy.html) }}
-          />
-        )}
-      </div>
-    );
-  }
-
-  const r = shown as Recipe;
   const strip = [
     r.prepMinutes ? { label: "Подготовка", value: minutesLabel(r.prepMinutes), icon: Clock } : null,
     r.cookMinutes ? { label: "Готвене", value: minutesLabel(r.cookMinutes), icon: Clock } : null,

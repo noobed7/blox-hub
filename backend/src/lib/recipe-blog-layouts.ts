@@ -18,9 +18,6 @@ export const RECIPE_COLLECTION = {
     categoryBasePath: "category",
 } as const;
 
-/** Legacy per-field recipe keys that the single "recipe" field replaces. */
-export const LEGACY_RECIPE_FIELD_KEYS = ["body", "prepTime", "servings", "ingredients"] as const;
-
 /** The recipe field definition: one place for ingredients, steps, times, notes. */
 export const RECIPE_FIELD: CollectionField = { key: "recipe", label: "Рецепта", type: "recipe" };
 

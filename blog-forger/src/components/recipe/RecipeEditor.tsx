@@ -3,7 +3,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ArrowDown, ArrowUp, ClipboardPaste, Image as ImageIcon, Plus, Trash2, X } from "lucide-react";
 import type { Recipe, RecipeIngredientGroup, RecipeStepGroup } from "@/lib/recipe";
 import {
@@ -19,13 +18,11 @@ interface RecipeEditorProps {
     onChange: (recipe: Recipe) => void;
     /** Opens the media library; the callback receives the chosen image URL. */
     onPickImage: (setter: (url: string) => void) => void;
-    /** Shown when the form was pre-filled from an old entry. */
-    legacyNotice?: boolean;
 }
 
 const BTN = "min-h-11";
 
-export const RecipeEditor = ({ value, onChange, onPickImage, legacyNotice }: RecipeEditorProps) => {
+export const RecipeEditor = ({ value, onChange, onPickImage }: RecipeEditorProps) => {
     const recipe = coerceRecipe(value);
     const set = (patch: Partial<Recipe>) => onChange({ ...recipe, ...patch });
 
@@ -39,17 +36,6 @@ export const RecipeEditor = ({ value, onChange, onPickImage, legacyNotice }: Rec
 
     return (
         <div className="space-y-8">
-            {legacyNotice && (
-                <Alert>
-                    <AlertTitle>Please check this recipe before saving</AlertTitle>
-                    <AlertDescription>
-                        This is an older recipe. It was filled in automatically from the old text, so some
-                        things may be in the wrong place or missing (links and bold/italic are not kept).
-                        The original text stays stored and is not deleted.
-                    </AlertDescription>
-                </Alert>
-            )}
-
             <PasteWhole recipe={recipe} onMerge={onChange} />
 
             <section className="space-y-2">

@@ -1,5 +1,5 @@
 import type { ComponentType } from "../types";
-import { readRecipe } from "@/lib/recipe";
+import { normalizeRecipe } from "@/lib/recipe";
 
 /**
  * Data-binding model. A component prop bag may carry an optional `binding`
@@ -210,18 +210,26 @@ const entryImage = (entry: DataEntryView, imageField: string): string => {
     return "";
 };
 
-const entryToRecipe = (entry: DataEntryView, imageField: string) => ({
+const minutesText = (m: number | null | undefined): string => {
+    if (!m) return "";
+    return m >= 60 ? `${Math.floor(m / 60)} ч${m % 60 ? ` ${m % 60} мин` : ""}` : `${m} мин`;
+};
+
+const entryToRecipe = (entry: DataEntryView, imageField: string) => {
+  const recipe = normalizeRecipe(entry.data.recipe);
+  return {
     id: entry.id,
     title: entry.title,
     excerpt: entry.excerpt ?? "",
     image: entryImage(entry, imageField),
     category: entry.categories[0]?.name ?? "",
-    prepTime: (entry.data.prepTime as string) ?? "",
-    cookTime: (entry.data.cookTime as string) ?? "",
-    servings: (entry.data.servings as string) ?? "",
+    prepTime: minutesText(recipe?.prepMinutes),
+    cookTime: minutesText(recipe?.cookMinutes),
+    servings: recipe?.servings ?? "",
     date: formatEntryDate(entry.publishedOn),
     link: entry.url,
-});
+  };
+};
 
 const categoryToCard = (cat: DataCategoryView) => ({
     name: cat.name,
@@ -297,8 +305,8 @@ export function applyBinding(
     // The recipe block takes the entry's whole recipe; there is no field mapping.
     if (component.type === "recipe-details") {
         if (binding.mode !== "field" || !ctx.entry) return component.props;
-        const { recipe: _r, legacy: _l, ...rest } = component.props;
-        return { ...rest, ...readRecipe(ctx.entry.data) };
+        const { recipe: _r, ...rest } = component.props;
+        return { ...rest, recipe: normalizeRecipe(ctx.entry.data.recipe) ?? undefined };
     }
 
     const props = { ...component.props };

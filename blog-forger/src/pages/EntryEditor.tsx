@@ -32,7 +32,6 @@ import { toast } from "sonner";
 import { RichTextEditor } from "@/components/blog-builder/RichTextEditor";
 import { MediaPicker } from "@/components/media/MediaPicker";
 import { RecipeEditor } from "@/components/recipe/RecipeEditor";
-import { legacyToRecipe } from "@/components/recipe/parse";
 import { normalizeRecipe } from "@/lib/recipe";
 import { useCollection } from "@/hooks/useCollections";
 import { useCreateEntry, useEntry, useUpdateEntry } from "@/hooks/useEntries";
@@ -110,31 +109,7 @@ const EntryEditor = () => {
     );
   }, [isEdit, entryQuery.data]);
 
-  // Old recipes have no structured recipe yet: pre-fill the editor from the old
-  // fields (which stay stored untouched). The saved snapshot includes the
-  // converted recipe, so merely opening the entry is not an unsaved change.
   const recipeFieldKey = collection?.fields?.find((f) => f.type === "recipe")?.key;
-  const [legacyNotice, setLegacyNotice] = useState(false);
-  useEffect(() => {
-    if (!isEdit || !entryQuery.data || !recipeFieldKey) return;
-    const e = entryQuery.data;
-    const stored = e.data ?? {};
-    if (normalizeRecipe(stored[recipeFieldKey])) return;
-    const converted = legacyToRecipe(stored);
-    if (!converted) return;
-    const nextData = { ...stored, [recipeFieldKey]: converted };
-    setData(nextData);
-    setSavedSnapshot(
-      snapshotOf({
-        title: e.title,
-        excerpt: e.excerpt ?? "",
-        status: e.status,
-        data: nextData,
-        categoryIds: e.categoryIds ?? [],
-      })
-    );
-    setLegacyNotice(true);
-  }, [isEdit, entryQuery.data, recipeFieldKey]);
 
   const setField = (key: string, value: unknown) =>
     setData((d) => ({ ...d, [key]: value }));
@@ -193,7 +168,7 @@ const EntryEditor = () => {
       toast.error("Title is required");
       return null;
     }
-    // Store the recipe without blank rows; the old fields are left as they are.
+    // Store the recipe without blank rows; 
     const savedData = { ...data };
     if (recipeFieldKey && recipeFieldKey in savedData) {
       const cleaned = normalizeRecipe(savedData[recipeFieldKey]);
@@ -212,7 +187,6 @@ const EntryEditor = () => {
         await updateEntry.mutateAsync({ id: entryId, input: payload });
         setStatus(nextStatus);
         setData(savedData);
-        setLegacyNotice(false);
         setSavedSnapshot(
           snapshotOf({ title: payload.title, excerpt: payload.excerpt ?? "", status: nextStatus, data: savedData, categoryIds })
         );
@@ -425,7 +399,6 @@ const EntryEditor = () => {
                       value={data[field.key]}
                       onChange={(v) => setField(field.key, v)}
                       onPickImage={openMedia}
-                      legacyNotice={legacyNotice}
                     />
                   ))}
                 </CardContent>
@@ -508,10 +481,9 @@ interface DynamicFieldProps {
   value: unknown;
   onChange: (value: unknown) => void;
   onPickImage: (setter: (url: string) => void) => void;
-  legacyNotice?: boolean;
 }
 
-const DynamicField = ({ field, value, onChange, onPickImage, legacyNotice }: DynamicFieldProps) => {
+const DynamicField = ({ field, value, onChange, onPickImage }: DynamicFieldProps) => {
   switch (field.type) {
     case "recipe":
       return (
@@ -519,7 +491,6 @@ const DynamicField = ({ field, value, onChange, onPickImage, legacyNotice }: Dyn
           value={value}
           onChange={(r) => onChange(r)}
           onPickImage={onPickImage}
-          legacyNotice={legacyNotice}
         />
       );
 

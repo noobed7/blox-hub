@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { RecipeDetails } from "./RecipeDetails";
-import type { LegacyRecipe, Recipe } from "@/types/recipe";
+import type { Recipe } from "@/types/recipe";
 import { SocialIcon } from "./SocialIcon";
 import { Button } from "./ui";
 import { Badge } from "./ui";
@@ -986,7 +986,6 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 return (
                     <RecipeDetails
                         recipe={props.recipe as Recipe | undefined}
-                        legacy={props.legacy as LegacyRecipe | undefined}
                         ingredientsTitle={props.ingredientsTitle as string | undefined}
                         stepsTitle={props.stepsTitle as string | undefined}
                         notesTitle={props.notesTitle as string | undefined}

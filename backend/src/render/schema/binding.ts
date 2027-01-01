@@ -1,5 +1,5 @@
 import type { ComponentType } from "../types";
-import { normalizeRecipe, readRecipe } from "@/types/recipe";
+import { normalizeRecipe } from "@/types/recipe";
 import { formatMinutes } from "@/lib/recipe-format";
 import { formatDate, t, type PublicI18n } from "../i18n";
 
@@ -190,13 +190,12 @@ const entryImage = (entry: DataEntryView, imageField: string): string => {
 
 const recipeCardMeta = (data: Record<string, unknown>, i18n?: PublicI18n) => {
     const r = normalizeRecipe(data.recipe);
-    const str = (v: unknown) => (typeof v === "string" ? v : "");
-    const fmt = (m: number | null, fallback: unknown) =>
-        m ? formatMinutes(m, t(i18n, "recipeHours"), t(i18n, "recipeMinutes")) : str(fallback);
+    const fmt = (m: number | null | undefined) =>
+        m ? formatMinutes(m, t(i18n, "recipeHours"), t(i18n, "recipeMinutes")) : "";
     return {
-        prepTime: fmt(r?.prepMinutes ?? null, data.prepTime),
-        cookTime: fmt(r?.cookMinutes ?? null, data.cookTime),
-        servings: r?.servings || str(data.servings),
+        prepTime: fmt(r?.prepMinutes),
+        cookTime: fmt(r?.cookMinutes),
+        servings: r?.servings ?? "",
     };
 };
 
@@ -277,11 +276,9 @@ export function applyBinding(
     const props = { ...component.props };
 
     if (binding.mode === "field" && ctx.entry && component.type === "recipe-details") {
-        const { recipe, legacy } = readRecipe(ctx.entry.data);
-        delete props.recipe;
-        delete props.legacy;
+        const recipe = normalizeRecipe(ctx.entry.data.recipe);
         if (recipe) props.recipe = recipe;
-        else props.legacy = legacy;
+        else delete props.recipe;
         return props;
     }
 
