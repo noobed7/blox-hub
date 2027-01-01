@@ -85,6 +85,7 @@ import { PublicComments } from "./PublicComments";
 import { NewsletterForm } from "./NewsletterForm";
 import { ContactForm } from "./ContactForm";
 import { t } from "./i18n";
+import { ShareButtons } from "./ShareButtons";
 import { PublicHeader } from "./PublicHeader";
 import { SearchBar } from "./SearchBar";
 import { mergeWithDefaults, applyBinding, type StyleProps, type DataContext } from "./schema";
@@ -108,7 +109,22 @@ type RecipeItem = {
     cookTime?: string;
     servings?: string;
     date?: string;
+    author?: string;
+    authorPrefix?: string;
     link?: string;
+};
+
+/** "Written by X · date" line under a card title. */
+const CardByline = ({ rec, showDate = true }: { rec: RecipeItem; showDate?: boolean }) => {
+    const date = showDate ? rec.date : "";
+    if (!rec.author && !date) return null;
+    return (
+        <p className="text-xs uppercase tracking-wide text-muted-foreground">
+            {rec.author && <>{rec.authorPrefix ? `${rec.authorPrefix} ` : ""}{rec.author}</>}
+            {rec.author && date ? " · " : ""}
+            {date}
+        </p>
+    );
 };
 type TagItem = { label: string; link: string };
 
@@ -632,6 +648,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                     {(props.showExcerpt as boolean) !== false && (
                                         <p className="text-sm text-muted-foreground line-clamp-2">{rec.excerpt}</p>
                                     )}
+                                    {(props.showByline as boolean) === true && <CardByline rec={rec} />}
                                     {(props.showMeta as boolean) === true && (rec.prepTime || rec.servings) && (
                                         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground pt-1">
                                             {rec.prepTime && (<span className="flex items-center gap-1"><Clock className="h-3 w-3" />{rec.prepTime}</span>)}
@@ -790,7 +807,9 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                         <MaybeLink href={recipe.link}>{recipe.title}</MaybeLink>
                                     </h3>
                                     {showRecipeExcerpt && (<p className="text-muted-foreground leading-relaxed">{recipe.excerpt}</p>)}
-                                    {showRecipeDate && recipe.date && (<span className="block text-xs text-muted-foreground">{recipe.date}</span>)}
+                                    {(props.showByline as boolean) === true
+                                        ? <CardByline rec={recipe} showDate={showRecipeDate} />
+                                        : showRecipeDate && recipe.date && (<span className="block text-xs text-muted-foreground">{recipe.date}</span>)}
                                     <a href={recipe.link || '#'} className="inline-flex items-center min-h-[44px] text-sm font-medium hover:underline" style={{ color: 'hsl(var(--primary))' }}>
                                         View recipe →
                                     </a>
@@ -915,29 +934,60 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 const showCat = (props.showCategory as boolean) ?? true;
                 const showAuthor = (props.showAuthor as boolean) ?? true;
                 const showDate = (props.showDate as boolean) ?? true;
+                const metaCategories = (props.categories as { name: string; link?: string }[] | undefined)
+                    ?? (props.category ? [{ name: props.category as string, link: props.categoryLink as string | undefined }] : []);
+                const hasAuthor = showAuthor && !!props.author;
+                const hasDate = showDate && !!props.date;
                 return (
                     <div className="px-4 py-3 space-y-2">
-                        {showCat && !!props.category && (
-                            <a href={(props.categoryLink as string) || '#'} className="inline-block text-xs uppercase tracking-widest font-medium" style={{ color: 'hsl(var(--primary))' }}>
-                                {props.category as string}
-                            </a>
+                        {showCat && metaCategories.length > 0 && (
+                            <p className="text-xs uppercase tracking-widest font-medium" style={{ color: 'hsl(var(--primary))' }}>
+                                {metaCategories.map((cat, i) => (
+                                    <span key={i}>
+                                        {i > 0 && ', '}
+                                        {cat.link ? (
+                                            <a href={cat.link} className="inline-flex min-h-8 items-center hover:underline">{cat.name}</a>
+                                        ) : cat.name}
+                                    </span>
+                                ))}
+                            </p>
                         )}
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-                            {showAuthor && !!props.author && (
-                                <span className="flex items-center gap-1.5">
-                                    <User className="h-4 w-4" />
-                                    {(props.authorPrefix as string) ? `${props.authorPrefix} ` : ''}
-                                    <span className="font-medium text-foreground">{props.author as string}</span>
-                                </span>
-                            )}
-                            {showAuthor && showDate && !!props.date && <span>·</span>}
-                            {showDate && !!props.date && (
-                                <span className="flex items-center gap-1.5"><Calendar className="h-4 w-4" />{props.date as string}</span>
-                            )}
-                        </div>
+                        {(hasAuthor || hasDate) && (
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs uppercase tracking-wide text-muted-foreground">
+                                {hasAuthor && (
+                                    <span className="flex items-center gap-1.5">
+                                        <User className="h-4 w-4" />
+                                        {(props.authorPrefix as string) ? `${props.authorPrefix} ` : ''}
+                                        <span className="font-medium text-foreground">{props.author as string}</span>
+                                    </span>
+                                )}
+                                {hasAuthor && hasDate && <span>·</span>}
+                                {hasDate && (
+                                    <span className="flex items-center gap-1.5"><Calendar className="h-4 w-4" />{props.date as string}</span>
+                                )}
+                            </div>
+                        )}
                     </div>
                 );
             }
+
+            case 'share-buttons':
+                return (
+                    <ShareButtons
+                        labels={{
+                            title: (props.title as string) || t(dataContext?.i18n, 'shareThis'),
+                            x: t(dataContext?.i18n, 'shareX'),
+                            facebook: t(dataContext?.i18n, 'shareFacebook'),
+                            copy: t(dataContext?.i18n, 'copyLink'),
+                            copied: t(dataContext?.i18n, 'linkCopied'),
+                            share: t(dataContext?.i18n, 'shareNative'),
+                        }}
+                        showX={(props.showX as boolean) !== false}
+                        showFacebook={(props.showFacebook as boolean) !== false}
+                        showCopy={(props.showCopy as boolean) !== false}
+                        showNative={(props.showNative as boolean) !== false}
+                    />
+                );
 
             case 'page-header': {
                 const phAlign = (props.align as string) || 'left';

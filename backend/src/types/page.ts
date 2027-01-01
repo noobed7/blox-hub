@@ -7,6 +7,7 @@ const componentTypeValues = [
     'spacer', 'divider', 'author-bio', 'search-bar', 'social-links', 'comments-section', 'announcement-bar',
     'category-tags', 'recipe-list', 'pagination', 'two-column-layout',
     'post-meta', 'page-header', 'ingredients-list', 'recipe-details',
+    'share-buttons',
 ] as const;
 
 export const componentTypeSchema = z.enum(componentTypeValues);

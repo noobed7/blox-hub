@@ -1,6 +1,6 @@
 import { Clock, Play, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { Recipe } from "@/lib/recipe";
+import { parseLinks, type Recipe } from "@/lib/recipe";
 import { SAMPLE_RECIPE } from "@/lib/sampleData";
 
 export interface RecipeDetailsProps {
@@ -22,6 +22,29 @@ const Title = ({ children }: { children: string }) =>
     <h3 className={heading} style={headingStyle}>
       {children}
     </h3>
+  ) : null;
+
+const Linked = ({ text }: { text: string }) => (
+  <>
+    {parseLinks(text).map((part, i) =>
+      part.href ? (
+        <a key={i} href={part.href} target="_blank" rel="noopener noreferrer nofollow" className="underline break-words">
+          {part.text}
+        </a>
+      ) : (
+        <span key={i}>{part.text}</span>
+      )
+    )}
+  </>
+);
+
+const Photos = ({ urls }: { urls: string[] }) =>
+  urls.length ? (
+    <div className={cn("grid gap-3", urls.length > 1 ? "grid-cols-2" : "grid-cols-1")}>
+      {urls.map((src, i) => (
+        <img key={i} src={src} alt="" className="w-full rounded-lg object-cover" loading="lazy" />
+      ))}
+    </div>
   ) : null;
 
 /** Builder preview of the recipe block. Matches the public renderer's markup. */
@@ -47,9 +70,11 @@ export const RecipeDetails = ({
     <div className="px-4 py-6 max-w-2xl mx-auto space-y-8">
       {r.intro && (
         <p className="text-base leading-relaxed whitespace-pre-line" style={muted}>
-          {r.intro}
+          <Linked text={r.intro} />
         </p>
       )}
+
+      <Photos urls={r.introPhotos} />
 
       {showTimes && strip.length > 0 && (
         <div className="flex flex-wrap gap-3">
@@ -74,7 +99,7 @@ export const RecipeDetails = ({
                   {g.items.map((item, i) => (
                     <li key={i} className="flex items-start gap-3 text-sm" style={muted}>
                       <input type="checkbox" className="mt-0.5 h-4 w-4 flex-shrink-0" aria-label={item} />
-                      <span>{item}</span>
+                      <span><Linked text={item} /></span>
                     </li>
                   ))}
                 </ul>
@@ -83,6 +108,8 @@ export const RecipeDetails = ({
           </div>
         </section>
       )}
+
+      <Photos urls={r.ingredientPhotos} />
 
       {r.stepGroups.length > 0 && (
         <section>
@@ -105,7 +132,7 @@ export const RecipeDetails = ({
                         <div className="min-w-0 flex-1 space-y-2">
                           {step.text && (
                             <p className="text-sm leading-relaxed whitespace-pre-line" style={muted}>
-                              {step.text}
+                              <Linked text={step.text} />
                             </p>
                           )}
                           {step.image && (
@@ -126,7 +153,7 @@ export const RecipeDetails = ({
         <section className="rounded-lg bg-muted/50 p-4">
           <Title>{notesTitle}</Title>
           <p className="text-sm leading-relaxed whitespace-pre-line" style={muted}>
-            {r.notes}
+            <Linked text={r.notes} />
           </p>
         </section>
       )}
@@ -139,10 +166,14 @@ export const RecipeDetails = ({
         </div>
       )}
 
-      {r.photos.length > 0 && (
-        <div className={cn("grid gap-3", r.photos.length > 1 ? "grid-cols-2" : "grid-cols-1")}>
-          {r.photos.map((src, i) => (
-            <img key={i} src={src} alt="" className="w-full rounded-lg object-cover" loading="lazy" />
+      <Photos urls={r.photos} />
+
+      {r.tags.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {r.tags.map((tag) => (
+            <span key={tag} className="rounded-full bg-muted px-3 py-1 text-sm">
+              #{tag}
+            </span>
           ))}
         </div>
       )}

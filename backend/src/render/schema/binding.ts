@@ -205,6 +205,8 @@ const entryToRecipe = (entry: DataEntryView, imageField: string, i18n?: PublicI1
     excerpt: entry.excerpt ?? "",
     image: entryImage(entry, imageField),
     category: entry.categories[0]?.name ?? "",
+    author: i18n?.authorName ?? "",
+    authorPrefix: t(i18n, "writtenBy"),
     ...recipeCardMeta(entry.data, i18n),
     date: formatEntryDate(entry.publishedOn, i18n),
     link: entry.url,
@@ -248,6 +250,21 @@ const setDeep = (obj: Record<string, unknown>, path: string, value: unknown) => 
     cursor[parts[parts.length - 1]] = value;
 };
 
+/** Author, date and every category (each linked) of the entry being shown. */
+const fillPostMeta = (base: Record<string, unknown>, ctx: DataContext): Record<string, unknown> => {
+    const entry = ctx.entry!;
+    const meta = { ...base };
+    if (entry.publishedOn) meta.date = formatEntryDate(entry.publishedOn, ctx.i18n);
+    if (ctx.i18n?.authorName) meta.author = ctx.i18n.authorName;
+    if (!meta.authorPrefix) meta.authorPrefix = t(ctx.i18n, "writtenBy");
+    const { basePath, categoryBasePath } = ctx.collection ?? {};
+    meta.categories = entry.categories.map((c) => ({
+        name: c.name,
+        link: basePath && categoryBasePath ? `/${basePath}/${categoryBasePath}/${c.slug}` : "",
+    }));
+    return meta;
+};
+
 export function applyBinding(
     component: { id: string; type: ComponentType; props: Record<string, unknown> },
     ctx: DataContext | undefined
@@ -257,16 +274,16 @@ export function applyBinding(
     // Post meta fills itself from the entry being shown, with no setup needed
     // (unless it was explicitly set to static).
     if (component.type === "post-meta" && ctx?.entry && binding?.mode !== "static") {
-        const meta = { ...component.props };
-        const first = ctx.entry.categories[0];
-        if (ctx.entry.publishedOn) meta.date = formatEntryDate(ctx.entry.publishedOn, ctx.i18n);
-        if (first) {
-            meta.category = first.name;
-            if (ctx.collection?.basePath && ctx.collection.categoryBasePath) {
-                meta.categoryLink = `/${ctx.collection.basePath}/${ctx.collection.categoryBasePath}/${first.slug}`;
-            }
-        }
-        return meta;
+        return fillPostMeta(component.props, ctx);
+    }
+
+    // A page heading can show the name of the category being browsed.
+    if (component.type === "page-header" && component.props.fromCategory === true && ctx?.category) {
+        return {
+            ...component.props,
+            title: ctx.category.name,
+            description: component.props.description || ctx.category.description || "",
+        };
     }
 
     if (!binding || binding.mode === "static" || !ctx) {
@@ -306,16 +323,6 @@ export function applyBinding(
         if (component.type === "image-block" && map.src && !props.alt) {
             props.alt = entry.title;
         }
-        if (component.type === "post-meta") {
-            if (entry.publishedOn) props.date = formatEntryDate(entry.publishedOn, ctx.i18n);
-            if (entry.categories[0]) props.category = entry.categories[0].name;
-        }
-        return props;
-    }
-
-    if (component.type === "post-meta" && ctx.entry) {
-        if (ctx.entry.publishedOn) props.date = formatEntryDate(ctx.entry.publishedOn, ctx.i18n);
-        if (ctx.entry.categories[0]) props.category = ctx.entry.categories[0].name;
         return props;
     }
 

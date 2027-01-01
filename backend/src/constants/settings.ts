@@ -3,6 +3,7 @@ import type { SettingsResponse } from "@/types/settings";
 export const DEFAULT_SETTINGS: SettingsResponse = {
     siteTitle: "My Blog",
     tagline: "Just another blog",
+    authorName: null,
     siteIcon: null,
     homeSlug: null,
     language: "en",

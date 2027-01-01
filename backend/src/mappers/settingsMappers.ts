@@ -3,6 +3,7 @@ import type { SettingsResponse, PublicSettingsResponse } from "@/types/settings"
 type SettingsRow = {
     siteTitle: string;
     tagline: string;
+    authorName: string | null;
     siteIcon: string | null;
     homeSlug: string | null;
     language: string;
@@ -26,6 +27,7 @@ type SettingsRow = {
 export const toSettingsResponse = (settings: SettingsRow): SettingsResponse => ({
     siteTitle: settings.siteTitle,
     tagline: settings.tagline,
+    authorName: settings.authorName,
     siteIcon: settings.siteIcon,
     homeSlug: settings.homeSlug,
     language: settings.language,
@@ -49,6 +51,7 @@ export const toSettingsResponse = (settings: SettingsRow): SettingsResponse => (
 export const toPublicSettingsResponse = (settings: SettingsRow): PublicSettingsResponse => ({
     siteTitle: settings.siteTitle,
     tagline: settings.tagline,
+    authorName: settings.authorName,
     siteIcon: settings.siteIcon,
     homeSlug: settings.homeSlug,
     language: settings.language,

@@ -93,6 +93,7 @@ export const COMPONENT_DEFAULTS: Record<ComponentType, Record<string, unknown>> 
         showCategory: true,
         showExcerpt: true,
         showMeta: false,
+        showByline: false,
         recipes: [
             { title: "Recipe One", excerpt: "Delicious and easy to make.", image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400", category: "Desserts", prepTime: "10 min", servings: "2" },
             { title: "Recipe Two", excerpt: "Perfect for any occasion.", image: "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=400", category: "Main Course", prepTime: "25 min", servings: "4" },
@@ -218,6 +219,7 @@ export const COMPONENT_DEFAULTS: Record<ComponentType, Record<string, unknown>> 
         showExcerpt: true,
         showCategory: true,
         showDate: false,
+        showByline: false,
         imagePosition: "left",
         recipes: [
             { title: "Delicious Recipe", excerpt: "This is a wonderful recipe that everyone will love.", image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400", category: "Main Dishes", date: "2026-01-18" },
@@ -227,15 +229,16 @@ export const COMPONENT_DEFAULTS: Record<ComponentType, Record<string, unknown>> 
     pagination: { currentPage: 1, totalPages: 10, style: "numbers", showPageNumbers: true, maxVisiblePages: 5 },
     "two-column-layout": { leftWidth: 70, rightWidth: 30, gap: 40, reverseOnMobile: false, leftContent: [], rightContent: [] },
     "post-meta": {
-        author: "healthywithdeni",
-        date: "January 6, 2025",
-        category: "Основни",
-        authorPrefix: "Written by",
+        author: "",
+        date: "",
+        category: "",
+        authorPrefix: "",
         showAuthor: true,
         showDate: true,
         showCategory: true,
     },
-    "page-header": { title: "Page Title", description: "", align: "left", size: "2xl" },
+    "page-header": { title: "Page Title", description: "", align: "left", size: "2xl", fromCategory: false },
+    "share-buttons": { title: "", showX: true, showFacebook: true, showCopy: true, showNative: true },
     "ingredients-list": {
         title: "Ingredients",
         columns: 1,

@@ -166,11 +166,14 @@ const textOf = (el: Element): string => {
                 if (tag === "script" || tag === "style") return;
                 if (tag === "br") parts.push("\n");
                 else {
-                    walk(n);
-                    const href = tag === "a" ? ((n as Element).getAttribute("href") ?? "") : "";
+                    const href = tag === "a" ? ((n as Element).getAttribute("href") ?? "").trim() : "";
                     const isImage = /\.(jpe?g|png|webp|gif)(\?|$)/i.test(href) || (n as Element).querySelector("img");
-                    if (/^https?:\/\//.test(href) && !isImage && !YT.test(href) && !(n.textContent ?? "").includes("://")) {
-                        parts.push(` (${href})`);
+                    const words = href ? textOf(n as Element).replace(/[[\]]/g, "") : "";
+                    if (/^https?:\/\//.test(href) && !isImage && !YT.test(href) && words && !words.includes("://")) {
+                        // Minimal safe link form: [words](url). Never HTML.
+                        parts.push(`[${words}](${href.replace(/\s/g, "%20").replace(/\)/g, "%29")})`);
+                    } else {
+                        walk(n);
                     }
                 }
             }
@@ -266,10 +269,15 @@ export interface LegacyData {
     prepTime?: unknown;
     servings?: unknown;
     image?: unknown;
+    /** Tag names (strings). */
+    tags?: unknown;
 }
 
 const asString = (v: unknown): string =>
     typeof v === "string" ? v : typeof v === "number" ? String(v) : "";
+
+const toTags = (v: unknown): string[] =>
+    Array.isArray(v) ? [...new Set(v.map((t) => asString(t).trim()).filter(Boolean))] : [];
 
 /** A full sentence or paragraph, as opposed to an ingredient line. */
 const looksLikeProse = (text: string): boolean =>
@@ -320,15 +328,24 @@ export const legacyToRecipe = (data: LegacyData): Recipe | null => {
     const steps: RecipeStep[] = [];
     const notes: string[] = [];
     const photos: string[] = [];
+    const introPhotos: { src: string; after: number }[] = [];
+    const ingredientPhotos: string[] = [];
     let section: "intro" | Section = "intro";
     let italicMode: boolean | null = null; // decided by the first text after the ingredients heading
     let sawHeading = false;
 
+    const seen = (src: string) =>
+        isSameImage(src, cover) ||
+        photos.some((p) => isSameImage(p, src)) ||
+        ingredientPhotos.some((p) => isSameImage(p, src)) ||
+        introPhotos.some((p) => isSameImage(p.src, src)) ||
+        steps.some((s) => s.image && isSameImage(s.image, src));
+    /** Keeps the photo where it sat in the post: after the intro, after the ingredients, or at the end. */
     const addPhoto = (src: string) => {
-        if (isSameImage(src, cover)) return;
-        if (photos.some((p) => isSameImage(p, src))) return;
-        if (steps.some((s) => s.image && isSameImage(s.image, src))) return;
-        photos.push(src);
+        if (seen(src)) return;
+        if (section === "intro") introPhotos.push({ src, after: intro.length });
+        else if (section === "ingredients" || (section === "steps" && !steps.length)) ingredientPhotos.push(src);
+        else photos.push(src);
     };
     const addStep = (text: string) => {
         const clean = text.replace(NUMBERED, "").trim();
@@ -342,7 +359,7 @@ export const legacyToRecipe = (data: LegacyData): Recipe | null => {
         }
         if (block.kind === "img") {
             if (section === "steps" && steps.length && !steps[steps.length - 1].image && !isSameImage(block.src, cover)) {
-                if (!photos.some((p) => isSameImage(p, block.src))) steps[steps.length - 1].image = block.src;
+                if (!seen(block.src)) steps[steps.length - 1].image = block.src;
             } else {
                 addPhoto(block.src);
             }
@@ -397,6 +414,11 @@ export const legacyToRecipe = (data: LegacyData): Recipe | null => {
     // paragraph as method only when ingredients came from the structured field.
     if (!sawHeading && structuredIngredients.length && intro.length > 1) {
         const [first, ...rest] = intro;
+        // Photos that came after the first paragraph sat above the ingredients.
+        for (const p of introPhotos.splice(0)) {
+            if (p.after >= 1) ingredientPhotos.push(p.src);
+            else introPhotos.push(p);
+        }
         intro.length = 0;
         intro.push(first);
         rest.forEach((t) => splitSteps(t).forEach(addStep));
@@ -404,7 +426,10 @@ export const legacyToRecipe = (data: LegacyData): Recipe | null => {
 
     recipe.intro = intro.join("\n\n").trim();
     recipe.notes = notes.join("\n\n").trim();
+    recipe.introPhotos = introPhotos.map((p) => p.src);
+    recipe.ingredientPhotos = ingredientPhotos;
     recipe.photos = photos;
+    recipe.tags = toTags(data.tags);
 
     const items = structuredIngredients.length ? structuredIngredients : bodyIngredients;
     recipe.ingredientGroups = groupIngredients(items);
@@ -420,6 +445,9 @@ export const legacyToRecipe = (data: LegacyData): Recipe | null => {
         recipe.servings ||
         recipe.prepMinutes ||
         recipe.photos.length ||
+        recipe.introPhotos.length ||
+        recipe.ingredientPhotos.length ||
+        recipe.tags.length ||
         recipe.ingredientGroups.length ||
         recipe.stepGroups.length;
     return hasContent ? recipe : null;

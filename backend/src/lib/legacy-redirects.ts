@@ -17,6 +17,9 @@ import { slugify } from "@/utils/helpers";
  *   /feed/                          -> /feed.xml
  *   /contacts/ (and /contact/)      -> the published contact page, if its slug differs
  *   /drinks/                        -> the drinks category, else the recipe archive
+ *   /author/<name>/, /YYYY/, /YYYY/MM/ -> the recipe archive
+ *   /tag/<tag>/                     -> /search?q=<tag>
+ *   /search/<term>/, /?s=<term>     -> /search?q=<term>
  *
  * Returned targets are always built from tenant data and local paths, so the
  * result can never point off-site.
@@ -142,10 +145,37 @@ const findDrinksTarget = async (clientGuid: string): Promise<string | null> => {
         const target = await findCategoryTarget(clientGuid, segment, 1);
         if (target) return target;
     }
+    return findRecipeListTarget(clientGuid);
+};
+
+/** The recipe archive (or the tenant's first collection). */
+const findRecipeListTarget = async (clientGuid: string): Promise<string | null> => {
     const collections = await collectionRepository.list(clientGuid);
     const recipes =
         collections.find((c) => c.slug === RECIPE_COLLECTION.slug) ?? collections[0];
     return recipes ? `/${recipes.basePath}` : null;
+};
+
+const MAX_SEARCH_TERM = 100;
+
+/** Local search address for a term, or null when it is empty. */
+export const searchTarget = (term: string): string | null => {
+    const clean = term.replace(/\s+/g, " ").trim().slice(0, MAX_SEARCH_TERM);
+    return clean ? `/search?${new URLSearchParams({ q: clean }).toString()}` : null;
+};
+
+/**
+ * Old WordPress search address `/?s=word` -> `/search?q=word` (page kept).
+ * Pure: takes the raw `s` and `paged`/`page` query values.
+ */
+export const legacySearchRedirect = (s: unknown, page?: unknown): string | null => {
+    const first = (v: unknown) => (Array.isArray(v) ? v[0] : v);
+    const term = first(s);
+    if (typeof term !== "string") return null;
+    const target = searchTarget(term);
+    if (!target) return null;
+    const n = Number(first(page));
+    return Number.isInteger(n) && n > 1 && n <= MAX_PAGE ? `${target}&page=${n}` : target;
 };
 
 /**
@@ -169,6 +199,18 @@ export const resolveLegacyRedirect = async (
         }
     } else if (segments.length === 1 && segments[0] === "drinks") {
         target = await findDrinksTarget(clientGuid);
+    } else if (segments.length === 2 && segments[0] === "author") {
+        target = await findRecipeListTarget(clientGuid);
+    } else if (segments.length === 2 && segments[0] === "tag") {
+        // WordPress tag slugs are hyphenated words: search for them as words.
+        target = searchTarget(safeDecode(segments[1]).replace(/-+/g, " "));
+    } else if (segments.length === 2 && segments[0] === "search") {
+        target = searchTarget(safeDecode(segments[1]));
+    } else if (
+        (segments.length === 1 && /^\d{4}$/.test(segments[0])) ||
+        (segments.length === 2 && /^\d{4}$/.test(segments[0]) && /^\d{1,2}$/.test(segments[1]))
+    ) {
+        target = await findRecipeListTarget(clientGuid);
     } else if (segments.length === 2 && segments[0] === "page") {
         const page = parsePage(segments[1]);
         if (page) target = page > 1 ? `/?page=${page}` : "/";

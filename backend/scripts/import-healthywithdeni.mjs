@@ -228,6 +228,15 @@ const main = async () => {
   }
   console.log(`Categories upserted: ${catCount}`);
 
+  // 1b) Tags -> names, stored in each recipe's tags ------------------------
+  const tagNames = new Map(); // wpId -> name
+  for (let tagPage = 1; ; tagPage++) {
+    const { data } = await fetchJson(`${API}/tags?per_page=100&page=${tagPage}&_fields=id,name`);
+    for (const t of data) tagNames.set(t.id, decodeEntities(t.name).trim());
+    if (data.length < 100) break;
+  }
+  console.log(`Tags fetched: ${tagNames.size}`);
+
   // 2) Posts (paginated) ----------------------------------------------------
   const posts = [];
   let page = 1;
@@ -235,7 +244,7 @@ const main = async () => {
   do {
     const { data, headers } = await fetchJson(
       `${API}/posts?per_page=100&page=${page}` +
-        `&_fields=id,slug,title,excerpt,content,date,date_gmt,categories,featured_media`
+        `&_fields=id,slug,title,excerpt,content,date,date_gmt,categories,tags,featured_media`
     );
     if (page === 1) totalPages = parseInt(headers.get("x-wp-totalpages") || "1", 10);
     posts.push(...data);
@@ -284,6 +293,7 @@ const main = async () => {
       prepTime: "",
       servings: "",
       ingredients,
+      tags: (p.tags || []).map((id) => tagNames.get(id)).filter(Boolean),
     });
     const publishedOn = p.date_gmt
       ? new Date(`${p.date_gmt}Z`)

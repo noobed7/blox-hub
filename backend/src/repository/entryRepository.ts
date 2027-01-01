@@ -46,6 +46,41 @@ const caseVariantPatterns = (term: string): string[] => {
 };
 
 export const entryRepository = {
+    /** One page of published matches (newest first) plus the total, for the results page. */
+    searchPublishedPage: async (clientGuid: string, term: string, limit: number, offset: number) => {
+        const patterns = caseVariantPatterns(term);
+        const textMatch = patterns.flatMap((pattern) => [
+            ilike(collectionEntriesTable.title, pattern),
+            ilike(collectionEntriesTable.excerpt, pattern),
+        ]);
+        const where = and(
+            eq(collectionEntriesTable.clientGuid, clientGuid),
+            eq(collectionEntriesTable.status, "published"),
+            or(...textMatch)
+        );
+        const rows = await db
+            .select({
+                id: collectionEntriesTable.id,
+                slug: collectionEntriesTable.slug,
+                title: collectionEntriesTable.title,
+                excerpt: collectionEntriesTable.excerpt,
+                data: collectionEntriesTable.data,
+                publishedOn: collectionEntriesTable.publishedOn,
+                basePath: collectionsTable.basePath,
+            })
+            .from(collectionEntriesTable)
+            .innerJoin(collectionsTable, eq(collectionsTable.id, collectionEntriesTable.collectionId))
+            .where(where)
+            .orderBy(desc(collectionEntriesTable.publishedOn), asc(collectionEntriesTable.id))
+            .limit(limit)
+            .offset(offset);
+        const [{ total }] = await db
+            .select({ total: count() })
+            .from(collectionEntriesTable)
+            .where(where);
+        return { rows, total: Number(total) };
+    },
+
     searchPublished: async (clientGuid: string, term: string, limit: number) => {
         const patterns = caseVariantPatterns(term);
         const textMatch = patterns.flatMap((pattern) => [

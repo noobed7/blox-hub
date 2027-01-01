@@ -105,6 +105,7 @@ const components: ComponentItemProps[] = [
   // Content Components
   { type: 'text-block', label: 'Text Block', icon: <Type className="h-4 w-4" />, description: 'Rich text content' },
   { type: 'post-meta', label: 'Post Meta', icon: <Calendar className="h-4 w-4" />, description: 'Author, date & category' },
+  { type: 'share-buttons', label: 'Share Buttons', icon: <Share2 className="h-4 w-4" />, description: 'X, Facebook, copy link' },
   { type: 'recipe-details', label: 'Recipe', icon: <ChefHat className="h-4 w-4" />, description: 'Ingredients, steps and notes of the recipe' },
   { type: 'ingredients-list', label: 'Ingredients', icon: <ListChecks className="h-4 w-4" />, description: 'Recipe ingredients list' },
   { type: 'image-block', label: 'Image', icon: <Image className="h-4 w-4" />, description: 'Single image with caption' },

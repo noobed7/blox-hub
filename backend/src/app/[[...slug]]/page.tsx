@@ -10,7 +10,7 @@ import {
     loadTemplatePage,
     resolvePublicRoute,
 } from "@/lib/public-collection-loader";
-import { resolveLegacyRedirect, usesBuiltInContactPage } from "@/lib/legacy-redirects";
+import { legacySearchRedirect, resolveLegacyRedirect, usesBuiltInContactPage } from "@/lib/legacy-redirects";
 import {
     CONTACTS_SLUG,
     contactsLayout,
@@ -178,6 +178,9 @@ export default async function PublicSlugPage({ params, searchParams }: PageParam
 
     // Root -> the tenant's configured homepage (a static published page).
     if (isRoot(slug)) {
+        // Old WordPress search address /?s=word.
+        const searchTarget = legacySearchRedirect(sp.s, sp.paged ?? sp.page);
+        if (searchTarget) permanentRedirect(searchTarget);
         const page = await loadPage(await resolveHomeSlug());
         if (!page) notFound();
         const components = (page.content as unknown as BlogComponent[]) ?? [];

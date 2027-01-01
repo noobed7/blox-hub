@@ -10,6 +10,7 @@ const webUrl = z
 export const updateSettingsSchema = z.object({
     siteTitle: z.string().min(1).max(255),
     tagline: z.string().max(255),
+    authorName: z.string().max(255).nullable().optional(),
     siteIcon: z.string().max(512).nullable().optional(),
     homeSlug: z.string().max(255).nullable().optional(),
     language: z.string().min(1).max(10),
@@ -35,6 +36,7 @@ export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;
 export type SettingsResponse = {
     siteTitle: string;
     tagline: string;
+    authorName: string | null;
     siteIcon: string | null;
     homeSlug: string | null;
     language: string;
@@ -58,6 +60,7 @@ export type SettingsResponse = {
 export type PublicSettingsResponse = {
     siteTitle: string;
     tagline: string;
+    authorName: string | null;
     siteIcon: string | null;
     homeSlug: string | null;
     language: string;

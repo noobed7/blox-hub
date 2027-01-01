@@ -311,6 +311,7 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       showCategory: true,
       showExcerpt: true,
       showMeta: false,
+      showByline: false,
       recipes: [
         { title: "Recipe One", excerpt: "Delicious and easy to make.", image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400", category: "Desserts", prepTime: "10 min", servings: "2" },
         { title: "Recipe Two", excerpt: "Perfect for any occasion.", image: "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=400", category: "Main Course", prepTime: "25 min", servings: "4" },
@@ -322,6 +323,7 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       { key: "showCategory", label: "Show category", control: "switch" },
       { key: "showExcerpt", label: "Show excerpt", control: "switch" },
       { key: "showMeta", label: "Show meta", control: "switch" },
+      { key: "showByline", label: "Show \"Written by\" and date", control: "switch" },
       {
         key: "recipes", label: "Recipes", control: "list", addLabel: "Add recipe",
         newItem: () => ({ title: "New recipe", excerpt: "", image: "", category: "", prepTime: "", servings: "" }),
@@ -681,6 +683,7 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       showExcerpt: true,
       showCategory: true,
       showDate: false,
+      showByline: false,
       imagePosition: "left",
       recipes: [
         { title: "Delicious Recipe", excerpt: "This is a wonderful recipe that everyone will love.", image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400", category: "Main Dishes", date: "2026-01-18" },
@@ -698,6 +701,7 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       { key: "showExcerpt", label: "Show excerpt", control: "switch" },
       { key: "showCategory", label: "Show category", control: "switch" },
       { key: "showDate", label: "Show date", control: "switch" },
+      { key: "showByline", label: "Show \"Written by\"", control: "switch" },
       {
         key: "recipes", label: "Recipes", control: "list", addLabel: "Add recipe",
         newItem: () => ({ title: "New recipe", excerpt: "", image: "", category: "", date: "" }),
@@ -739,18 +743,18 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
     label: "Post Meta",
     group: "Content",
     defaults: {
-      author: "healthywithdeni",
+      author: "Author name",
       date: "January 6, 2025",
-      category: "Основни",
-      authorPrefix: "Written by",
+      category: "Category",
+      authorPrefix: "",
       showAuthor: true,
       showDate: true,
       showCategory: true,
     },
     fields: [
       { key: "category", label: "Category", control: "text" },
-      { key: "author", label: "Author", control: "text" },
-      { key: "authorPrefix", label: "Author prefix", control: "text" },
+      { key: "author", label: "Author (filled from Settings on the site)", control: "text" },
+      { key: "authorPrefix", label: "Author prefix (empty = \"Written by\")", control: "text" },
       { key: "date", label: "Date", control: "text" },
       { key: "showCategory", label: "Show category", control: "switch" },
       { key: "showAuthor", label: "Show author", control: "switch" },
@@ -761,10 +765,11 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
   "page-header": {
     label: "Page Header",
     group: "Layout",
-    defaults: { title: "Page Title", description: "", align: "left", size: "2xl" },
+    defaults: { title: "Page Title", description: "", align: "left", size: "2xl", fromCategory: false },
     fields: [
       { key: "title", label: "Title", control: "text" },
       { key: "description", label: "Description", control: "textarea" },
+      { key: "fromCategory", label: "Show the category name on category pages", control: "switch" },
       { key: "align", label: "Alignment", control: "select", options: ALIGN },
       { key: "size", label: "Title size", control: "select", options: [
         { label: "Large", value: "lg" }, { label: "XL", value: "xl" }, { label: "2XL", value: "2xl" }, { label: "3XL", value: "3xl" },
@@ -814,6 +819,19 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       { key: "stepsTitle", label: "Steps heading", control: "text" },
       { key: "notesTitle", label: "Notes heading", control: "text" },
       { key: "showTimes", label: "Show times and servings", control: "switch" },
+    ],
+  },
+
+  "share-buttons": {
+    label: "Share Buttons",
+    group: "Content",
+    defaults: { title: "Share this:", showX: true, showFacebook: true, showCopy: true, showNative: true },
+    fields: [
+      { key: "title", label: "Heading", control: "text" },
+      { key: "showX", label: "X button", control: "switch" },
+      { key: "showFacebook", label: "Facebook button", control: "switch" },
+      { key: "showCopy", label: "Copy link button", control: "switch" },
+      { key: "showNative", label: "Device share button (phones)", control: "switch" },
     ],
   },
 };

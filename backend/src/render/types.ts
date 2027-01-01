@@ -26,6 +26,7 @@ export type ComponentType =
     | 'pagination'
     | 'two-column-layout'
     | 'post-meta'
+    | 'share-buttons'
     | 'page-header'
     | 'ingredients-list'
     | 'recipe-details';

@@ -287,15 +287,22 @@ export function applyBinding(
     // (unless it was explicitly set to static).
     if (component.type === "post-meta" && ctx?.entry && binding?.mode !== "static") {
         const meta = { ...component.props };
-        const first = ctx.entry.categories[0];
         if (ctx.entry.publishedOn) meta.date = formatEntryDate(ctx.entry.publishedOn);
-        if (first) {
-            meta.category = first.name;
-            if (ctx.collection?.basePath && ctx.collection.categoryBasePath) {
-                meta.categoryLink = `/${ctx.collection.basePath}/${ctx.collection.categoryBasePath}/${first.slug}`;
-            }
-        }
+        const { basePath, categoryBasePath } = ctx.collection ?? {};
+        meta.categories = ctx.entry.categories.map((c) => ({
+            name: c.name,
+            link: basePath && categoryBasePath ? `/${basePath}/${categoryBasePath}/${c.slug}` : "",
+        }));
         return meta;
+    }
+
+    // A page heading can show the name of the category being browsed.
+    if (component.type === "page-header" && component.props.fromCategory === true && ctx?.category) {
+        return {
+            ...component.props,
+            title: ctx.category.name,
+            description: component.props.description || ctx.category.description || "",
+        };
     }
 
     if (!binding || binding.mode === "static" || !ctx) {
@@ -337,17 +344,6 @@ export function applyBinding(
         if (component.type === "image-block" && map.src && !props.alt) {
             props.alt = entry.title;
         }
-        if (component.type === "post-meta") {
-            if (entry.publishedOn) props.date = formatEntryDate(entry.publishedOn);
-            if (entry.categories[0]) props.category = entry.categories[0].name;
-        }
-        return props;
-    }
-
-    // post-meta auto-fills from the entry even without an explicit field.
-    if (component.type === "post-meta" && ctx.entry) {
-        if (ctx.entry.publishedOn) props.date = formatEntryDate(ctx.entry.publishedOn);
-        if (ctx.entry.categories[0]) props.category = ctx.entry.categories[0].name;
         return props;
     }
 

@@ -436,8 +436,8 @@ export const PropertyPanel = ({
           <div className="space-y-2">
             <SectionLabel label="Data source" />
             <p className="text-xs text-muted-foreground">
-              Auto-filled from the current entry (date & category) when this page
-              renders a single entry.
+              Auto-filled from the current entry (date and all categories) when this page
+              renders a single entry. The author name comes from Settings.
             </p>
           </div>
         );

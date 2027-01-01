@@ -4,6 +4,7 @@ import type { Recipe } from "@/types/recipe";
 import { formatMinutes, resolveVideo, safeImageUrl, safeLinkUrl, totalMinutes } from "@/lib/recipe-format";
 import { t, type PublicI18n, type StringKey } from "./i18n";
 import { cn } from "./cn";
+import { RecipeText } from "./RecipeText";
 
 interface Props {
     recipe?: Recipe;
@@ -51,7 +52,7 @@ const Ingredients = ({ groups, title }: { groups: { title: string; items: string
                                         style={{ accentColor: "hsl(var(--primary))" }}
                                     />
                                     <span className="peer-checked:line-through peer-checked:opacity-60" style={BODY_STYLE}>
-                                        {item}
+                                        <RecipeText text={item} />
                                     </span>
                                 </label>
                             </li>
@@ -83,7 +84,7 @@ const Steps = ({ groups, title }: { groups: Recipe["stepGroups"]; title: string 
                                         {i + 1}
                                     </span>
                                     <div className="min-w-0 flex-1 pt-1">
-                                        {s.text && <p className="m-0 whitespace-pre-line leading-relaxed" style={BODY_STYLE}>{s.text}</p>}
+                                        {s.text && <p className="m-0 whitespace-pre-line leading-relaxed" style={BODY_STYLE}><RecipeText text={s.text} /></p>}
                                         {img && <img src={img} alt="" loading="lazy" className="mt-3 h-auto w-full rounded-lg" />}
                                     </div>
                                 </li>
@@ -91,6 +92,18 @@ const Steps = ({ groups, title }: { groups: Recipe["stepGroups"]; title: string 
                         })}
                     </ol>
                 </div>
+            ))}
+        </section>
+    );
+};
+
+const Photos = ({ urls }: { urls: string[] }) => {
+    const safe = urls.map(safeImageUrl).filter(Boolean);
+    if (!safe.length) return null;
+    return (
+        <section className={cn("mb-8 grid gap-3", safe.length > 1 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1")}>
+            {safe.map((src, i) => (
+                <img key={i} src={src} alt="" loading="lazy" className="h-auto w-full rounded-lg" />
             ))}
         </section>
     );
@@ -144,21 +157,22 @@ export const RecipeDetails = ({
     if (!recipe) return null;
 
     const video = recipe.videoUrl ? resolveVideo(recipe.videoUrl) : null;
-    const photos = recipe.photos.map(safeImageUrl).filter(Boolean);
     const videoHref = safeLinkUrl(recipe.videoUrl);
 
     return (
         <div className={cn("max-w-none p-4")}>
             {recipe.intro && (
-                <p className="mb-6 whitespace-pre-line text-lg leading-relaxed" style={BODY_STYLE}>{recipe.intro}</p>
+                <p className="mb-6 whitespace-pre-line text-lg leading-relaxed" style={BODY_STYLE}><RecipeText text={recipe.intro} /></p>
             )}
+            <Photos urls={recipe.introPhotos} />
             {strip}
             <Ingredients groups={recipe.ingredientGroups} title={ingTitle} />
+            <Photos urls={recipe.ingredientPhotos} />
             <Steps groups={recipe.stepGroups} title={pickTitle(stepsTitle, "recipeSteps", i18n)} />
             {recipe.notes && (
                 <section className="mb-8">
                     <Heading>{pickTitle(notesTitle, "recipeNotes", i18n)}</Heading>
-                    <p className="m-0 whitespace-pre-line leading-relaxed" style={BODY_STYLE}>{recipe.notes}</p>
+                    <p className="m-0 whitespace-pre-line leading-relaxed" style={BODY_STYLE}><RecipeText text={recipe.notes} /></p>
                 </section>
             )}
             {video && (
@@ -189,12 +203,21 @@ export const RecipeDetails = ({
                     )}
                 </section>
             )}
-            {photos.length > 0 && (
-                <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {photos.map((src, i) => (
-                        <img key={i} src={src} alt="" loading="lazy" className="h-auto w-full rounded-lg" />
+            <Photos urls={recipe.photos} />
+            {recipe.tags.length > 0 && (
+                <ul className="m-0 mt-2 flex list-none flex-wrap gap-2 p-0" aria-label="Tags">
+                    {recipe.tags.map((tag) => (
+                        <li key={tag}>
+                            <a
+                                href={`/recipes?tag=${encodeURIComponent(tag)}`}
+                                className="inline-flex min-h-[44px] items-center rounded-full px-4 text-sm"
+                                style={{ backgroundColor: "hsl(var(--muted, 0 0% 96%))", color: "hsl(var(--foreground))" }}
+                            >
+                                #{tag}
+                            </a>
+                        </li>
                     ))}
-                </section>
+                </ul>
             )}
         </div>
     );

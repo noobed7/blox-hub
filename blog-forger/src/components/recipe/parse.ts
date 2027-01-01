@@ -212,6 +212,9 @@ export const coerceRecipe = (value: unknown): Recipe => {
         })),
         notes: s(v.notes),
         videoUrl: s(v.videoUrl),
+        introPhotos: arr(v.introPhotos).map(s).filter(Boolean),
+        ingredientPhotos: arr(v.ingredientPhotos).map(s).filter(Boolean),
         photos: arr(v.photos).map(s).filter(Boolean),
+        tags: arr(v.tags).map(s),
     };
 };

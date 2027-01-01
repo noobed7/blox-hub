@@ -20,8 +20,13 @@ const isValidRecipeShape = (v: unknown): boolean => {
         const n = v[k];
         if (n !== undefined && n !== null && !(typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 100000)) return false;
     }
-    if (!arr(v.photos, MAX_RECIPE_ROWS)) return false;
-    if (Array.isArray(v.photos) && !v.photos.every((p) => typeof p === "string" && p.length <= MAX_RECIPE_URL)) return false;
+    for (const k of ["photos", "introPhotos", "ingredientPhotos"]) {
+        const list = v[k];
+        if (!arr(list, MAX_RECIPE_ROWS)) return false;
+        if (Array.isArray(list) && !list.every((p) => typeof p === "string" && p.length <= MAX_RECIPE_URL)) return false;
+    }
+    if (!arr(v.tags, 100)) return false;
+    if (Array.isArray(v.tags) && !v.tags.every((t) => typeof t === "string" && t.length <= 100)) return false;
     if (!arr(v.ingredientGroups, MAX_RECIPE_GROUPS) || !arr(v.stepGroups, MAX_RECIPE_GROUPS)) return false;
     for (const g of (v.ingredientGroups as unknown[]) ?? []) {
         if (!isObject(g) || !text(g.title, 500) || !arr(g.items, MAX_RECIPE_ROWS)) return false;

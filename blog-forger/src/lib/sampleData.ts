@@ -44,7 +44,10 @@ export const SAMPLE_RECIPE: Recipe = {
   ],
   notes: "Може да приготвите плънката предния ден и да я съхраните в хладилник.",
   videoUrl: "https://www.youtube.com/watch?v=sample",
+  introPhotos: [],
+  ingredientPhotos: [],
   photos: [PLACEHOLDER_STEP_IMAGE],
+  tags: ["lowcarb"],
 };
 
 const sampleFieldValue = (

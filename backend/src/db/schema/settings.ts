@@ -17,6 +17,8 @@ export const settingsTable = pgTable(
             .notNull()
             .references(() => tenantsTable.clientGuid),
         siteTitle: varchar("site_title", { length: 255 }).notNull().default("My Blog"),
+        // Name shown as the author of posts; null falls back to the site title.
+        authorName: varchar("author_name", { length: 255 }),
         tagline: varchar("tagline", { length: 255 }).notNull().default("Just another blog"),
         siteIcon: varchar("site_icon", { length: 512 }),
         // Slug of the published page served at the site root ("/"). Null falls

@@ -10,6 +10,8 @@ export interface PublicI18n {
     language: PublicLanguage;
     timezone: string;
     dateFormat: string;
+    /** Author shown on posts: the author-name setting, else the site title. */
+    authorName?: string;
 }
 
 export const DEFAULT_DATE_FORMAT = "MMMM d, yyyy";
@@ -30,11 +32,18 @@ export const isValidTimeZone = (tz?: string | null): tz is string => {
 };
 
 export const resolveI18n = (
-    settings?: { language?: string | null; timezone?: string | null; dateFormat?: string | null } | null
+    settings?: {
+        language?: string | null;
+        timezone?: string | null;
+        dateFormat?: string | null;
+        authorName?: string | null;
+        siteTitle?: string | null;
+    } | null
 ): PublicI18n => ({
     language: normalizeLanguage(settings?.language),
     timezone: isValidTimeZone(settings?.timezone) ? settings!.timezone! : "UTC",
     dateFormat: settings?.dateFormat?.trim() || DEFAULT_DATE_FORMAT,
+    authorName: settings?.authorName?.trim() || settings?.siteTitle?.trim() || undefined,
 });
 
 export const DEFAULT_I18N: PublicI18n = resolveI18n(null);
@@ -63,6 +72,17 @@ const STRINGS = {
         searchError: "Search is unavailable right now. Please try again.",
         searchEmpty: "No results found for",
         searchPlaceholder: "Search...",
+        searchResultsFor: "Search results for",
+        searchNothing: "Nothing found for",
+        searchNothingHint: "Try different keywords or browse the latest posts.",
+        searchButton: "Search",
+        searchPage: "Page",
+        searchBy: "By",
+        searchPrevious: "Previous page",
+        searchNext: "Next page",
+        notFoundTitle: "This page can't be found",
+        notFoundText: "It looks like nothing was found at this address. Try a search instead.",
+        backHome: "Back to the home page",
         menu: "Menu",
         openMenu: "Open menu",
         closeMenu: "Close menu",
@@ -93,6 +113,13 @@ const STRINGS = {
         recipeWatchVideo: "Watch the video",
         recipeHours: "h",
         recipeMinutes: "min",
+        writtenBy: "Written by",
+        shareThis: "Share this:",
+        shareX: "Share on X",
+        shareFacebook: "Share on Facebook",
+        copyLink: "Copy link",
+        linkCopied: "Link copied",
+        shareNative: "Share",
     },
     bg: {
         previous: "Назад",
@@ -117,6 +144,17 @@ const STRINGS = {
         searchError: "Търсенето не е достъпно в момента. Моля, опитайте отново.",
         searchEmpty: "Няма намерени резултати за",
         searchPlaceholder: "Търсене...",
+        searchResultsFor: "Резултати от търсенето за",
+        searchNothing: "Няма намерени резултати за",
+        searchNothingHint: "Опитайте с други думи или разгледайте най-новото.",
+        searchButton: "Търси",
+        searchPage: "Страница",
+        searchBy: "От",
+        searchPrevious: "Предишна страница",
+        searchNext: "Следваща страница",
+        notFoundTitle: "Страницата не е намерена",
+        notFoundText: "На този адрес няма нищо. Опитайте с търсене.",
+        backHome: "Към началната страница",
         menu: "Меню",
         openMenu: "Отвори менюто",
         closeMenu: "Затвори менюто",
@@ -147,6 +185,13 @@ const STRINGS = {
         recipeWatchVideo: "Гледай видеото",
         recipeHours: "ч",
         recipeMinutes: "мин",
+        writtenBy: "Написано от",
+        shareThis: "Сподели:",
+        shareX: "Сподели в X",
+        shareFacebook: "Сподели във Facebook",
+        copyLink: "Копирай линка",
+        linkCopied: "Линкът е копиран",
+        shareNative: "Сподели",
     },
 } as const;
 

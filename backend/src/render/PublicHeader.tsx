@@ -218,13 +218,16 @@ export const PublicHeader = ({ props, i18n }: PublicHeaderProps) => {
                         style={{ backgroundColor: bgColor }}
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div
+                        <form action="/search" method="get" role="search"
                             className="flex items-center gap-3 p-4 border-b"
                             style={{ borderColor: 'hsl(var(--border, var(--foreground) / 0.1))' }}
                         >
                             <Search className="h-5 w-5 flex-shrink-0" style={{ color: 'hsl(var(--foreground) / 0.4)' }} />
                             <input
-                                type="text"
+                                type="search"
+                                name="q"
+                                enterKeyHint="search"
+                                maxLength={100}
                                 placeholder={t(i18n, "searchPlaceholder")}
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -233,13 +236,14 @@ export const PublicHeader = ({ props, i18n }: PublicHeaderProps) => {
                                 style={{ fontFamily: fontFamilies['body'], color: 'hsl(var(--foreground))' }}
                             />
                             <button
+                                type="button"
                                 onClick={() => setSearchOpen(false)}
                                 className="flex h-11 w-11 cursor-pointer items-center justify-center hover:bg-accent rounded-full transition-all flex-shrink-0"
                                 aria-label={t(i18n, "closeSearch")}
                             >
                                 <X className="h-5 w-5" style={{ color: 'hsl(var(--foreground) / 0.6)' }} />
                             </button>
-                        </div>
+                        </form>
 
                         <div className="p-4 max-h-[70vh] overflow-y-auto">
                             <SearchResults

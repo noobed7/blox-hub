@@ -175,7 +175,11 @@ const column = (
 export const archiveLayout = (siteTitle: string, styled?: StyledBlocks): BlogComponent[] =>
     assemble(siteTitle, styled, (s) => [
         s.header,
-        ["title", "page-header", { title: RECIPE_COLLECTION.namePlural, description: "", align: "center" }],
+        [
+            "title",
+            "page-header",
+            { title: RECIPE_COLLECTION.namePlural, description: "", align: "center", fromCategory: true },
+        ],
         [
             "tiles",
             "category-cards",
@@ -197,6 +201,7 @@ export const archiveLayout = (siteTitle: string, styled?: StyledBlocks): BlogCom
                         showCategory: true,
                         showExcerpt: true,
                         showMeta: false,
+                        showByline: true,
                         recipes: [],
                         binding: {
                             mode: "query",
@@ -216,24 +221,38 @@ export const archiveLayout = (siteTitle: string, styled?: StyledBlocks): BlogCom
         s.footer,
     ]);
 
-/** Single recipe: title, meta, image, recipe details, comments, sidebar. */
+/** Categories row: every category of the entry, each linked. */
+export const categoriesMetaProps = (): Record<string, unknown> => ({
+    showAuthor: false,
+    showDate: false,
+    showCategory: true,
+    binding: { mode: "field" },
+});
+
+/** "Written by <author> · <date>" line; the author comes from Settings. */
+export const bylineMetaProps = (): Record<string, unknown> => ({
+    authorPrefix: "",
+    showAuthor: true,
+    showDate: true,
+    showCategory: false,
+    binding: { mode: "field" },
+});
+
+export const shareProps = (): Record<string, unknown> => ({
+    title: "",
+    showX: true,
+    showFacebook: true,
+    showCopy: true,
+    showNative: true,
+});
+
+/** Single recipe: cover photo, categories, title, byline, recipe, share, comments, sidebar. */
 export const entryLayout = (siteTitle: string, styled?: StyledBlocks): BlogComponent[] =>
     assemble(siteTitle, styled, (s) => [
         s.header,
         column(
             "columns",
             [
-                [
-                    "title",
-                    "page-header",
-                    {
-                        title: "",
-                        description: "",
-                        align: "left",
-                        binding: { mode: "field", fields: { title: "title" } },
-                    },
-                ],
-                ["meta", "post-meta", { showAuthor: false, showDate: true, showCategory: true, binding: { mode: "field" } }],
                 [
                     "image",
                     "image-block",
@@ -245,7 +264,20 @@ export const entryLayout = (siteTitle: string, styled?: StyledBlocks): BlogCompo
                         binding: { mode: "field", fields: { src: "image" } },
                     },
                 ],
+                ["meta-categories", "post-meta", categoriesMetaProps()],
+                [
+                    "title",
+                    "page-header",
+                    {
+                        title: "",
+                        description: "",
+                        align: "left",
+                        binding: { mode: "field", fields: { title: "title" } },
+                    },
+                ],
+                ["meta", "post-meta", bylineMetaProps()],
                 ["recipe", "recipe-details", recipeDetailsProps()],
+                ["share", "share-buttons", shareProps()],
                 ["comments", "comments-section", { title: "Коментари", showAvatar: true }],
             ],
             [popularItem(), aboutItem(siteTitle)]

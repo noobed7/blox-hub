@@ -49,6 +49,13 @@ export const RecipeEditor = ({ value, onChange, onPickImage }: RecipeEditorProps
                 />
             </section>
 
+            <PhotoList
+                label="Photos after the intro"
+                urls={recipe.introPhotos}
+                onChange={(introPhotos) => set({ introPhotos })}
+                onPickImage={onPickImage}
+            />
+
             <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="space-y-2">
                     <Label htmlFor="recipe-prep">Prep (minutes)</Label>
@@ -71,6 +78,13 @@ export const RecipeEditor = ({ value, onChange, onPickImage }: RecipeEditorProps
             </section>
 
             <IngredientsSection groups={ingredientGroups} onChange={(g) => set({ ingredientGroups: g })} />
+
+            <PhotoList
+                label="Photos after the ingredients"
+                urls={recipe.ingredientPhotos}
+                onChange={(ingredientPhotos) => set({ ingredientPhotos })}
+                onPickImage={onPickImage}
+            />
 
             <StepsSection groups={stepGroups} onChange={(g) => set({ stepGroups: g })} onPickImage={onPickImage} />
 
@@ -98,35 +112,83 @@ export const RecipeEditor = ({ value, onChange, onPickImage }: RecipeEditorProps
                 />
             </section>
 
-            <section className="space-y-3">
-                <Label>More photos</Label>
-                {recipe.photos.length > 0 && (
-                    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                        {recipe.photos.map((url, i) => (
-                            <li key={`${url}-${i}`} className="space-y-2">
-                                <img src={url} alt="" className="h-28 w-full rounded-md border object-cover" />
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    className={`${BTN} w-full`}
-                                    onClick={() => set({ photos: recipe.photos.filter((_, j) => j !== i) })}
-                                >
-                                    <X className="mr-2 h-4 w-4" /> Remove
-                                </Button>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-                <Button
-                    type="button"
-                    variant="outline"
-                    className={`${BTN} w-full sm:w-auto`}
-                    onClick={() => onPickImage((url) => onChange({ ...recipe, photos: [...recipe.photos, url] }))}
-                >
-                    <ImageIcon className="mr-2 h-4 w-4" /> Add a photo
-                </Button>
+            <PhotoList
+                label="Photos at the end"
+                urls={recipe.photos}
+                onChange={(photos) => set({ photos })}
+                onPickImage={onPickImage}
+            />
+
+            <section className="space-y-2">
+                <Label htmlFor="recipe-tags">Tags</Label>
+                <TagsInput id="recipe-tags" tags={recipe.tags} onChange={(tags) => set({ tags })} />
             </section>
         </div>
+    );
+};
+
+const PhotoList = ({
+    label,
+    urls,
+    onChange,
+    onPickImage,
+}: {
+    label: string;
+    urls: string[];
+    onChange: (urls: string[]) => void;
+    onPickImage: (setter: (url: string) => void) => void;
+}) => (
+    <section className="space-y-3">
+        <Label>{label}</Label>
+        {urls.length > 0 && (
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {urls.map((url, i) => (
+                    <li key={`${url}-${i}`} className="space-y-2">
+                        <img src={url} alt="" className="h-28 w-full rounded-md border object-cover" />
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className={`${BTN} w-full`}
+                            onClick={() => onChange(urls.filter((_, j) => j !== i))}
+                        >
+                            <X className="mr-2 h-4 w-4" /> Remove
+                        </Button>
+                    </li>
+                ))}
+            </ul>
+        )}
+        <Button
+            type="button"
+            variant="outline"
+            className={`${BTN} w-full sm:w-auto`}
+            onClick={() => onPickImage((url) => onChange([...urls, url]))}
+        >
+            <ImageIcon className="mr-2 h-4 w-4" /> Add a photo
+        </Button>
+    </section>
+);
+
+/** Comma separated tags; the text is kept while typing and cleaned into a list. */
+const TagsInput = ({ id, tags, onChange }: { id: string; tags: string[]; onChange: (tags: string[]) => void }) => {
+    const [draft, setDraft] = useState(tags.join(", "));
+    const last = useRef(tags);
+    useEffect(() => {
+        if (JSON.stringify(last.current) !== JSON.stringify(tags)) setDraft(tags.join(", "));
+        last.current = tags;
+    }, [tags]);
+    return (
+        <Input
+            id={id}
+            className={BTN}
+            value={draft}
+            onChange={(e) => {
+                setDraft(e.target.value);
+                const next = [...new Set(e.target.value.split(",").map((t) => t.trim()).filter(Boolean))];
+                last.current = next;
+                onChange(next);
+            }}
+            placeholder="lowcarb, quick"
+        />
     );
 };
 

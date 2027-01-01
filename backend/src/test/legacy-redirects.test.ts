@@ -77,3 +77,44 @@ test("redirects never leak across tenants and never point off-site", async () =>
         assert.ok(r === null || (r.startsWith("/") && !r.startsWith("//")));
     }
 });
+
+test("author, date, tag and search addresses map to local equivalents", async () => {
+    assert.equal(await resolve(T, "/author/healthywithdeni/"), "/recipes");
+    assert.equal(await resolve(T, "/2025/12/"), "/recipes");
+    assert.equal(await resolve(T, "/2025/"), "/recipes");
+    assert.equal(await resolve(T, "/tag/lowcarb/"), "/search?q=lowcarb");
+    assert.equal(await resolve(T, "/tag/low-carb/"), "/search?q=low+carb");
+    assert.equal(
+        await resolve(T, "/tag/" + encodeURIComponent("салата")),
+        "/search?q=" + encodeURIComponent("салата")
+    );
+    assert.equal(await resolve(T, "/search/pizza/"), "/search?q=pizza");
+    assert.equal(await resolve(EMPTY, "/author/x"), null);
+    assert.equal(await resolve(T, "/20255/"), null);
+});
+
+test("legacy ?s= addresses", async () => {
+    const { legacySearchRedirect } = await import("@/lib/legacy-redirects");
+    assert.equal(legacySearchRedirect("pizza"), "/search?q=pizza");
+    assert.equal(legacySearchRedirect("  two   words "), "/search?q=two+words");
+    assert.equal(legacySearchRedirect("pizza", "3"), "/search?q=pizza&page=3");
+    assert.equal(legacySearchRedirect("pizza", "1"), "/search?q=pizza");
+    assert.equal(legacySearchRedirect(""), null);
+    assert.equal(legacySearchRedirect(undefined), null);
+    assert.equal(legacySearchRedirect(["a", "b"]), "/search?q=a");
+    assert.equal(legacySearchRedirect("//evil.test"), "/search?q=%2F%2Fevil.test");
+});
+
+test("site search is case-insensitive for Cyrillic, paged and tenant-scoped", async () => {
+    const { searchSite, searchHref } = await import("@/lib/site-search");
+    const lower = await searchSite(T, "салата", 1);
+    const upper = await searchSite(T, "САЛАТА", 1);
+    assert.equal(lower.total, 1);
+    assert.equal(upper.total, 1);
+    assert.equal(lower.hits[0].url, "/recipes/zdravoslovna-salata");
+    assert.equal((await searchSite(T, "рецепта", 1)).total, 0); // draft excluded
+    assert.equal((await searchSite(EMPTY, "салата", 1)).total, 0);
+    assert.equal((await searchSite(T, "с", 1)).hits.length, 0); // too short
+    assert.equal((await searchSite(T, "салата", 5)).hits.length, 0);
+    assert.equal(searchHref("a b", 2), "/search?q=a+b&page=2");
+});

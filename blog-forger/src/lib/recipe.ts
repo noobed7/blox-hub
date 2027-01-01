@@ -28,8 +28,14 @@ export interface Recipe {
     stepGroups: RecipeStepGroup[];
     notes: string;
     videoUrl: string;
-    /** Extra photos, beyond the entry's cover image and per-step photos. */
+    /** Photos shown right after the intro. */
+    introPhotos: string[];
+    /** Photos shown between the ingredients and the method. */
+    ingredientPhotos: string[];
+    /** Extra photos at the end, beyond the entry's cover image and per-step photos. */
     photos: string[];
+    /** Short labels such as "lowcarb"; each links to /recipes?tag=name. */
+    tags: string[];
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -48,7 +54,10 @@ export const emptyRecipe = (): Recipe => ({
     stepGroups: [],
     notes: "",
     videoUrl: "",
+    introPhotos: [],
+    ingredientPhotos: [],
     photos: [],
+    tags: [],
 });
 
 /** Cleans a stored value, dropping blank rows. Null when there is no content. */
@@ -81,10 +90,47 @@ export const normalizeRecipe = (value: unknown): Recipe | null => {
             .filter((g) => g.steps.length),
         notes: str(value.notes).trim(),
         videoUrl: str(value.videoUrl).trim(),
+        introPhotos: list(value.introPhotos).map(str).filter(Boolean),
+        ingredientPhotos: list(value.ingredientPhotos).map(str).filter(Boolean),
         photos: list(value.photos).map(str).filter(Boolean),
+        tags: [...new Set(list(value.tags).map((t) => str(t).trim()).filter(Boolean))],
     };
     const hasContent = Object.values(recipe).some((v) =>
         Array.isArray(v) ? v.length > 0 : Boolean(v)
     );
     return hasContent ? recipe : null;
 };
+
+// ------------------------------------------------------------------- links
+
+/** A piece of recipe text: plain, or a link ("[words](https://...)" or a bare address). */
+export type TextPart = { text: string; href?: string };
+
+const LINK_RE = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|https?:\/\/[^\s<>()[\]]+/g;
+
+/**
+ * Splits text into plain and link parts. Only http(s) addresses become links;
+ * nothing here is HTML, the caller renders parts as text and <a>.
+ */
+export const parseLinks = (text: string): TextPart[] => {
+    const parts: TextPart[] = [];
+    let last = 0;
+    for (const m of text.matchAll(LINK_RE)) {
+        const start = m.index ?? 0;
+        if (start > last) parts.push({ text: text.slice(last, start) });
+        if (m[1]) {
+            parts.push({ text: m[1], href: m[2] });
+        } else {
+            const bare = m[0].replace(/[.,;:!?'"]+$/, "");
+            parts.push({ text: bare, href: bare });
+            if (bare.length < m[0].length) parts.push({ text: m[0].slice(bare.length) });
+        }
+        last = start + m[0].length;
+    }
+    if (last < text.length) parts.push({ text: text.slice(last) });
+    return parts;
+};
+
+/** The same text without link markup: "[words](url)" becomes "words". */
+export const plainText = (text: string): string =>
+    text.replace(/\[([^\]\n]+)\]\(https?:\/\/[^\s)]+\)/g, "$1");

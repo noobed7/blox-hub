@@ -28,7 +28,8 @@ export type ComponentType =
   | 'post-meta'
   | 'page-header'
   | 'ingredients-list'
-  | 'recipe-details';
+  | 'recipe-details'
+  | 'share-buttons';
 
 export interface BlogComponent {
   id: string;

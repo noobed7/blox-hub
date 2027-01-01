@@ -34,7 +34,7 @@ test("converts entries, fields and templates once, keeping a backup and other co
     const [after1] = await testDb.select().from(schema.collectionEntriesTable).where(eq(schema.collectionEntriesTable.id, entry.id));
     const data = after1.data as { recipe: { intro: string; prepMinutes: number; servings: string; ingredientGroups: { items: string[] }[]; stepGroups: { steps: { text: string }[] }[] } };
     assert.deepEqual(Object.keys(after1.data as object).sort(), ["image", "recipe"]);
-    assert.match(data.recipe.intro, /още тук \(https:\/\/example\.test\/more\)/);
+    assert.match(data.recipe.intro, /\[още тук\]\(https:\/\/example\.test\/more\)/);
     assert.equal(data.recipe.prepMinutes, 20);
     assert.equal(data.recipe.servings, "4");
     assert.deepEqual(data.recipe.ingredientGroups[0].items, ["2 яйца"]);

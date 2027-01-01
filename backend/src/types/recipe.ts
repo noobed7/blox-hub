@@ -28,8 +28,14 @@ export interface Recipe {
     stepGroups: RecipeStepGroup[];
     notes: string;
     videoUrl: string;
-    /** Extra photos, beyond the entry's cover image and per-step photos. */
+    /** Photos shown right after the intro. */
+    introPhotos: string[];
+    /** Photos shown between the ingredients and the method. */
+    ingredientPhotos: string[];
+    /** Extra photos at the end, beyond the entry's cover image and per-step photos. */
     photos: string[];
+    /** Short labels such as "lowcarb"; each links to /recipes?tag=name. */
+    tags: string[];
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -48,7 +54,10 @@ export const emptyRecipe = (): Recipe => ({
     stepGroups: [],
     notes: "",
     videoUrl: "",
+    introPhotos: [],
+    ingredientPhotos: [],
     photos: [],
+    tags: [],
 });
 
 /** Cleans a stored value, dropping blank rows. Null when there is no content. */
@@ -81,7 +90,10 @@ export const normalizeRecipe = (value: unknown): Recipe | null => {
             .filter((g) => g.steps.length),
         notes: str(value.notes).trim(),
         videoUrl: str(value.videoUrl).trim(),
+        introPhotos: list(value.introPhotos).map(str).filter(Boolean),
+        ingredientPhotos: list(value.ingredientPhotos).map(str).filter(Boolean),
         photos: list(value.photos).map(str).filter(Boolean),
+        tags: [...new Set(list(value.tags).map((t) => str(t).trim()).filter(Boolean))],
     };
     const hasContent = Object.values(recipe).some((v) =>
         Array.isArray(v) ? v.length > 0 : Boolean(v)

@@ -68,13 +68,13 @@ export const totalMinutes = (r: Pick<Recipe, "prepMinutes" | "cookMinutes">): nu
 /** schema.org fields derived from a structured recipe. */
 export const recipeSchemaFields = (r: Recipe): Record<string, unknown> => {
     const out: Record<string, unknown> = {};
-    const ingredients = r.ingredientGroups.flatMap((g) => g.items);
+    const ingredients = r.ingredientGroups.flatMap((g) => g.items).map(plainText);
     if (ingredients.length) out.recipeIngredient = ingredients;
     const sections = r.stepGroups.filter((g) => g.steps.some((s) => s.text));
     if (sections.length) {
         const step = (s: { text: string; image?: string }) => {
             const img = safeImageUrl(s.image);
-            return { "@type": "HowToStep", text: s.text, ...(img && !img.startsWith("data:") ? { image: img } : {}) };
+            return { "@type": "HowToStep", text: plainText(s.text), ...(img && !img.startsWith("data:") ? { image: img } : {}) };
         };
         const named = sections.some((g) => g.title);
         out.recipeInstructions = named
@@ -92,7 +92,7 @@ export const recipeSchemaFields = (r: Recipe): Record<string, unknown> => {
     if (cook) out.cookTime = cook;
     if (total) out.totalTime = total;
     if (r.servings) out.recipeYield = r.servings;
-    if (r.intro) out.description = r.intro;
+    if (r.intro) out.description = plainText(r.intro);
     return out;
 };
 
@@ -102,3 +102,37 @@ export const formatMinutes = (minutes: number, h: string, m: string): string => 
     const rest = minutes % 60;
     return [hours ? `${hours} ${h}` : "", rest ? `${rest} ${m}` : ""].filter(Boolean).join(" ");
 };
+
+// ------------------------------------------------------------------- links
+
+/** A piece of recipe text: plain, or a link ("[words](https://...)" or a bare address). */
+export type TextPart = { text: string; href?: string };
+
+const LINK_RE = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|https?:\/\/[^\s<>()[\]]+/g;
+
+/**
+ * Splits text into plain and link parts. Only http(s) addresses become links;
+ * nothing here is HTML, the caller renders parts as text and <a>.
+ */
+export const parseLinks = (text: string): TextPart[] => {
+    const parts: TextPart[] = [];
+    let last = 0;
+    for (const m of text.matchAll(LINK_RE)) {
+        const start = m.index ?? 0;
+        if (start > last) parts.push({ text: text.slice(last, start) });
+        if (m[1]) {
+            parts.push({ text: m[1], href: m[2] });
+        } else {
+            const bare = m[0].replace(/[.,;:!?'"]+$/, "");
+            parts.push({ text: bare, href: bare });
+            if (bare.length < m[0].length) parts.push({ text: m[0].slice(bare.length) });
+        }
+        last = start + m[0].length;
+    }
+    if (last < text.length) parts.push({ text: text.slice(last) });
+    return parts;
+};
+
+/** The same text without link markup: "[words](url)" becomes "words". */
+export const plainText = (text: string): string =>
+    text.replace(/\[([^\]\n]+)\]\(https?:\/\/[^\s)]+\)/g, "$1");

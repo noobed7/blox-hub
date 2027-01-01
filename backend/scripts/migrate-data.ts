@@ -6,7 +6,13 @@ const main = async () => {
     const { withTransaction } = await import("@/db");
     const { migrateRecipeFormat } = await import("@/data-migrations/recipe-format");
     const done = await withTransaction((tx) => migrateRecipeFormat(tx));
+    const { migrateRecipeStandardPages } = await import("@/data-migrations/recipe-standard-pages");
+    const standardPages = await withTransaction((tx) => migrateRecipeStandardPages(tx));
+    console.log(`Recipe standard pages: ${standardPages} updated`);
     console.log(`Recipe format: ${done.entries} recipes, ${done.collections} collections, ${done.pages} pages updated`);
+    const { rederiveRecipes } = await import("@/data-migrations/recipe-format");
+    const again = await withTransaction((tx) => rederiveRecipes(tx));
+    console.log(`Recipe re-derive: ${again.rederived} recipes updated, ${again.skipped} edited by hand and skipped`);
 };
 
 main().then(() => process.exit(0), (error) => {

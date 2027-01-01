@@ -5,7 +5,7 @@ import type { BlogComponent } from "@/render/types";
 import type { CollectionField } from "@/types/collection";
 import type { Component } from "@/types/page";
 import { RECIPE_COLLECTION, RECIPE_FIELD, recipeDetailsProps } from "@/lib/recipe-blog-layouts";
-import { normalizeRecipe } from "@/types/recipe";
+import { normalizeRecipe, type Recipe } from "@/types/recipe";
 import { legacyToRecipe } from "./legacy-recipe";
 
 const OLD_KEYS = ["body", "prepTime", "servings", "ingredients", "picture"] as const;
@@ -77,6 +77,7 @@ export const recipeEntryData = (data: Record<string, unknown>): Record<string, u
     const recipe = normalizeRecipe(data.recipe) ?? normalizeRecipe(legacyToRecipe(data));
     if (!next.image && typeof next.picture === "string") next.image = next.picture;
     for (const key of OLD_KEYS) delete next[key];
+    if (!data.recipe) delete next.tags; // importer input, now recipe.tags
     if (recipe) next.recipe = recipe;
     return next;
 };
@@ -132,6 +133,71 @@ export const migrateRecipeFormat = async (tx: DbOrTx) => {
         if (!content) continue;
         await tx.update(pagesTable).set({ content: content as unknown as Component[] }).where(eq(pagesTable.id, page.id));
         done.pages++;
+    }
+    return done;
+};
+
+// ------------------------------------------------ re-derive converted recipes
+
+const LINK_MARKUP = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g;
+/** "[words](url)" back to the old "words (url)" form. */
+const oldLinks = (v: unknown): unknown =>
+    typeof v === "string"
+        ? v.replace(LINK_MARKUP, "$1 ($2)")
+        : Array.isArray(v)
+          ? v.map(oldLinks)
+          : v && typeof v === "object"
+            ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, oldLinks(x)]))
+            : v;
+
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * True when `current` still is what the first converter produced from the
+ * backup, so nobody has edited it: the derived recipe with links written the
+ * old way has the same text, steps and timings, and its photos (in any
+ * position) are exactly the old flat photo list.
+ */
+export const isUneditedConversion = (current: Recipe, derived: Recipe): boolean => {
+    const d = oldLinks(derived) as Recipe;
+    const text = (r: Recipe) => ({
+        intro: r.intro, prepMinutes: r.prepMinutes, cookMinutes: r.cookMinutes, servings: r.servings,
+        ingredientGroups: r.ingredientGroups, stepGroups: r.stepGroups, notes: r.notes, videoUrl: r.videoUrl,
+    });
+    const photos = (r: Recipe) => [...r.introPhotos, ...r.ingredientPhotos, ...r.photos].sort();
+    return sameJson(text(current), text(d)) && sameJson(photos(current), photos(d));
+};
+
+/**
+ * Re-derives converted recipes from recipe_data_backup with the current
+ * converter (photo positions, link markup, tags). An entry is only replaced
+ * when isUneditedConversion holds; tags already on the entry are kept. Entries
+ * whose recipe differs (edited by hand) are counted as skipped and left alone.
+ * Idempotent: a second run derives the same recipe and writes nothing.
+ */
+export const rederiveRecipes = async (tx: DbOrTx) => {
+    const done = { rederived: 0, skipped: 0 };
+    const exists = await tx.execute(sql`select to_regclass('recipe_data_backup') as t`);
+    if (!(exists as unknown as { rows: { t: string | null }[] }).rows[0]?.t) return done;
+    const rows = (await tx.execute(sql`select entry_id, data from recipe_data_backup`)) as unknown as {
+        rows: { entry_id: string; data: Record<string, unknown> }[];
+    };
+    for (const row of rows.rows) {
+        const [entry] = await tx.select().from(collectionEntriesTable).where(eq(collectionEntriesTable.id, row.entry_id));
+        if (!entry) continue;
+        const data = (entry.data ?? {}) as Record<string, unknown>;
+        const current = normalizeRecipe(data.recipe);
+        const derived = normalizeRecipe(legacyToRecipe(row.data));
+        if (!current || !derived) continue;
+        if (!isUneditedConversion(current, derived)) {
+            if (!sameJson(current, derived)) done.skipped++;
+            continue;
+        }
+        const next: Recipe = { ...derived, tags: current.tags.length ? current.tags : derived.tags };
+        if (sameJson(next, current)) continue;
+        await tx.update(collectionEntriesTable).set({ data: { ...data, recipe: next } })
+            .where(eq(collectionEntriesTable.id, entry.id));
+        done.rederived++;
     }
     return done;
 };

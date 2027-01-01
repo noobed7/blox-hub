@@ -133,6 +133,19 @@ const Settings = () => {
                 </div>
 
                 <div className="space-y-2">
+                  <Label htmlFor="author-name">Author name</Label>
+                  <Input
+                    id="author-name"
+                    placeholder={form.siteTitle}
+                    value={form.authorName ?? ""}
+                    onChange={(e) => handleChange("authorName", e.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Shown as "Written by" on posts and recipe cards. Leave empty to use the site title.
+                  </p>
+                </div>
+
+                <div className="space-y-2">
                   <Label>Site Icon</Label>
                   <div className="flex flex-wrap items-center gap-4">
                     <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border-2 border-dashed overflow-hidden">

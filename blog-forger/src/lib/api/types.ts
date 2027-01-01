@@ -187,6 +187,7 @@ export interface ListCommentsResponse {
 export interface SettingsResponse {
   siteTitle: string;
   tagline: string;
+  authorName: string | null;
   siteIcon: string | null;
   homeSlug: string | null;
   language: string;

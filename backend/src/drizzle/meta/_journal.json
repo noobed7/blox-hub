@@ -99,6 +99,13 @@
       "when": 1798812318282,
       "tag": "0013_misty_norrin_radd",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798820753320,
+      "tag": "0014_solid_thena",
+      "breakpoints": true
     }
   ]
 }
