@@ -146,11 +146,17 @@ const Categories = () => {
     <AdminLayout title="Categories" subtitle="Manage your content categories">
       <div className="space-y-6">
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <CardTitle>All Categories</CardTitle>
-            <div className="flex items-center gap-3">
+          <CardHeader className="space-y-3 p-4 sm:p-6">
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle>All Categories</CardTitle>
+              <Button onClick={openCreate}>
+                <Plus className="mr-2 h-4 w-4" />
+                New Category
+              </Button>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <Select value={collectionFilter} onValueChange={setCollectionFilter}>
-                <SelectTrigger className="w-48">
+                <SelectTrigger className="sm:w-48" aria-label="Filter by collection">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -162,22 +168,20 @@ const Categories = () => {
                   ))}
                 </SelectContent>
               </Select>
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <div className="relative sm:w-56">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
+                  type="search"
+                  enterKeyHint="search"
                   placeholder="Search categories..."
-                  className="w-56 pl-9"
+                  className="pl-9"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
               </div>
-              <Button onClick={openCreate}>
-                <Plus className="mr-2 h-4 w-4" />
-                New Category
-              </Button>
             </div>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
             {isLoading ? (
               <div className="flex items-center justify-center py-10 text-muted-foreground">
                 <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Loading…
@@ -187,6 +191,44 @@ const Categories = () => {
                 {error instanceof Error ? error.message : "Failed to load categories"}
               </p>
             ) : (
+              <>
+              <div className="space-y-3 md:hidden">
+                {filtered.length === 0 ? (
+                  <p className="py-8 text-center text-muted-foreground">No categories found.</p>
+                ) : (
+                  filtered.map((category) => (
+                    <div key={category.id} className="flex items-center gap-3 rounded-lg border p-3">
+                      {category.image ? (
+                        <img src={category.image} alt="" className="h-12 w-12 shrink-0 rounded object-cover" />
+                      ) : (
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded bg-secondary">
+                          <ImageIcon className="h-5 w-5 text-muted-foreground" />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium break-words">{category.name}</p>
+                        <p className="text-xs text-muted-foreground break-words">
+                          {collectionName(category.collectionId)} • /{category.slug}
+                        </p>
+                        {category.description && (
+                          <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
+                            {category.description}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 flex-col">
+                        <Button variant="ghost" size="icon" aria-label={`Edit ${category.name}`} onClick={() => openEdit(category)}>
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="text-destructive" aria-label={`Delete ${category.name}`} onClick={() => setPendingDelete(category)}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+              <div className="hidden md:block">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -237,6 +279,7 @@ const Categories = () => {
                             <Button
                               variant="ghost"
                               size="icon"
+                              aria-label={`Edit ${category.name}`}
                               onClick={() => openEdit(category)}
                             >
                               <Edit className="h-4 w-4" />
@@ -245,6 +288,7 @@ const Categories = () => {
                               variant="ghost"
                               size="icon"
                               className="text-destructive"
+                              aria-label={`Delete ${category.name}`}
                               onClick={() => setPendingDelete(category)}
                             >
                               <Trash2 className="h-4 w-4" />
@@ -256,6 +300,8 @@ const Categories = () => {
                   )}
                 </TableBody>
               </Table>
+              </div>
+              </>
             )}
           </CardContent>
         </Card>
@@ -309,10 +355,12 @@ const Categories = () => {
                 <Input
                   value={form.image}
                   onChange={(e) => setForm({ ...form, image: e.target.value })}
+                  type="url"
+                  inputMode="url"
                   placeholder="Image URL"
                   className="flex-1"
                 />
-                <Button variant="outline" size="icon" onClick={() => setMediaOpen(true)}>
+                <Button variant="outline" size="icon" className="shrink-0" aria-label="Choose or upload a photo" onClick={() => setMediaOpen(true)}>
                   <ImageIcon className="h-4 w-4" />
                 </Button>
               </div>
@@ -325,7 +373,7 @@ const Categories = () => {
               )}
             </div>
           </div>
-          <DialogFooter>
+          <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" onClick={() => setShowDialog(false)}>
               Cancel
             </Button>
@@ -345,7 +393,7 @@ const Categories = () => {
           <p className="text-sm text-muted-foreground">
             This permanently deletes &quot;{pendingDelete?.name}&quot;.
           </p>
-          <DialogFooter>
+          <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" onClick={() => setPendingDelete(null)}>
               Cancel
             </Button>

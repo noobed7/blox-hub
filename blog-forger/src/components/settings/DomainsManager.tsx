@@ -122,6 +122,8 @@ export const DomainsManager = () => {
               onChange={(e) => setNewDomain(e.target.value)}
               placeholder="healthywithdeni.com"
               autoComplete="off"
+              autoCapitalize="none"
+              inputMode="url"
               spellCheck={false}
             />
           </div>
@@ -170,14 +172,14 @@ export const DomainsManager = () => {
                 verifyDomain.isPending && verifyDomain.variables === domain.id;
               return (
                 <div key={domain.id} className="rounded-lg border p-4 space-y-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="flex min-w-0 items-center gap-3">
                       <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary">
                         <Globe className="h-4 w-4" />
                       </div>
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <p className="font-medium">{domain.domain}</p>
+                          <p className="font-medium break-all">{domain.domain}</p>
                           {domain.isPrimary && (
                             <Badge variant="secondary" className="text-xs">
                               Primary

@@ -159,14 +159,14 @@ const Pages = () => {
       <div className="space-y-6">
         <div>
             <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
+              <CardHeader className="flex flex-row items-center justify-between gap-2 p-4 sm:p-6">
                 <CardTitle>All Pages</CardTitle>
                 <Button onClick={handleNew}>
                   <Plus className="mr-2 h-4 w-4" />
                   New Page
                 </Button>
               </CardHeader>
-              <CardContent>
+              <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
                 {isLoading ? (
                   <div className="space-y-3">
                     {Array.from({ length: 4 }).map((_, i) => (
@@ -196,26 +196,26 @@ const Pages = () => {
                       return (
                       <div
                         key={page.id}
-                        className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-accent/50"
+                        className="flex flex-col gap-3 rounded-lg border p-3 sm:p-4 transition-colors hover:bg-accent/50 md:flex-row md:items-center md:justify-between"
                       >
-                        <div className="flex items-center gap-4">
-                          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary">
+                        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-secondary">
                             {tpl ? (
                               <LayoutTemplate className="h-5 w-5 text-secondary-foreground" />
                             ) : (
                               <FileText className="h-5 w-5 text-secondary-foreground" />
                             )}
                           </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <p className="font-medium">{page.title}</p>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="font-medium break-words">{page.title}</p>
                               {tpl && (
                                 <Badge variant="outline" className="text-[10px] font-normal">
                                   {tpl.namePlural} {tpl.role} template
                                 </Badge>
                               )}
                             </div>
-                            <p className="text-sm text-muted-foreground">
+                            <p className="text-sm text-muted-foreground break-words">
                               {tpl ? (
                                 <>
                                   <span className="font-mono">
@@ -231,7 +231,7 @@ const Pages = () => {
                             </p>
                           </div>
                         </div>
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                           <Badge variant={page.status === "published" ? "default" : "secondary"}>
                             {page.status}
                           </Badge>

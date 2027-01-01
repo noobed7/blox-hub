@@ -58,14 +58,14 @@ const Pager = ({
   onChange: (page: number) => void;
 }) =>
   totalPages > 1 ? (
-    <div className="flex items-center justify-end gap-2 pt-4">
-      <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onChange(page - 1)}>
+    <div className="flex items-center justify-between gap-2 pt-4 sm:justify-end">
+      <Button variant="outline" disabled={page <= 1} onClick={() => onChange(page - 1)}>
         Previous
       </Button>
       <span className="text-sm text-muted-foreground">
         Page {page} of {totalPages}
       </span>
-      <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => onChange(page + 1)}>
+      <Button variant="outline" disabled={page >= totalPages} onClick={() => onChange(page + 1)}>
         Next
       </Button>
     </div>
@@ -110,20 +110,24 @@ const MessagesTab = () => {
   return (
     <div className="space-y-4">
       <div className="flex gap-2">
-        <Badge
+        <Button
+          size="sm"
+          className="rounded-full"
           variant={!unreadOnly ? "default" : "outline"}
-          className="cursor-pointer"
+          aria-pressed={!unreadOnly}
           onClick={() => { setUnreadOnly(false); setPage(1); }}
         >
           All
-        </Badge>
-        <Badge
+        </Button>
+        <Button
+          size="sm"
+          className="rounded-full"
           variant={unreadOnly ? "default" : "outline"}
-          className="cursor-pointer"
+          aria-pressed={unreadOnly}
           onClick={() => { setUnreadOnly(true); setPage(1); }}
         >
           Unread ({query.data?.unread ?? 0})
-        </Badge>
+        </Button>
       </div>
 
       <Card>
@@ -142,6 +146,34 @@ const MessagesTab = () => {
           ) : messages.length === 0 ? (
             <p className="text-center text-muted-foreground py-8">No messages yet.</p>
           ) : (
+            <>
+            <div className="space-y-2 md:hidden">
+              {messages.map((m) => (
+                <div key={m.id} className={`rounded-lg border p-3 ${!m.isRead ? "bg-accent/30" : ""}`}>
+                  <button type="button" className="block w-full min-h-[44px] text-left" onClick={() => openMessage(m)}>
+                    <div className="flex items-start justify-between gap-2">
+                      <p className={`break-words ${!m.isRead ? "font-semibold" : "font-medium"}`}>{m.name}</p>
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        {formatDistanceToNow(new Date(m.date), { addSuffix: true })}
+                      </span>
+                    </div>
+                    <p className="text-sm text-muted-foreground break-words">{m.email}</p>
+                    <p className={`mt-1 text-sm break-words ${!m.isRead ? "font-semibold" : ""}`}>
+                      {m.subject || <span className="text-muted-foreground italic">(no subject)</span>}
+                    </p>
+                  </button>
+                  <div className="mt-1 flex justify-end gap-1">
+                    <Button variant="ghost" size="icon" aria-label={m.isRead ? "Mark as unread" : "Mark as read"} onClick={() => toggleRead(m)}>
+                      {m.isRead ? <Mail className="h-4 w-4" /> : <MailOpen className="h-4 w-4" />}
+                    </Button>
+                    <Button variant="ghost" size="icon" className="text-destructive" aria-label="Delete" onClick={() => setToDelete(m)}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="hidden md:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -166,7 +198,7 @@ const MessagesTab = () => {
                     </TableCell>
                     <TableCell>
                       <div className="flex gap-1">
-                        <Button variant="ghost" size="icon" className="h-8 w-8" title="View" onClick={() => openMessage(m)}>
+                        <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="View" title="View" onClick={() => openMessage(m)}>
                           <Eye className="h-4 w-4" />
                         </Button>
                         <Button
@@ -193,6 +225,8 @@ const MessagesTab = () => {
                 ))}
               </TableBody>
             </Table>
+            </div>
+            </>
           )}
           <Pager page={page} totalPages={query.data?.totalPages ?? 1} onChange={setPage} />
         </CardContent>
@@ -303,12 +337,15 @@ const SubscribersTab = () => {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 gap-2 flex-wrap">
           <CardTitle>Newsletter subscribers ({query.data?.total ?? 0})</CardTitle>
-          <div className="flex gap-2">
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
+                type="search"
+                inputMode="email"
+                enterKeyHint="search"
                 placeholder="Search email..."
-                className="w-56 pl-9"
+                className="sm:w-56 pl-9"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
               />
@@ -331,6 +368,24 @@ const SubscribersTab = () => {
           ) : subscribers.length === 0 ? (
             <p className="text-center text-muted-foreground py-8">No subscribers yet.</p>
           ) : (
+            <>
+            <div className="space-y-2 md:hidden">
+              {subscribers.map((s) => (
+                <div key={s.id} className="flex items-center gap-2 rounded-lg border p-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium break-all">{s.email}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {s.language ? `${s.language.toUpperCase()} • ` : ""}
+                      {formatDistanceToNow(new Date(s.date), { addSuffix: true })}
+                    </p>
+                  </div>
+                  <Button variant="ghost" size="icon" className="shrink-0 text-destructive" aria-label={`Remove ${s.email}`} onClick={() => setToDelete(s)}>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+            <div className="hidden md:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -365,6 +420,8 @@ const SubscribersTab = () => {
                 ))}
               </TableBody>
             </Table>
+            </div>
+            </>
           )}
           <Pager page={page} totalPages={query.data?.totalPages ?? 1} onChange={setPage} />
         </CardContent>
@@ -397,7 +454,7 @@ const SubscribersTab = () => {
 const Feedback = () => (
   <AdminLayout title="Feedback" subtitle="Contact messages and newsletter subscribers from your site">
     <Tabs defaultValue="messages" className="space-y-4">
-      <TabsList>
+      <TabsList className="grid w-full grid-cols-2 h-11 sm:inline-flex sm:w-auto sm:h-10">
         <TabsTrigger value="messages">Messages</TabsTrigger>
         <TabsTrigger value="subscribers">Subscribers</TabsTrigger>
       </TabsList>

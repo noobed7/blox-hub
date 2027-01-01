@@ -73,7 +73,7 @@ export const AdminHeader = ({ title, subtitle, onMenuClick }: AdminHeaderProps) 
         ) : (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="relative h-9 w-9 rounded-full">
+              <Button variant="ghost" className="relative h-11 w-11 rounded-full p-0 md:h-9 md:w-9">
                 <Avatar className="h-9 w-9">
                   {user.image ? <AvatarImage src={user.image} alt={user.name || user.email} /> : null}
                   <AvatarFallback className="bg-primary text-primary-foreground">

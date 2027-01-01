@@ -283,14 +283,14 @@ const Collections = () => {
     >
       <div className="space-y-6">
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 p-4 sm:p-6">
             <CardTitle>Content Types</CardTitle>
             <Button onClick={openCreate}>
               <Plus className="mr-2 h-4 w-4" />
               New Collection
             </Button>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-3 p-4 pt-0 sm:p-6 sm:pt-0">
             {isLoading ? (
               <div className="flex items-center justify-center py-10 text-muted-foreground">
                 <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Loading…
@@ -340,10 +340,10 @@ const Collections = () => {
               (collections ?? []).map((c) => (
                 <div
                   key={c.id}
-                  className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-accent/50"
+                  className="flex flex-col gap-3 rounded-lg border p-3 sm:p-4 transition-colors hover:bg-accent/50 md:flex-row md:items-center md:justify-between"
                 >
-                  <div className="flex items-center gap-4">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary">
+                  <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-secondary">
                       <Database className="h-5 w-5 text-secondary-foreground" />
                     </div>
                     <div>
@@ -370,7 +370,7 @@ const Collections = () => {
                       </div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                     <Badge variant="secondary">{c.entryCount ?? 0} entries</Badge>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -447,14 +447,14 @@ const Collections = () => {
       </div>
 
       <Dialog open={showDialog} onOpenChange={setShowDialog}>
-        <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
+        <DialogContent className="max-w-2xl max-h-[92dvh] sm:max-h-[85vh] flex flex-col overflow-hidden">
           <DialogHeader>
             <DialogTitle>{editing ? "Edit Collection" : "New Collection"}</DialogTitle>
           </DialogHeader>
 
-          <div className="flex-1 min-h-0 overflow-y-auto -mx-6 px-6">
+          <div className="flex-1 min-h-0 overflow-y-auto -mx-4 px-4 sm:-mx-6 sm:px-6">
             <div className="space-y-5 py-1">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>Singular name *</Label>
                   <Input
@@ -473,7 +473,7 @@ const Collections = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>Base path</Label>
                   <Input
@@ -514,7 +514,7 @@ const Collections = () => {
 
               <Separator />
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>Single template page</Label>
                   <Select
@@ -602,7 +602,7 @@ const Collections = () => {
             </div>
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" onClick={() => setShowDialog(false)}>
               Cancel
             </Button>
@@ -667,7 +667,7 @@ const FieldRow = ({
   return (
     <div className="rounded-lg border p-3 space-y-3">
       <div className="flex items-start gap-2">
-        <div className="grid flex-1 grid-cols-2 gap-2">
+        <div className="grid flex-1 grid-cols-1 sm:grid-cols-2 gap-2">
           <div className="space-y-1">
             <Label className="text-xs">Label</Label>
             <Input
@@ -696,7 +696,7 @@ const FieldRow = ({
           <Button
             variant="ghost"
             size="icon"
-            className="h-7 w-7"
+            className="h-11 w-11 md:h-7 md:w-7"
             disabled={isFirst}
             onClick={() => onMove(-1)}
           >
@@ -705,7 +705,7 @@ const FieldRow = ({
           <Button
             variant="ghost"
             size="icon"
-            className="h-7 w-7"
+            className="h-11 w-11 md:h-7 md:w-7"
             disabled={isLast}
             onClick={() => onMove(1)}
           >
@@ -715,14 +715,14 @@ const FieldRow = ({
         <Button
           variant="ghost"
           size="icon"
-          className="h-7 w-7 text-destructive"
+          className="h-11 w-11 md:h-7 md:w-7 text-destructive"
           onClick={onRemove}
         >
           <Trash2 className="h-3.5 w-3.5" />
         </Button>
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <div className="space-y-1">
           <Label className="text-xs">Type</Label>
           <Select

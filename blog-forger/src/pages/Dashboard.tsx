@@ -27,7 +27,7 @@ const DraftsList = ({ collection }: { collection: CollectionRecord }) => {
         <li key={entry.id}>
           <Link
             to={`/collections/${collection.id}/entries/${entry.id}`}
-            className="flex items-center justify-between gap-3 py-2 text-sm hover:text-primary"
+            className="flex items-center justify-between gap-3 py-3 min-h-[44px] text-sm hover:text-primary"
           >
             <span className="truncate">{entry.title || "Untitled"}</span>
             <span className="shrink-0 text-xs text-muted-foreground">{collection.name}</span>
@@ -51,11 +51,11 @@ const Dashboard = () => {
   return (
     <AdminLayout title="Home" subtitle="What needs your attention today">
       <div className="space-y-6">
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap [&>a]:w-full sm:[&>a]:w-auto [&>button]:w-full sm:[&>button]:w-auto">
           {collectionsQuery.isLoading ? (
             <Skeleton className="h-10 w-40" />
           ) : collections.length === 0 ? (
-            <Button asChild>
+            <Button asChild size="lg">
               <Link to="/collections">
                 <Plus className="mr-2 h-4 w-4" />
                 Set up your recipes
@@ -63,7 +63,7 @@ const Dashboard = () => {
             </Button>
           ) : (
             collections.map((c) => (
-              <Button asChild key={c.id}>
+              <Button asChild key={c.id} size="lg">
                 <Link to={`/collections/${c.id}/entries/new`}>
                   <Plus className="mr-2 h-4 w-4" />
                   New {c.name.toLowerCase()}
@@ -82,7 +82,7 @@ const Dashboard = () => {
         <div className="grid gap-4 sm:grid-cols-2">
           <Link to="/comments">
             <Card className="transition-colors hover:bg-accent/40">
-              <CardContent className="flex items-center gap-4 p-6">
+              <CardContent className="flex items-center gap-4 p-4 sm:p-6">
                 <MessageSquare className="h-8 w-8 text-primary" />
                 <div>
                   <p className="text-2xl font-bold">{pendingQuery.isLoading ? "–" : pendingCount}</p>
@@ -93,7 +93,7 @@ const Dashboard = () => {
           </Link>
           <Link to="/feedback">
             <Card className="transition-colors hover:bg-accent/40">
-              <CardContent className="flex items-center gap-4 p-6">
+              <CardContent className="flex items-center gap-4 p-4 sm:p-6">
                 <Mail className="h-8 w-8 text-primary" />
                 <div>
                   <p className="text-2xl font-bold">{messagesQuery.isLoading ? "–" : unreadCount}</p>

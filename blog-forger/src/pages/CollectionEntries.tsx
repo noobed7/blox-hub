@@ -167,7 +167,7 @@ const CollectionEntries = () => {
         </Button>
 
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 p-4 sm:p-6">
             <CardTitle>All entries</CardTitle>
             <Button
               onClick={() => navigate(`/collections/${collectionId}/entries/new`)}
@@ -177,7 +177,7 @@ const CollectionEntries = () => {
               New entry
             </Button>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-3 p-4 pt-0 sm:p-6 sm:pt-0">
             <div className="space-y-3">
               <Tabs
                 value={statusFilter}
@@ -186,7 +186,7 @@ const CollectionEntries = () => {
                   setPage(1);
                 }}
               >
-                <TabsList>
+                <TabsList className="grid w-full grid-cols-3 h-11 sm:inline-flex sm:w-auto sm:h-10">
                   <TabsTrigger value={ALL}>All</TabsTrigger>
                   <TabsTrigger value="published">Published</TabsTrigger>
                   <TabsTrigger value="draft">Drafts</TabsTrigger>
@@ -194,8 +194,10 @@ const CollectionEntries = () => {
               </Tabs>
               <div className="flex flex-col gap-2 sm:flex-row">
                 <div className="relative flex-1">
-                  <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
+                    type="search"
+                    enterKeyHint="search"
                     value={searchInput}
                     onChange={(e) => setSearchInput(e.target.value)}
                     placeholder="Search by title…"
@@ -279,15 +281,15 @@ const CollectionEntries = () => {
               entries.map((entry) => (
                 <div
                   key={entry.id}
-                  className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-accent/50"
+                  className="flex flex-col gap-3 rounded-lg border p-3 sm:p-4 transition-colors hover:bg-accent/50 md:flex-row md:items-center md:justify-between"
                 >
-                  <div className="flex items-center gap-4">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary">
+                  <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-secondary">
                       <FileText className="h-5 w-5 text-secondary-foreground" />
                     </div>
-                    <div>
-                      <p className="font-medium">{entry.title}</p>
-                      <p className="text-sm text-muted-foreground">
+                    <div className="min-w-0">
+                      <p className="font-medium break-words">{entry.title}</p>
+                      <p className="text-sm text-muted-foreground break-words">
                         <span className="font-mono">
                           /{collection?.basePath ?? "…"}/{entry.slug}
                         </span>{" "}
@@ -295,7 +297,7 @@ const CollectionEntries = () => {
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                     <Badge variant={entry.status === "published" ? "default" : "secondary"}>
                       {entry.status}
                     </Badge>
@@ -342,7 +344,7 @@ const CollectionEntries = () => {
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <span className="whitespace-nowrap">Rows per page</span>
                   <Select value={String(limit)} onValueChange={handleLimitChange}>
-                    <SelectTrigger className="h-8 w-[76px]">
+                    <SelectTrigger className="h-10 w-[84px] md:h-8 md:w-[76px]">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -363,7 +365,7 @@ const CollectionEntries = () => {
                     <Button
                       variant="outline"
                       size="icon"
-                      className="h-8 w-8"
+                      className="h-11 w-11 md:h-8 md:w-8"
                       disabled={page <= 1 || isFetching}
                       onClick={() => setPage((p) => Math.max(1, p - 1))}
                       aria-label="Previous page"
@@ -376,7 +378,7 @@ const CollectionEntries = () => {
                     <Button
                       variant="outline"
                       size="icon"
-                      className="h-8 w-8"
+                      className="h-11 w-11 md:h-8 md:w-8"
                       disabled={page >= totalPages || isFetching}
                       onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                       aria-label="Next page"
@@ -399,7 +401,7 @@ const CollectionEntries = () => {
           <p className="text-sm text-muted-foreground">
             This permanently deletes &quot;{pendingDelete?.title}&quot;.
           </p>
-          <DialogFooter>
+          <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" onClick={() => setPendingDelete(null)}>
               Cancel
             </Button>

@@ -137,44 +137,35 @@ const Comments = () => {
   return (
     <AdminLayout title="Comments" subtitle="Manage and moderate user comments">
       <div className="space-y-6">
-        <div className="flex gap-2">
-          <Badge
-            variant={statusFilter === "all" ? "default" : "outline"}
-            className="cursor-pointer"
-            onClick={() => setStatusFilter("all")}
-          >
-            All ({totalCount})
-          </Badge>
-          <Badge
-            variant={statusFilter === "pending" ? "default" : "outline"}
-            className="cursor-pointer"
-            onClick={() => setStatusFilter("pending")}
-          >
-            Pending ({counts.pending})
-          </Badge>
-          <Badge
-            variant={statusFilter === "approved" ? "default" : "outline"}
-            className="cursor-pointer"
-            onClick={() => setStatusFilter("approved")}
-          >
-            Approved ({counts.approved})
-          </Badge>
-          <Badge
-            variant={statusFilter === "spam" ? "default" : "outline"}
-            className="cursor-pointer"
-            onClick={() => setStatusFilter("spam")}
-          >
-            Spam ({counts.spam})
-          </Badge>
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0">
+          {(
+            [
+              ["all", `All (${totalCount})`],
+              ["pending", `Pending (${counts.pending})`],
+              ["approved", `Approved (${counts.approved})`],
+              ["spam", `Spam (${counts.spam})`],
+            ] as const
+          ).map(([key, label]) => (
+            <Button
+              key={key}
+              size="sm"
+              variant={statusFilter === key ? "default" : "outline"}
+              className="shrink-0 rounded-full"
+              aria-pressed={statusFilter === key}
+              onClick={() => setStatusFilter(key)}
+            >
+              {label}
+            </Button>
+          ))}
         </div>
 
         <Card>
-          <CardHeader>
+          <CardHeader className="p-4 sm:p-6">
             <CardTitle>
               {statusFilter === "all" ? "All Comments" : `${statusFilter.charAt(0).toUpperCase() + statusFilter.slice(1)} Comments`}
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-6">
+          <CardContent className="space-y-6 p-4 pt-0 sm:p-6 sm:pt-0">
             {commentsQuery.isLoading ? (
               Array.from({ length: 3 }).map((_, i) => (
                 <Skeleton key={i} className="h-28 w-full rounded-lg" />
@@ -188,17 +179,17 @@ const Comments = () => {
             ) : (
               comments.map((comment) => (
               <div key={comment.id} className="space-y-3">
-                <div className="flex gap-4 rounded-lg border p-4">
-                  <Avatar className="h-10 w-10">
+                <div className="flex gap-3 rounded-lg border p-3 sm:gap-4 sm:p-4">
+                  <Avatar className="hidden h-10 w-10 shrink-0 sm:flex">
                     <AvatarFallback className="bg-secondary text-secondary-foreground">
                       {comment.author.split(" ").map((n) => n[0]).join("")}
                     </AvatarFallback>
                   </Avatar>
-                  <div className="flex-1 space-y-2">
-                    <div className="flex items-start justify-between">
-                      <div>
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
                         <p className="font-medium">{comment.author}</p>
-                        <p className="text-sm text-muted-foreground">
+                        <p className="text-sm text-muted-foreground break-words">
                           {comment.email} • {formatDistanceToNow(new Date(comment.date), { addSuffix: true })}
                         </p>
                         <p className="text-sm text-muted-foreground">
@@ -207,8 +198,8 @@ const Comments = () => {
                       </div>
                       {getStatusBadge(comment.status)}
                     </div>
-                    <p className="text-sm">{comment.content}</p>
-                    <div className="flex gap-2 pt-2">
+                    <p className="text-sm break-words">{comment.content}</p>
+                    <div className="flex flex-wrap gap-2 pt-2">
                       <Button variant="outline" size="sm" onClick={() => handleReply(comment)}>
                         <Reply className="mr-2 h-4 w-4" />
                         Reply
@@ -218,7 +209,7 @@ const Comments = () => {
                           <Button
                             variant="outline"
                             size="sm"
-                            className="text-green-600 hover:text-green-700"
+                            className="order-first text-green-600 hover:text-green-700"
                             onClick={() => handleApprove(comment.id)}
                             disabled={updateStatus.isPending}
                           >
@@ -252,10 +243,10 @@ const Comments = () => {
 
                 {/* Replies */}
                 {comment.replies && comment.replies.map((reply) => (
-                  <div key={reply.id} className="ml-14 flex gap-4 rounded-lg border border-dashed bg-accent/30 p-4">
+                  <div key={reply.id} className="ml-4 sm:ml-14 flex gap-3 sm:gap-4 rounded-lg border border-dashed bg-accent/30 p-3 sm:p-4">
                     <CornerDownRight className="h-4 w-4 text-muted-foreground shrink-0 mt-1" />
                     <div className="flex-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <p className="font-medium text-sm">{reply.author}</p>
                         <Badge variant="secondary" className="text-xs">Admin</Badge>
                         <span className="text-xs text-muted-foreground">
@@ -292,7 +283,7 @@ const Comments = () => {
               rows={4}
             />
           </div>
-          <DialogFooter>
+          <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" onClick={() => setReplyDialogOpen(false)}>
               Cancel
             </Button>

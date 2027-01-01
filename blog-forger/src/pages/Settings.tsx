@@ -85,7 +85,7 @@ const Settings = () => {
           </div>
         ) : (
           <div className="space-y-6">
-            <Skeleton className="h-10 w-96" />
+            <Skeleton className="h-10 w-full max-w-sm" />
             <Skeleton className="h-64 w-full rounded-lg" />
             <Skeleton className="h-64 w-full rounded-lg" />
           </div>
@@ -98,7 +98,7 @@ const Settings = () => {
     <AdminLayout title="Settings" subtitle="Configure your blog settings and preferences">
       <div className="space-y-6">
         <Tabs defaultValue="general" className="space-y-6">
-          <TabsList>
+          <TabsList className="grid w-full grid-cols-3 h-11 sm:inline-flex sm:w-auto sm:h-10">
             <TabsTrigger value="general">General</TabsTrigger>
             <TabsTrigger value="comments">Comments</TabsTrigger>
             <TabsTrigger value="domains">Domains</TabsTrigger>
@@ -134,8 +134,8 @@ const Settings = () => {
 
                 <div className="space-y-2">
                   <Label>Site Icon</Label>
-                  <div className="flex items-center gap-4">
-                    <div className="flex h-16 w-16 items-center justify-center rounded-lg border-2 border-dashed overflow-hidden">
+                  <div className="flex flex-wrap items-center gap-4">
+                    <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border-2 border-dashed overflow-hidden">
                       {form.siteIcon ? (
                         <img src={form.siteIcon} alt="Site icon" className="w-full h-full object-cover" />
                       ) : (
@@ -143,7 +143,7 @@ const Settings = () => {
                       )}
                     </div>
                     <div>
-                      <Button variant="outline" size="sm" onClick={() => setShowMediaPicker(true)}>
+                      <Button variant="outline" onClick={() => setShowMediaPicker(true)}>
                         <ImageIcon className="h-4 w-4 mr-2" />
                         Upload Icon
                       </Button>
@@ -284,6 +284,9 @@ const Settings = () => {
                     <Label htmlFor="facebook">Facebook URL</Label>
                     <Input
                       id="facebook"
+                      type="url"
+                      inputMode="url"
+                      autoCapitalize="none"
                       placeholder="https://facebook.com/yourpage"
                       value={form.facebookUrl ?? ""}
                       onChange={(e) => handleChange("facebookUrl", e.target.value)}
@@ -293,6 +296,9 @@ const Settings = () => {
                     <Label htmlFor="instagram">Instagram URL</Label>
                     <Input
                       id="instagram"
+                      type="url"
+                      inputMode="url"
+                      autoCapitalize="none"
                       placeholder="https://instagram.com/yourhandle"
                       value={form.instagramUrl ?? ""}
                       onChange={(e) => handleChange("instagramUrl", e.target.value)}
@@ -302,6 +308,9 @@ const Settings = () => {
                     <Label htmlFor="twitter">Twitter / X URL</Label>
                     <Input
                       id="twitter"
+                      type="url"
+                      inputMode="url"
+                      autoCapitalize="none"
                       placeholder="https://x.com/yourhandle"
                       value={form.twitterUrl ?? ""}
                       onChange={(e) => handleChange("twitterUrl", e.target.value)}
@@ -311,6 +320,9 @@ const Settings = () => {
                     <Label htmlFor="youtube">YouTube URL</Label>
                     <Input
                       id="youtube"
+                      type="url"
+                      inputMode="url"
+                      autoCapitalize="none"
                       placeholder="https://youtube.com/@yourchannel"
                       value={form.youtubeUrl ?? ""}
                       onChange={(e) => handleChange("youtubeUrl", e.target.value)}
@@ -329,7 +341,7 @@ const Settings = () => {
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-4">
                     <div>
                       <Label>Manual Approval Required</Label>
                       <p className="text-sm text-muted-foreground">
@@ -337,12 +349,13 @@ const Settings = () => {
                       </p>
                     </div>
                     <Switch
+                      className="shrink-0"
                       checked={form.requireApproval}
                       onCheckedChange={(val) => handleChange("requireApproval", val)}
                     />
                   </div>
                   <Separator />
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-4">
                     <div>
                       <Label>Previously Approved Required</Label>
                       <p className="text-sm text-muted-foreground">
@@ -350,6 +363,7 @@ const Settings = () => {
                       </p>
                     </div>
                     <Switch
+                      className="shrink-0"
                       checked={form.requirePreviousApproval}
                       onCheckedChange={(val) => handleChange("requirePreviousApproval", val)}
                     />
@@ -364,8 +378,8 @@ const Settings = () => {
           </TabsContent>
         </Tabs>
 
-        <div className="flex justify-end">
-          <Button onClick={handleSave} disabled={!hasChanges || updateSettings.isPending}>
+        <div className="sticky bottom-0 z-20 -mx-4 border-t bg-background/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0 flex justify-end">
+          <Button className="w-full md:w-auto" onClick={handleSave} disabled={!hasChanges || updateSettings.isPending}>
             {updateSettings.isPending ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             ) : (

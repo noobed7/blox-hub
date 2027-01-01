@@ -273,17 +273,17 @@ const EntryEditor = () => {
       title={isEdit ? "Edit entry" : "New entry"}
       subtitle={collection ? collection.name : undefined}
     >
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
+      <div className="space-y-6 pb-24 md:pb-0">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Button variant="ghost" size="sm" onClick={goBack}>
             <ArrowLeft className="mr-2 h-4 w-4" />
             Back
           </Button>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {isDirty && (
               <span className="text-sm text-muted-foreground">Unsaved changes</span>
             )}
-            <Button variant="outline" onClick={preview} disabled={saving || previewing}>
+            <Button variant="outline" size="sm" onClick={preview} disabled={saving || previewing}>
               {previewing ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : (
@@ -292,13 +292,18 @@ const EntryEditor = () => {
               Preview
             </Button>
             {viewUrl && (
-              <Button variant="outline" asChild>
+              <Button variant="outline" size="sm" asChild>
                 <a href={viewUrl} target="_blank" rel="noopener noreferrer">
                   <ExternalLink className="mr-2 h-4 w-4" />
-                  View on site
+                  <span className="sm:hidden">View</span>
+                  <span className="hidden sm:inline">View on site</span>
                 </a>
               </Button>
             )}
+          </div>
+          {/* Primary actions: pinned to the bottom of the screen on phones so
+              Save / Publish are always one thumb-tap away. */}
+          <div className="fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t bg-background/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur md:static md:z-auto md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none [&>button]:flex-1 md:[&>button]:flex-none">
             {status === "published" ? (
               <>
                 <Button
@@ -353,6 +358,7 @@ const EntryEditor = () => {
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="Entry title"
+                    enterKeyHint="next"
                   />
                 </div>
                 <div className="space-y-2">
@@ -422,11 +428,13 @@ const EntryEditor = () => {
                           <button
                             key={c.id}
                             type="button"
+                            aria-pressed={active}
+                            className="-m-1 p-1 min-h-[44px] flex items-center"
                             onClick={() => toggleCategory(c.id)}
                           >
                             <Badge
                               variant={active ? "default" : "outline"}
-                              className="cursor-pointer"
+                              className="cursor-pointer px-3 py-1.5 text-sm"
                             >
                               {c.name}
                             </Badge>
@@ -505,6 +513,7 @@ const DynamicField = ({ field, value, onChange, onPickImage }: DynamicFieldProps
           <Label>{field.label}</Label>
           <Input
             type="number"
+            inputMode="decimal"
             value={value === undefined || value === null ? "" : String(value)}
             onChange={(e) =>
               onChange(e.target.value === "" ? null : Number(e.target.value))
@@ -563,6 +572,8 @@ const DynamicField = ({ field, value, onChange, onPickImage }: DynamicFieldProps
           <div className="flex gap-2">
             <Input
               value={src}
+              type="url"
+              inputMode="url"
               placeholder="Image URL"
               onChange={(e) => onChange(e.target.value)}
               className="flex-1"
@@ -570,6 +581,8 @@ const DynamicField = ({ field, value, onChange, onPickImage }: DynamicFieldProps
             <Button
               variant="outline"
               size="icon"
+              className="shrink-0"
+              aria-label="Choose or upload a photo"
               onClick={() => onPickImage((url) => onChange(url))}
             >
               <ImageIcon className="h-4 w-4" />
@@ -618,7 +631,8 @@ const ListField = ({ field, value, onChange, onPickImage }: DynamicFieldProps) =
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-7 w-7"
+                aria-label="Move up"
+                className="h-11 w-11 md:h-7 md:w-7"
                 disabled={index === 0}
                 onClick={() => {
                   const next = [...items];
@@ -631,7 +645,8 @@ const ListField = ({ field, value, onChange, onPickImage }: DynamicFieldProps) =
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-7 w-7"
+                aria-label="Move down"
+                className="h-11 w-11 md:h-7 md:w-7"
                 disabled={index === items.length - 1}
                 onClick={() => {
                   const next = [...items];
@@ -644,14 +659,16 @@ const ListField = ({ field, value, onChange, onPickImage }: DynamicFieldProps) =
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-7 w-7 text-destructive"
+                aria-label="Remove item"
+                className="h-11 w-11 md:h-7 md:w-7 text-destructive"
                 onClick={() => update(items.filter((_, i) => i !== index))}
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </Button>
             </div>
             {simple ? (
-              <Input
+              <Textarea
+                rows={2}
                 value={(item.text as string) ?? ""}
                 onChange={(e) => {
                   const next = [...items];
@@ -679,7 +696,6 @@ const ListField = ({ field, value, onChange, onPickImage }: DynamicFieldProps) =
       </div>
       <Button
         variant="outline"
-        size="sm"
         className="w-full"
         onClick={() => update([...items, buildListItem(field)])}
       >

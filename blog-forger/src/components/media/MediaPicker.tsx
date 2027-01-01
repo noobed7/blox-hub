@@ -9,7 +9,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Search, Upload, Image as ImageIcon, Check, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -119,12 +118,12 @@ export const MediaPicker = ({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-w-4xl h-[80vh] flex flex-col">
+      <DialogContent className="max-w-4xl h-[92dvh] sm:h-[80vh] flex flex-col overflow-hidden">
         <DialogHeader>
           <DialogTitle>Select Media</DialogTitle>
         </DialogHeader>
 
-        <div className="flex gap-3 items-center">
+        <div className="flex gap-2 sm:gap-3 items-center">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -144,7 +143,8 @@ export const MediaPicker = ({
             ) : (
               <Upload className="mr-2 h-4 w-4" />
             )}
-            Upload
+            <span className="hidden sm:inline">Upload</span>
+            <span className="sm:hidden">Add</span>
           </Button>
           <input
             ref={fileInputRef}
@@ -159,19 +159,19 @@ export const MediaPicker = ({
         <Tabs
           value={activeTab}
           onValueChange={(v) => setActiveTab(v as MediaKind | "all")}
-          className="flex-1 flex flex-col"
+          className="flex-1 min-h-0 flex flex-col"
         >
-          <TabsList>
+          <TabsList className="grid w-full grid-cols-4 h-11 sm:inline-flex sm:w-auto sm:h-10">
             <TabsTrigger value="all">All</TabsTrigger>
             <TabsTrigger value="image">Images</TabsTrigger>
             <TabsTrigger value="video">Videos</TabsTrigger>
             <TabsTrigger value="audio">Audio</TabsTrigger>
           </TabsList>
 
-          <TabsContent value={activeTab} className="flex-1 mt-4">
-            <ScrollArea className="h-[calc(80vh-240px)]">
+          <TabsContent value={activeTab} className="flex-1 min-h-0 mt-4 overflow-y-auto">
+            <div>
               {mediaQuery.isLoading ? (
-                <div className="grid grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
                   {Array.from({ length: 8 }).map((_, i) => (
                     <Skeleton key={i} className="aspect-square w-full rounded-lg" />
                   ))}
@@ -187,21 +187,21 @@ export const MediaPicker = ({
                   <p className="text-sm">Upload files to get started</p>
                 </div>
               ) : (
-                <div className="grid grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
                   {filteredItems.map((item) => (
                     <button
                       key={item.id}
                       type="button"
                       onClick={() => setSelectedId(item.id)}
                       className={cn(
-                        "relative cursor-pointer rounded-lg border-2 p-2 text-left transition-all hover:shadow-md",
+                        "relative cursor-pointer rounded-lg border-2 p-2 text-left transition-all hover:shadow-md min-h-[44px]",
                         selectedId === item.id
                           ? "border-primary ring-2 ring-primary/20"
                           : "border-border"
                       )}
                     >
                       {selectedId === item.id && (
-                        <div className="absolute -top-2 -right-2 bg-primary text-primary-foreground rounded-full p-1">
+                        <div className="absolute top-0 right-0 sm:-top-2 sm:-right-2 bg-primary text-primary-foreground rounded-full p-1">
                           <Check className="h-4 w-4" />
                         </div>
                       )}
@@ -229,11 +229,11 @@ export const MediaPicker = ({
                   ))}
                 </div>
               )}
-            </ScrollArea>
+            </div>
           </TabsContent>
         </Tabs>
 
-        <DialogFooter>
+        <DialogFooter className="gap-2 sm:gap-0">
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
