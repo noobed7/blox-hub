@@ -51,10 +51,10 @@ export const SearchResultsPage = ({ i18n, term, page, hits, total, pages }: Prop
                                     <div className="p-4">
                                         <h2 className="text-lg font-semibold leading-snug group-hover:underline" style={{ fontFamily: "var(--font-heading, serif)" }}>{hit.title}</h2>
                                         {hit.excerpt && <p className="mt-2 line-clamp-3 text-sm" style={muted}>{hit.excerpt}</p>}
-                                        {(hit.author || hit.publishedOn) && (
+                                        {((hit.author ?? i18n.authorName) || hit.publishedOn) && (
                                             <p className="mt-3 text-xs" style={muted}>
-                                                {hit.author && <span>{t(i18n, "searchBy")} {hit.author}</span>}
-                                                {hit.author && hit.publishedOn && " · "}
+                                                {(hit.author ?? i18n.authorName) && <span>{t(i18n, "searchBy")} {hit.author ?? i18n.authorName}</span>}
+                                                {(hit.author ?? i18n.authorName) && hit.publishedOn && " · "}
                                                 {hit.publishedOn && <time dateTime={hit.publishedOn.toISOString()}>{formatDate(hit.publishedOn, i18n)}</time>}
                                             </p>
                                         )}
