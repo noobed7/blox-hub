@@ -24,7 +24,8 @@ export const buildUrlRegex = (hosts) =>
 
 /** Split a regex match into the URL proper and trailing prose punctuation. */
 const trimMatch = (m) => {
-  let url = m.replace(/&(?:quot|apos|lt|gt|#\d+|#x[0-9a-f]+);.*$/is, "");
+  // An encoded "&" belongs to the query string; other entities (quotes, brackets) end the URL.
+  let url = m.replace(/&(?:quot|apos|lt|gt|#0*(?:34|39|60|62)|#x0*(?:22|27|3c|3e));.*$/is, "");
   url = url.replace(/[.,;:!?]+$/, "");
   return { url, rest: m.slice(url.length) };
 };
@@ -32,7 +33,8 @@ const trimMatch = (m) => {
 /** Canonical fetchable form: https, no fragment, percent-encoded path. Null if unusable. */
 export const normalizeSourceUrl = (raw) => {
   try {
-    const u = new URL(raw.startsWith("//") ? `https:${raw}` : raw);
+    const plain = raw.replace(/&(?:amp|#0*38|#x0*26);/gi, "&");
+    const u = new URL(plain.startsWith("//") ? `https:${plain}` : plain);
     u.protocol = "https:";
     u.hash = "";
     return u.href;

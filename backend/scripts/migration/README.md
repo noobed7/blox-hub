@@ -9,7 +9,7 @@ and is a **dry-run unless `--apply` is passed**. Env comes from your shell or
 | Script | Purpose |
 | --- | --- |
 | `../import-wp-recipes.mjs` | Existing content import (categories, entries). Hot-links images. |
-| `migrate-images.mjs` | Copy images into R2/MinIO, register in `media`, rewrite entries/categories/pages. |
+| `migrate-images.mjs` | Copy images into R2/MinIO, register in `media`, rewrite entries/categories/pages/shared blocks/settings. |
 | `import-comments.mjs` | Import WP comments (with replies and the commenter's website) into `comments`, attached to entries. Re-run after `db:migrate` to fill websites of comments imported earlier. |
 | `add-tags.mjs` | Add the WP tags to already imported recipes (matched by slug/title). Only adds; never removes or overwrites. Dry-run by default. |
 
@@ -43,14 +43,19 @@ uploaded images are reused, nothing is re-downloaded).
 
 ## Options
 
-Common: `--collection recipe` (default), `--source-hosts <hosts>`
+Common: `--collection <slug>` (comments and tags default to `recipe`; images default to
+every collection), `--source-hosts <hosts>`
 (the only hosts any request may hit, including every redirect hop; https only).
 Images: `--max-bytes 15728640`, `--concurrency 4`. Comments: `--wp-base <url>`.
 
 ## Images: behaviour
 
-- Scans `collection_entries.data` (all fields, including rich HTML `src`/`srcset`/`href`),
-  `categories.image`, and every page's `content` JSON for URLs on the source hosts
+- Scans, for the given tenant only: `collection_entries.data` (every collection unless
+  `--collection` is given), `categories.image` and `.description`, `pages.content` (all
+  pages and templates, draft and published), `shared_blocks.props`, and
+  `settings.site_icon` and the blog design (`settings.theme_overrides`). Strings are
+  searched at any depth, so rich HTML `src`/`srcset`/`href` and blocks nested in
+  two-column layouts are included. It looks for URLs on the source hosts
   under `/wp-content/uploads/`. Each distinct URL (WP size variants like `-300x200` are
   distinct files) becomes one object.
 - Object key `uploads/<tenant>/wp-<sha256(url)[:32]><ext>` is deterministic, so it
@@ -60,9 +65,12 @@ Images: `--max-bytes 15728640`, `--concurrency 4`. Comments: `--wp-base <url>`.
   it (no re-download); else download, upload, register. DB rows are rewritten only after
   their images succeed; a failed image keeps its original URL and is listed in the
   report (exit code 2); rerun retries just those.
-- Row updates are optimistic (`WHERE data = <value read>`), so a concurrent admin edit
+- Row updates are optimistic (`WHERE <column> = <value read>`), so a concurrent admin edit
   is skipped (`rowsSkippedConflict`) rather than overwritten; rerun to pick it up.
-  `edited_on` is left untouched.
+  `edited_on`/`updated_at` are left untouched.
+- Not covered: relative URLs (`/wp-content/...`), URLs proxied through another host
+  (e.g. `i0.wp.com/<host>/...`), comments (shown as plain
+  text, no avatars are stored) and rows already in `media`.
 - Download safety: https + allowlisted host on every redirect (max 5), declared
   content-type must be jpeg/png/gif/webp/avif (SVG rejected), 15 MiB cap checked on
   header and while streaming, magic bytes must match an image; stored type is the sniffed one.
@@ -87,7 +95,8 @@ Images: `--max-bytes 15728640`, `--concurrency 4`. Comments: `--wp-base <url>`.
 ## Tests
 
 ```bash
-node --test "scripts/migration/test/*.test.mjs"
+node --import tsx --test "scripts/migration/test/*.test.mjs"
 ```
 
-Uses fixtures and in-memory fake store/storage/fetch; no network, DB or env needed.
+Uses fixtures, in-memory fake store/storage/fetch and an in-memory Postgres (PGlite,
+with the real migrations) for the SQL; no network, database server or env needed.

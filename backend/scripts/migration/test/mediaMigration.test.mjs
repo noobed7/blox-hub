@@ -44,7 +44,7 @@ test("dry-run reports but writes nothing and downloads nothing", async () => {
   assert.equal(ctx.fetchImpl.calls.length, 0);
   assert.equal(r.uniqueUrls, 3);
   assert.equal(r.wouldUpload, 3);
-  assert.deepEqual(r.rows, { entries: 2, categories: 1, pages: 1 });
+  assert.deepEqual(r.rows, { entries: 2, categories: 1, pages: 1, sharedBlocks: 0, settings: 0 });
   assert.match(ctx.store.entries[0].data.picture, /healthywithdeni/);
 });
 

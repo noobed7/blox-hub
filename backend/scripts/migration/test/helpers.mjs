@@ -11,7 +11,14 @@ export const PNG = Buffer.concat([
 const clone = (v) => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
 
 /** In-memory implementation of both store interfaces; counts writes. */
-export const makeFakeStore = ({ entries = [], categories = [], pages = [], comments = [], collection } = {}) => {
+export const makeFakeStore = ({ entries = [], categories = [], pages = [], comments = [], sharedBlocks = [], settings = [], collection } = {}) => {
+  const replace = (list, column) => async (_t, id, oldV, newV) => {
+    const row = s[list].find((x) => x.id === id);
+    if (JSON.stringify(row[column]) !== JSON.stringify(oldV)) return false;
+    s.writes++;
+    row[column] = clone(newV);
+    return true;
+  };
   const s = {
     writes: 0,
     media: new Map(),
@@ -19,6 +26,8 @@ export const makeFakeStore = ({ entries = [], categories = [], pages = [], comme
     categories: clone(categories),
     pages: clone(pages),
     comments: clone(comments),
+    sharedBlocks: clone(sharedBlocks),
+    settings: clone(settings),
     collection: collection ?? { id: "col1", singleTemplatePageId: "page-single" },
     findCollection: async () => s.collection,
     listEntries: async () => clone(s.entries),
@@ -30,27 +39,16 @@ export const makeFakeStore = ({ entries = [], categories = [], pages = [], comme
       s.writes++;
       if (!s.media.has(m.objectKey)) s.media.set(m.objectKey, m);
     },
-    updateEntryData: async (_t, id, oldV, newV) => {
-      const e = s.entries.find((x) => x.id === id);
-      if (JSON.stringify(e.data) !== JSON.stringify(oldV)) return false;
-      s.writes++;
-      e.data = clone(newV);
-      return true;
-    },
-    updatePageContent: async (_t, id, oldV, newV) => {
-      const p = s.pages.find((x) => x.id === id);
-      if (JSON.stringify(p.content) !== JSON.stringify(oldV)) return false;
-      s.writes++;
-      p.content = clone(newV);
-      return true;
-    },
-    updateCategoryImage: async (_t, id, oldV, newV) => {
-      const c = s.categories.find((x) => x.id === id);
-      if (c.image !== oldV) return false;
-      s.writes++;
-      c.image = newV;
-      return true;
-    },
+    listCollections: async () => [s.collection],
+    listSharedBlocks: async () => clone(s.sharedBlocks),
+    listSettings: async () => clone(s.settings),
+    updateEntryData: replace("entries", "data"),
+    updatePageContent: replace("pages", "content"),
+    updateSharedBlockProps: replace("sharedBlocks", "props"),
+    updateCategoryImage: replace("categories", "image"),
+    updateCategoryDescription: replace("categories", "description"),
+    updateSiteIcon: replace("settings", "siteIcon"),
+    updateDesign: replace("settings", "design"),
     listComments: async (_t, entryId) => clone(s.comments.filter((c) => c.entryId === entryId)),
     setCommentWebsite: async (_t, id, website) => {
       const c = s.comments.find((x) => x.id === id);

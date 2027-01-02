@@ -18,6 +18,18 @@ export const connectPg = async (databaseUrl, { apply }) => {
 
 export const createPgStore = (client) => {
   const q = async (text, params) => (await client.query(text, params)).rows;
+  // Optimistic: only updates if the row still holds the value we read. Table and
+  // column names come from this file only.
+  const replace = (table, column, type) => async (tenant, id, oldVal, newVal) => {
+    const encode = type === "jsonb" ? JSON.stringify : (v) => v;
+    const cast = type === "jsonb" ? "::jsonb" : "";
+    const res = await client.query(
+      `update ${table} set ${column} = $1${cast}
+       where id = $2 and client_guid = $3 and ${column} = $4${cast}`,
+      [encode(newVal), id, tenant, encode(oldVal)]
+    );
+    return res.rowCount === 1;
+  };
   const store = {
     findCollection: async (tenant, slug) => {
       const [r] = await q(
@@ -26,6 +38,7 @@ export const createPgStore = (client) => {
       );
       return r ? { id: r.id, singleTemplatePageId: r.single_template_page_id } : null;
     },
+    listCollections: (tenant) => q(`select id from collections where client_guid = $1 order by id`, [tenant]),
     listEntries: (tenant, collectionId) =>
       q(`select id, slug, data from collection_entries where client_guid = $1 and collection_id = $2 order by id`, [
         tenant,
@@ -36,7 +49,11 @@ export const createPgStore = (client) => {
         tenant,
         collectionId,
       ]),
-    listCategories: (tenant) => q(`select id, image from categories where client_guid = $1 order by id`, [tenant]),
+    listCategories: (tenant) =>
+      q(`select id, image, description from categories where client_guid = $1 order by id`, [tenant]),
+    listSharedBlocks: (tenant) => q(`select id, props from shared_blocks where client_guid = $1 order by id`, [tenant]),
+    listSettings: (tenant) =>
+      q(`select id, site_icon as "siteIcon", theme_overrides as design from settings where client_guid = $1`, [tenant]),
     listPages: (tenant) => q(`select id, content from pages where client_guid = $1 order by id`, [tenant]),
     findMedia: async (tenant, objectKey) => {
       const [r] = await q(`select id, url from media where client_guid = $1 and object_key = $2`, [tenant, objectKey]);
@@ -49,30 +66,13 @@ export const createPgStore = (client) => {
         [tenant, objectKey, url, JSON.stringify({ filename, mimeType, size })]
       );
     },
-    // Optimistic: only updates if the row still holds the value we read.
-    updateEntryData: async (tenant, id, oldVal, newVal) =>
-      (
-        await client.query(
-          `update collection_entries set data = $1::jsonb
-           where id = $2 and client_guid = $3 and data = $4::jsonb`,
-          [JSON.stringify(newVal), id, tenant, JSON.stringify(oldVal)]
-        )
-      ).rowCount === 1,
-    updatePageContent: async (tenant, id, oldVal, newVal) =>
-      (
-        await client.query(
-          `update pages set content = $1::jsonb
-           where id = $2 and client_guid = $3 and content = $4::jsonb`,
-          [JSON.stringify(newVal), id, tenant, JSON.stringify(oldVal)]
-        )
-      ).rowCount === 1,
-    updateCategoryImage: async (tenant, id, oldVal, newVal) =>
-      (
-        await client.query(
-          `update categories set image = $1 where id = $2 and client_guid = $3 and image = $4`,
-          [newVal, id, tenant, oldVal]
-        )
-      ).rowCount === 1,
+    updateEntryData: replace("collection_entries", "data", "jsonb"),
+    updatePageContent: replace("pages", "content", "jsonb"),
+    updateSharedBlockProps: replace("shared_blocks", "props", "jsonb"),
+    updateDesign: replace("settings", "theme_overrides", "jsonb"),
+    updateCategoryImage: replace("categories", "image", "text"),
+    updateCategoryDescription: replace("categories", "description", "text"),
+    updateSiteIcon: replace("settings", "site_icon", "text"),
     listComments: (tenant, entryId) =>
       q(
         `select id, author, website, content, parent_id as "parentId",

@@ -3,12 +3,17 @@ import { collectUrls, extOf, filenameOf, normalizeSourceUrl, objectKeyFor, rewri
 /**
  * Store interface (implemented by pgStore.mjs, faked in tests):
  *   findCollection(tenant, slug) -> { id } | null
+ *   listCollections(tenant) -> [{ id }]
  *   listEntries(tenant, collectionId) -> [{ id, data }]
- *   listCategories(tenant) -> [{ id, image }]
+ *   listCategories(tenant) -> [{ id, image, description }]
  *   listPages(tenant) -> [{ id, content }]
+ *   listSharedBlocks(tenant) -> [{ id, props }]
+ *   listSettings(tenant) -> [{ id, siteIcon, design }]
  *   findMedia(tenant, objectKey) -> { id, url } | null
  *   insertMedia({ tenant, objectKey, url, filename, mimeType, size }) -> void (no-op on conflict)
- *   updateEntryData / updatePageContent / updateCategoryImage (tenant, id, oldValue, newValue) -> boolean
+ *   updateEntryData / updatePageContent / updateSharedBlockProps / updateCategoryImage /
+ *   updateCategoryDescription / updateSiteIcon / updateDesign
+ *     (tenant, id, oldValue, newValue) -> boolean
  * Storage interface: head(key) -> { exists, size, contentType }; put(key, body, contentType).
  * download(url) -> { body, contentType }.
  */
@@ -35,21 +40,43 @@ export const migrateMedia = async ({
   concurrency = 4,
   log = () => {},
 }) => {
-  const collection = await store.findCollection(tenant, collectionSlug);
-  if (!collection) throw new Error(`Collection "${collectionSlug}" not found for tenant ${tenant}`);
+  // No slug means every collection of the tenant.
+  let collections;
+  if (collectionSlug) {
+    const one = await store.findCollection(tenant, collectionSlug);
+    if (!one) throw new Error(`Collection "${collectionSlug}" not found for tenant ${tenant}`);
+    collections = [one];
+  } else {
+    collections = await store.listCollections(tenant);
+  }
   if (publicDomain === undefined || publicDomain === "") {
     if (apply) throw new Error("R2_PUBLIC_DOMAIN is required with --apply");
   }
   const publicUrlFor = (key) => `${(publicDomain || "https://<R2_PUBLIC_DOMAIN>").replace(/\/+$/, "")}/${key}`;
 
-  const entries = await store.listEntries(tenant, collection.id);
+  const entries = [];
+  for (const c of collections) entries.push(...(await store.listEntries(tenant, c.id)));
   const categories = await store.listCategories(tenant);
-  const pages = await store.listPages(tenant);
+  const settings = await store.listSettings(tenant);
+
+  // Every column that can hold an image URL and is shown on the public site.
+  const targets = [
+    { name: "entries", rows: entries, column: "data", update: store.updateEntryData },
+    { name: "categories", rows: categories, column: "image", update: store.updateCategoryImage },
+    { name: "categories", rows: categories, column: "description", update: store.updateCategoryDescription },
+    { name: "pages", rows: await store.listPages(tenant), column: "content", update: store.updatePageContent },
+    {
+      name: "sharedBlocks",
+      rows: await store.listSharedBlocks(tenant),
+      column: "props",
+      update: store.updateSharedBlockProps,
+    },
+    { name: "settings", rows: settings, column: "siteIcon", update: store.updateSiteIcon },
+    { name: "settings", rows: settings, column: "design", update: store.updateDesign },
+  ];
 
   const urls = new Set();
-  for (const e of entries) collectUrls(e.data, hosts, urls);
-  for (const c of categories) if (c.image) collectUrls(c.image, hosts, urls);
-  for (const p of pages) collectUrls(p.content, hosts, urls);
+  for (const t of targets) for (const row of t.rows) collectUrls(row[t.column], hosts, urls);
 
   const report = {
     apply,
@@ -60,7 +87,7 @@ export const migrateMedia = async ({
     wouldUpload: 0,
     failed: [],
     bytesUploaded: 0,
-    rows: { entries: 0, categories: 0, pages: 0 },
+    rows: { entries: 0, categories: 0, pages: 0, sharedBlocks: 0, settings: 0 },
     rowsSkippedConflict: 0,
   };
 
@@ -112,28 +139,21 @@ export const migrateMedia = async ({
 
   const resolve = (u) => mapping.get(u);
 
-  for (const e of entries) {
-    const { value, changed } = rewriteValue(e.data, hosts, resolve);
-    if (!changed) continue;
-    if (!apply) report.rows.entries++;
-    else if (await store.updateEntryData(tenant, e.id, e.data, value)) report.rows.entries++;
-    else report.rowsSkippedConflict++;
+  // A row counts once, even if several of its columns change.
+  const updated = new Map();
+  for (const t of targets) {
+    for (const row of t.rows) {
+      const { value, changed } = rewriteValue(row[t.column], hosts, resolve);
+      if (!changed) continue;
+      if (apply && !(await t.update(tenant, row.id, row[t.column], value))) {
+        report.rowsSkippedConflict++;
+        continue;
+      }
+      if (!updated.has(t.name)) updated.set(t.name, new Set());
+      updated.get(t.name).add(row.id);
+    }
   }
-  for (const c of categories) {
-    if (!c.image) continue;
-    const { value, changed } = rewriteValue(c.image, hosts, resolve);
-    if (!changed) continue;
-    if (!apply) report.rows.categories++;
-    else if (await store.updateCategoryImage(tenant, c.id, c.image, value)) report.rows.categories++;
-    else report.rowsSkippedConflict++;
-  }
-  for (const p of pages) {
-    const { value, changed } = rewriteValue(p.content, hosts, resolve);
-    if (!changed) continue;
-    if (!apply) report.rows.pages++;
-    else if (await store.updatePageContent(tenant, p.id, p.content, value)) report.rows.pages++;
-    else report.rowsSkippedConflict++;
-  }
+  for (const [name, ids] of updated) report.rows[name] = ids.size;
 
   // Remaining source URLs after rewrite (failed ones) are what is left to do.
   report.failed.sort((a, b) => a.url.localeCompare(b.url));

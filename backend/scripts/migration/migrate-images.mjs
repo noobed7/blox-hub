@@ -1,6 +1,7 @@
 /**
  * Copy a blog's remote images into our S3-compatible storage, register
- * them in `media`, and rewrite entry data, category images and page content.
+ * them in `media`, and rewrite entry data, categories, pages, shared blocks
+ * and settings.
  * Dry-run by default. See scripts/migration/README.md.
  *
  * node --env-file=.env scripts/migration/migrate-images.mjs --tenant <guid> [--apply]
@@ -11,12 +12,13 @@ import { migrateMedia } from "./lib/mediaMigration.mjs";
 import { connectPg } from "./lib/pgStore.mjs";
 import { createS3Storage } from "./lib/s3Storage.mjs";
 
-const USAGE = `Usage: migrate-images.mjs --tenant <client_guid> [--apply] [--collection recipe]
+const USAGE = `Usage: migrate-images.mjs --tenant <client_guid> [--apply] [--collection <slug>]
   [--source-hosts a.com,www.a.com] [--max-bytes 15728640] [--concurrency 4]
 Requires DATABASE_URL; with --apply also R2_* vars (R2_PUBLIC_DOMAIN, R2_BUCKET_NAME, ...).`;
 
 const main = async () => {
   const cli = parseCli(process.argv.slice(2), {
+    collection: { type: "string" }, // no default here: every collection
     "max-bytes": { type: "string" },
     concurrency: { type: "string" },
   });
