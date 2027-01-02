@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,9 @@ import { Upload, Save, ImageIcon, Loader2 } from "lucide-react";
 import { MediaPicker } from "@/components/media/MediaPicker";
 import { DomainsManager } from "@/components/settings/DomainsManager";
 import { useSettings, useUpdateSettings } from "@/hooks/useSettings";
-import { usePagesList } from "@/hooks/usePages";
+import { useAllPages } from "@/hooks/usePages";
+import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
+import { StaleNotice } from "@/components/StaleNotice";
 import { ApiError, type SettingsResponse } from "@/lib/api";
 import { toast } from "sonner";
 
@@ -28,10 +30,13 @@ import { toast } from "sonner";
 // Radix Select items cannot use an empty string value.
 const HOME_DEFAULT = "__default__";
 
+/** What this screen edits; the look belongs to the Design screen. */
+const ownSettings = ({ design: _design, designDraft: _designDraft, ...own }: SettingsResponse) => own;
+
 const Settings = () => {
   const settingsQuery = useSettings();
   const updateSettings = useUpdateSettings();
-  const pagesQuery = usePagesList({ page: 1, limit: 100 });
+  const pagesQuery = useAllPages();
 
   const publishedPages = (pagesQuery.data?.pages ?? []).filter(
     (page) => page.status === "published"
@@ -41,12 +46,28 @@ const Settings = () => {
   const [showMediaPicker, setShowMediaPicker] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
 
+  /** The saved settings were changed elsewhere while this form had edits. */
+  const [stale, setStale] = useState(false);
+  const loaded = useRef<string | null>(null);
+
+  const load = (data: SettingsResponse) => {
+    loaded.current = JSON.stringify(ownSettings(data));
+    setForm(data);
+    setHasChanges(false);
+    setStale(false);
+  };
+
+  // A background refetch must not replace what is being typed.
   useEffect(() => {
-    if (settingsQuery.data) {
-      setForm(settingsQuery.data);
-      setHasChanges(false);
-    }
+    const data = settingsQuery.data;
+    if (!data || JSON.stringify(ownSettings(data)) === loaded.current) return;
+    if (hasChanges) setStale(true);
+    else load(data);
+    // Only a new server copy matters here, not later edits.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settingsQuery.data]);
+
+  useUnsavedGuard(hasChanges);
 
   const handleChange = <K extends keyof SettingsResponse>(
     key: K,
@@ -59,8 +80,8 @@ const Settings = () => {
   const handleSave = async () => {
     if (!form) return;
     try {
-      await updateSettings.mutateAsync(form);
-      setHasChanges(false);
+      // Sending the look from here could overwrite the Design screen's work.
+      load(await updateSettings.mutateAsync(ownSettings(form)));
       toast.success("Settings saved successfully!");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to save settings");
@@ -85,7 +106,7 @@ const Settings = () => {
           </div>
         ) : (
           <div className="space-y-6">
-            <Skeleton className="h-10 w-96" />
+            <Skeleton className="h-10 w-full max-w-sm" />
             <Skeleton className="h-64 w-full rounded-lg" />
             <Skeleton className="h-64 w-full rounded-lg" />
           </div>
@@ -97,13 +118,14 @@ const Settings = () => {
   return (
     <AdminLayout title="Settings" subtitle="Configure your blog settings and preferences">
       <div className="space-y-6">
+        {stale && settingsQuery.data && (
+          <StaleNotice onDiscard={() => load(settingsQuery.data!)} />
+        )}
         <Tabs defaultValue="general" className="space-y-6">
-          <TabsList>
+          <TabsList className="grid w-full grid-cols-3 h-12 [&>button]:h-full sm:inline-flex sm:w-auto sm:h-10">
             <TabsTrigger value="general">General</TabsTrigger>
-            <TabsTrigger value="appearance">Appearance</TabsTrigger>
-            <TabsTrigger value="notifications">Notifications</TabsTrigger>
+            <TabsTrigger value="comments">Comments</TabsTrigger>
             <TabsTrigger value="domains">Domains</TabsTrigger>
-            <TabsTrigger value="advanced">Advanced</TabsTrigger>
           </TabsList>
 
           <TabsContent value="general" className="space-y-6">
@@ -135,9 +157,22 @@ const Settings = () => {
                 </div>
 
                 <div className="space-y-2">
+                  <Label htmlFor="author-name">Author name</Label>
+                  <Input
+                    id="author-name"
+                    placeholder={form.siteTitle}
+                    value={form.authorName ?? ""}
+                    onChange={(e) => handleChange("authorName", e.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Shown as "Written by" on posts and recipe cards. Leave empty to use the site title.
+                  </p>
+                </div>
+
+                <div className="space-y-2">
                   <Label>Site Icon</Label>
-                  <div className="flex items-center gap-4">
-                    <div className="flex h-16 w-16 items-center justify-center rounded-lg border-2 border-dashed overflow-hidden">
+                  <div className="flex flex-wrap items-center gap-4">
+                    <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border-2 border-dashed overflow-hidden">
                       {form.siteIcon ? (
                         <img src={form.siteIcon} alt="Site icon" className="w-full h-full object-cover" />
                       ) : (
@@ -145,7 +180,7 @@ const Settings = () => {
                       )}
                     </div>
                     <div>
-                      <Button variant="outline" size="sm" onClick={() => setShowMediaPicker(true)}>
+                      <Button variant="outline" onClick={() => setShowMediaPicker(true)}>
                         <ImageIcon className="h-4 w-4 mr-2" />
                         Upload Icon
                       </Button>
@@ -231,6 +266,7 @@ const Settings = () => {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="en">English</SelectItem>
+                        <SelectItem value="bg">Bulgarian (Български)</SelectItem>
                         <SelectItem value="es">Spanish</SelectItem>
                         <SelectItem value="fr">French</SelectItem>
                         <SelectItem value="de">German</SelectItem>
@@ -249,6 +285,7 @@ const Settings = () => {
                         <SelectItem value="America/Los_Angeles">Pacific Time (PST)</SelectItem>
                         <SelectItem value="America/New_York">Eastern Time (EST)</SelectItem>
                         <SelectItem value="Europe/Paris">Central European (CET)</SelectItem>
+                        <SelectItem value="Europe/Sofia">Eastern European - Sofia (EET)</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -269,23 +306,6 @@ const Settings = () => {
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="results">Posts Per Page</Label>
-                    <Select
-                      value={String(form.postsPerPage)}
-                      onValueChange={(v) => handleChange("postsPerPage", Number(v))}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select number" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="5">5</SelectItem>
-                        <SelectItem value="10">10</SelectItem>
-                        <SelectItem value="20">20</SelectItem>
-                        <SelectItem value="50">50</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -301,6 +321,9 @@ const Settings = () => {
                     <Label htmlFor="facebook">Facebook URL</Label>
                     <Input
                       id="facebook"
+                      type="url"
+                      inputMode="url"
+                      autoCapitalize="none"
                       placeholder="https://facebook.com/yourpage"
                       value={form.facebookUrl ?? ""}
                       onChange={(e) => handleChange("facebookUrl", e.target.value)}
@@ -310,6 +333,9 @@ const Settings = () => {
                     <Label htmlFor="instagram">Instagram URL</Label>
                     <Input
                       id="instagram"
+                      type="url"
+                      inputMode="url"
+                      autoCapitalize="none"
                       placeholder="https://instagram.com/yourhandle"
                       value={form.instagramUrl ?? ""}
                       onChange={(e) => handleChange("instagramUrl", e.target.value)}
@@ -319,6 +345,9 @@ const Settings = () => {
                     <Label htmlFor="twitter">Twitter / X URL</Label>
                     <Input
                       id="twitter"
+                      type="url"
+                      inputMode="url"
+                      autoCapitalize="none"
                       placeholder="https://x.com/yourhandle"
                       value={form.twitterUrl ?? ""}
                       onChange={(e) => handleChange("twitterUrl", e.target.value)}
@@ -328,6 +357,9 @@ const Settings = () => {
                     <Label htmlFor="youtube">YouTube URL</Label>
                     <Input
                       id="youtube"
+                      type="url"
+                      inputMode="url"
+                      autoCapitalize="none"
                       placeholder="https://youtube.com/@yourchannel"
                       value={form.youtubeUrl ?? ""}
                       onChange={(e) => handleChange("youtubeUrl", e.target.value)}
@@ -338,94 +370,15 @@ const Settings = () => {
             </Card>
           </TabsContent>
 
-          <TabsContent value="appearance" className="space-y-6">
+          <TabsContent value="comments" className="space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>Theme Settings</CardTitle>
-                <CardDescription>Customize the look and feel of your blog</CardDescription>
+                <CardTitle>Comment Moderation</CardTitle>
+                <CardDescription>Control which comments appear on your site</CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="space-y-4">
-                  <Label>Color Scheme</Label>
-                  <div className="flex gap-4">
-                    <div className="flex items-center space-x-2">
-                      <input type="radio" id="light" name="theme" className="h-4 w-4" defaultChecked />
-                      <Label htmlFor="light">Light</Label>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <input type="radio" id="dark" name="theme" className="h-4 w-4" />
-                      <Label htmlFor="dark">Dark</Label>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <input type="radio" id="system" name="theme" className="h-4 w-4" />
-                      <Label htmlFor="system">System</Label>
-                    </div>
-                  </div>
-                </div>
-
-                <Separator />
-
-                <div className="space-y-2">
-                  <Label htmlFor="custom-css">Custom CSS</Label>
-                  <Textarea
-                    id="custom-css"
-                    placeholder="/* Add your custom styles here */"
-                    className="font-mono text-sm"
-                    rows={6}
-                  />
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="notifications" className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Email Notifications</CardTitle>
-                <CardDescription>Choose when to receive email alerts</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label>New Comment</Label>
-                      <p className="text-sm text-muted-foreground">
-                        Email me when anyone posts a comment
-                      </p>
-                    </div>
-                    <Switch
-                      checked={form.emailOnComment}
-                      onCheckedChange={(val) => handleChange("emailOnComment", val)}
-                    />
-                  </div>
-                  <Separator />
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label>Spam Detected</Label>
-                      <p className="text-sm text-muted-foreground">
-                        Email me when a comment is marked as spam
-                      </p>
-                    </div>
-                    <Switch
-                      checked={form.emailOnSpam}
-                      onCheckedChange={(val) => handleChange("emailOnSpam", val)}
-                    />
-                  </div>
-                  <Separator />
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label>New Like</Label>
-                      <p className="text-sm text-muted-foreground">
-                        Email me when someone likes a post
-                      </p>
-                    </div>
-                    <Switch
-                      checked={form.emailOnLike}
-                      onCheckedChange={(val) => handleChange("emailOnLike", val)}
-                    />
-                  </div>
-                  <Separator />
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-4">
                     <div>
                       <Label>Manual Approval Required</Label>
                       <p className="text-sm text-muted-foreground">
@@ -433,12 +386,13 @@ const Settings = () => {
                       </p>
                     </div>
                     <Switch
+                      className="shrink-0"
                       checked={form.requireApproval}
                       onCheckedChange={(val) => handleChange("requireApproval", val)}
                     />
                   </div>
                   <Separator />
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-4">
                     <div>
                       <Label>Previously Approved Required</Label>
                       <p className="text-sm text-muted-foreground">
@@ -446,6 +400,7 @@ const Settings = () => {
                       </p>
                     </div>
                     <Switch
+                      className="shrink-0"
                       checked={form.requirePreviousApproval}
                       onCheckedChange={(val) => handleChange("requirePreviousApproval", val)}
                     />
@@ -458,52 +413,10 @@ const Settings = () => {
           <TabsContent value="domains" className="space-y-6">
             <DomainsManager />
           </TabsContent>
-
-          <TabsContent value="advanced" className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Advanced Settings</CardTitle>
-                <CardDescription>Developer and advanced configuration options</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label>Enable Debug Mode</Label>
-                      <p className="text-sm text-muted-foreground">
-                        Show detailed error messages and logs
-                      </p>
-                    </div>
-                    <Switch />
-                  </div>
-                  <Separator />
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label>Enable Caching</Label>
-                      <p className="text-sm text-muted-foreground">
-                        Cache pages for better performance
-                      </p>
-                    </div>
-                    <Switch defaultChecked />
-                  </div>
-                  <Separator />
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label>Maintenance Mode</Label>
-                      <p className="text-sm text-muted-foreground">
-                        Temporarily disable public access to your blog
-                      </p>
-                    </div>
-                    <Switch />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
         </Tabs>
 
-        <div className="flex justify-end">
-          <Button onClick={handleSave} disabled={!hasChanges || updateSettings.isPending}>
+        <div className="sticky bottom-0 z-20 -mx-4 border-t bg-background/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0 flex justify-end">
+          <Button className="w-full md:w-auto" onClick={handleSave} disabled={!hasChanges || updateSettings.isPending}>
             {updateSettings.isPending ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             ) : (

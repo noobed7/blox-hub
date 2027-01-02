@@ -26,7 +26,25 @@ const clone = <T>(value: T): T =>
 /** Fresh default props for a newly created component. */
 export function makeDefaultProps(type: ComponentType): Record<string, unknown> {
   const entry = COMPONENT_SCHEMA[type];
-  return entry ? clone(entry.defaults) : {};
+  const props = entry ? clone(entry.defaults) : {};
+  // Lists of recipes/categories fill themselves from the blog out of the box
+  // (the owner can switch a block to manual items in its settings).
+  const autoLimit: Partial<Record<ComponentType, number | undefined>> = {
+    "recipe-grid": 9,
+    "recipe-list": 6,
+    "category-tags": undefined,
+    "category-cards": undefined,
+    "popular-recipes": undefined,
+    pagination: undefined,
+  };
+  if (type in autoLimit) {
+    const limit = autoLimit[type];
+    props.binding = {
+      mode: "query",
+      query: limit ? { limit } : {},
+    };
+  }
+  return props;
 }
 
 /**

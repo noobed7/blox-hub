@@ -174,19 +174,43 @@ const Media = () => {
     <AdminLayout title="Media Library" subtitle="Upload and manage your media files">
       <div className="space-y-6">
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <CardTitle>All Media</CardTitle>
-            <div className="flex items-center gap-3">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <CardHeader className="space-y-3 p-4 sm:p-6">
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle>All Media</CardTitle>
+              <Button
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploadMedia.isPending}
+              >
+                {uploadMedia.isPending ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Upload className="mr-2 h-4 w-4" />
+                )}
+                Upload
+              </Button>
+              {/* No `capture` attribute: the phone then offers camera, photo library and files. */}
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/ogg,video/quicktime"
+                onChange={handleUpload}
+                className="hidden"
+              />
+            </div>
+            <div className="flex items-center gap-2 sm:gap-3">
+              <div className="relative flex-1 sm:max-w-xs sm:flex-none sm:w-64">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
+                  type="search"
+                  enterKeyHint="search"
                   placeholder="Search media..."
-                  className="w-64 pl-9"
+                  className="pl-9"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
               </div>
-              <div className="flex rounded-lg border">
+              <div className="flex shrink-0 rounded-lg border">
                 <Button
                   variant={viewMode === "grid" ? "secondary" : "ghost"}
                   size="icon"
@@ -204,40 +228,23 @@ const Media = () => {
                   <List className="h-4 w-4" />
                 </Button>
               </div>
-              <Button
-                onClick={() => fileInputRef.current?.click()}
-                disabled={uploadMedia.isPending}
-              >
-                {uploadMedia.isPending ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <Upload className="mr-2 h-4 w-4" />
-                )}
-                Upload
-              </Button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                multiple
-                accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/ogg,video/quicktime"
-                onChange={handleUpload}
-                className="hidden"
-              />
             </div>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
             <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as MediaKind | "all")}>
-              <TabsList className="mb-6">
+              <div className="mb-4 overflow-x-auto sm:mb-6">
+              <TabsList className="h-12 w-max [&>button]:h-full sm:h-10">
                 <TabsTrigger value="all">All</TabsTrigger>
                 <TabsTrigger value="image">Images</TabsTrigger>
                 <TabsTrigger value="video">Videos</TabsTrigger>
                 <TabsTrigger value="audio">Audio</TabsTrigger>
                 <TabsTrigger value="document">Documents</TabsTrigger>
               </TabsList>
+              </div>
 
               <TabsContent value={activeTab}>
                 {mediaQuery.isLoading ? (
-                  <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
                     {Array.from({ length: 8 }).map((_, i) => (
                       <Skeleton key={i} className="h-40 w-full rounded-lg" />
                     ))}
@@ -255,13 +262,13 @@ const Media = () => {
                     </p>
                   </div>
                 ) : viewMode === "grid" ? (
-                  <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
                     {filteredItems.map((item) => {
                       const Icon = getMediaIcon(item.type);
                       return (
                         <div
                           key={item.id}
-                          className="group relative rounded-lg border p-4 transition-all hover:shadow-md"
+                          className="group relative rounded-lg border p-2 sm:p-4 transition-all hover:shadow-md"
                         >
                           {item.type === "image" ? (
                             <div className="mb-3 h-24 rounded-lg overflow-hidden bg-muted">
@@ -288,11 +295,11 @@ const Media = () => {
                               {formatFileSize(item.size)}
                             </p>
                           </div>
-                          <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                          <div className="absolute right-3 top-3 flex gap-1 transition-opacity md:right-2 md:top-2 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
                             <Button
                               variant="secondary"
                               size="icon"
-                              className="h-7 w-7"
+                              className="h-10 w-10 md:h-7 md:w-7"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 openEdit(item);
@@ -304,7 +311,7 @@ const Media = () => {
                             <Button
                               variant="secondary"
                               size="icon"
-                              className="h-7 w-7 text-destructive"
+                              className="h-10 w-10 md:h-7 md:w-7 text-destructive"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setPendingDelete(item);
@@ -325,7 +332,7 @@ const Media = () => {
                       return (
                         <div
                           key={item.id}
-                          className="flex items-center gap-4 rounded-lg border p-3 transition-all hover:bg-accent/50"
+                          className="flex items-center gap-2 sm:gap-4 rounded-lg border p-2 sm:p-3 transition-all hover:bg-accent/50"
                         >
                           {item.type === "image" ? (
                             <div className="h-12 w-12 rounded-lg overflow-hidden bg-muted flex-shrink-0">
@@ -348,15 +355,15 @@ const Media = () => {
                           )}
                           <div className="flex-1 min-w-0">
                             <p className="font-medium truncate">{item.name}</p>
-                            <p className="text-sm text-muted-foreground">
-                              {formatFileSize(item.size)} • {item.mimeType}
+                            <p className="text-sm text-muted-foreground truncate">
+                              {formatFileSize(item.size)} <span className="hidden sm:inline">• {item.mimeType}</span>
                             </p>
                           </div>
-                          <Badge variant="outline">{item.type}</Badge>
+                          <Badge variant="outline" className="hidden sm:inline-flex">{item.type}</Badge>
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-8 w-8"
+                            className="md:h-8 md:w-8"
                             onClick={() => openEdit(item)}
                             aria-label={`Edit ${item.name}`}
                           >
@@ -365,7 +372,7 @@ const Media = () => {
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-8 w-8 text-destructive"
+                            className="md:h-8 md:w-8 text-destructive"
                             onClick={() => setPendingDelete(item)}
                             aria-label={`Delete ${item.name}`}
                           >
@@ -419,7 +426,7 @@ const Media = () => {
               />
             </div>
           </div>
-          <DialogFooter>
+          <DialogFooter className="gap-2 sm:gap-0">
             <Button
               variant="outline"
               onClick={() => setEditing(null)}

@@ -6,12 +6,11 @@ export type ComponentType =
   | 'image-block'
   | 'image-gallery'
   | 'category-cards'
-  | 'blog-list'
-  | 'recipe-card'
   | 'recipe-grid'
   | 'popular-recipes'
   | 'sidebar'
   | 'newsletter'
+  | 'contact-form'
   | 'footer'
   | 'spacer'
   | 'divider'
@@ -26,31 +25,27 @@ export type ComponentType =
   | 'two-column-layout'
   | 'post-meta'
   | 'page-header'
-  | 'ingredients-list';
+  | 'ingredients-list'
+  | 'recipe-details'
+  | 'share-buttons'
+  | 'like-button';
 
 export interface BlogComponent {
   id: string;
   type: ComponentType;
   props: Record<string, unknown>;
   order: number;
-  // Optional callbacks for nested components (like two-column layout)
-  onSelect?: (id: string) => void;
-  onDelete?: (id: string) => void;
-  selectedId?: string | null;
+  /** Set when linked to a shared block (props are then the shared block's content). */
+  sharedId?: string;
 }
 
 export interface HeaderProps {
   logo: string;
-  logoSize: 'sm' | 'md' | 'lg' | 'xl';
-  logoSpacing: 'tight' | 'normal' | 'relaxed' | 'loose';
   title: string;
   titleSize: 'sm' | 'base' | 'lg' | 'xl' | '2xl' | '3xl';
   titleFont: 'heading' | 'body' | 'mono';
   titleColor: string;
   titleAlign: 'left' | 'center' | 'right';
-  leftWidth: number;
-  centerWidth: number;
-  rightWidth: number;
   navItems: { label: string; link: string }[];
   showMenu: boolean;
   showSearch: boolean;
@@ -69,7 +64,7 @@ export interface HeroProps {
 
 export interface NavigationProps {
   items: { label: string; link: string }[];
-  style: 'horizontal' | 'dropdown';
+  variant: 'horizontal' | 'dropdown';
   alignment: 'left' | 'center' | 'right';
 }
 
@@ -83,27 +78,16 @@ export interface ImageBlockProps {
   src: string;
   alt: string;
   caption: string;
-  size: 'small' | 'medium' | 'large' | 'full';
   alignment: 'left' | 'center' | 'right';
 }
 
 export interface ImageGalleryProps {
   images: { src: string; alt: string; category: string }[];
-  columns: 2 | 3 | 4;
   showOverlay: boolean;
 }
 
 export interface CategoryCardsProps {
   categories: { name: string; image: string; link: string }[];
-  columns: 2 | 3 | 4;
-}
-
-export interface BlogListProps {
-  layout: 'grid' | 'list';
-  showImage: boolean;
-  showExcerpt: boolean;
-  showCategory: boolean;
-  postsPerPage: number;
 }
 
 export interface SidebarProps {
@@ -131,7 +115,7 @@ export interface SpacerProps {
 }
 
 export interface DividerProps {
-  style: 'solid' | 'dashed' | 'dotted';
+  variant: 'solid' | 'dashed' | 'dotted';
   color: string;
   width: 'full' | 'medium' | 'narrow';
 }
@@ -142,8 +126,6 @@ export interface AuthorBioProps {
   image: string;
   showSocialLinks: boolean;
   layout: 'horizontal' | 'vertical' | 'responsive';
-  imageSize: 'sm' | 'md' | 'lg' | 'xl';
-  imageShape: 'circle' | 'rounded' | 'square';
   alignment: 'left' | 'center' | 'right';
   backgroundColor: string;
   nameSize: 'sm' | 'base' | 'lg' | 'xl' | '2xl';
@@ -158,7 +140,7 @@ export interface AuthorBioProps {
 
 export interface SearchBarProps {
   placeholder: string;
-  style: 'minimal' | 'rounded' | 'boxed';
+  variant: 'minimal' | 'rounded' | 'boxed';
 }
 
 export interface SocialLinksProps {
@@ -169,7 +151,6 @@ export interface SocialLinksProps {
 
 export interface CommentsSectionProps {
   allowReplies: boolean;
-  showAvatar: boolean;
   requireApproval: boolean;
 }
 
@@ -185,16 +166,8 @@ export interface Recipe {
   link: string;
 }
 
-export interface RecipeCardProps {
-  recipe: Recipe;
-  showCategory: boolean;
-  showExcerpt: boolean;
-  showMeta: boolean;
-}
-
 export interface RecipeGridProps {
   recipes: Recipe[];
-  columns: 2 | 3 | 4;
   showCategory: boolean;
   showExcerpt: boolean;
   showMeta: boolean;
@@ -228,6 +201,10 @@ export interface Theme {
   fonts: {
     heading: string;
     body: string;
+    /** Small uppercase labels, navigation and chips. Defaults to the body font. */
+    ui?: string;
+    /** Weight of running text (100-900). Unset keeps the browser default (400). */
+    bodyWeight?: number;
   };
 }
 
@@ -243,13 +220,12 @@ export interface AnnouncementBarProps {
 
 export interface CategoryTagsProps {
   tags: { label: string; link: string }[];
-  style: 'pills' | 'underline' | 'minimal';
+  variant: 'pills' | 'underline' | 'minimal';
   alignment: 'left' | 'center' | 'right';
   spacing: 'compact' | 'normal' | 'relaxed';
 }
 
 export interface RecipeListProps {
-  layout: 'list' | 'grid';
   showImage: boolean;
   showExcerpt: boolean;
   showCategory: boolean;
@@ -271,7 +247,7 @@ export interface RecipeListProps {
 export interface PaginationProps {
   currentPage: number;
   totalPages: number;
-  style: 'numbers' | 'prev-next' | 'load-more';
+  variant: 'numbers' | 'prev-next';
   showPageNumbers: boolean;
   maxVisiblePages: number;
 }
@@ -283,4 +259,5 @@ export interface TwoColumnLayoutProps {
   leftContent: BlogComponent[];
   rightContent: BlogComponent[];
   reverseOnMobile: boolean;
+  flowUnderShorter?: boolean;
 }

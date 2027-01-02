@@ -52,7 +52,7 @@ export const resolveAdminOrigin = (
 
 const PUBLIC_CORS_CONFIG: CorsConfig = {
     origin: null,
-    methods: "GET,POST,OPTIONS",
+    methods: "GET,POST,DELETE,OPTIONS",
     headers: "Content-Type, Authorization",
     credentials: false,
 };

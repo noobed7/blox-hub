@@ -2,7 +2,7 @@ import type { Config } from "tailwindcss";
 
 export default {
     darkMode: ["class"],
-    content: ["./src/**/*.{ts,tsx}"],
+    content: ["./src/**/*.{ts,tsx}", "!./src/test/**", "!./src/**/*.test.ts"],
     prefix: "",
     theme: {
         container: {
@@ -54,6 +54,9 @@ export default {
                 sm: "calc(var(--radius) - 4px)",
             },
             fontFamily: {
+                heading: ["var(--font-heading)"],
+                body: ["var(--font-body)"],
+                ui: ["var(--font-ui)"],
                 sans: [
                     "Inter",
                     "ui-sans-serif",

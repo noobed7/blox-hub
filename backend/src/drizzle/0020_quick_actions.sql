@@ -1,0 +1,1 @@
+ALTER TABLE "settings" ADD COLUMN "quick_actions" jsonb;

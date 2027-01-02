@@ -12,6 +12,14 @@ const envSchema = z.object({
     R2_ACCOUNT_ID: z.string().min(1),
     R2_BUCKET_NAME: z.string().min(1),
     R2_PUBLIC_DOMAIN: z.url("R2_PUBLIC_DOMAIN must be a valid URL "),
+    // Optional S3 endpoint override. Set this for a local S3-compatible store
+    // (e.g. MinIO at http://localhost:9000); when unset we derive the Cloudflare
+    // R2 endpoint from R2_ACCOUNT_ID.
+    R2_ENDPOINT: z.url().optional(),
+    // Signing region. Cloudflare R2 uses "auto" (the default); a local MinIO
+    // must match its configured region (e.g. "eu-west-2") or presigned requests
+    // fail with a signature/"MissingFields" error.
+    R2_REGION: z.string().min(1).optional(),
     // Optional: enables self-serve custom-domain provisioning via the Vercel API.
     VERCEL_API_TOKEN: z.string().min(1).optional(),
     VERCEL_PROJECT_ID: z.string().min(1).optional(),

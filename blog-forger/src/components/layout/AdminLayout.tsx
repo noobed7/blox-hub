@@ -1,6 +1,8 @@
 import { ReactNode, useState, useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import { AdminSidebar } from "./AdminSidebar";
 import { AdminHeader } from "./AdminHeader";
+import { cn } from "@/lib/utils";
 
 interface AdminLayoutProps {
   children: ReactNode;
@@ -13,6 +15,8 @@ export const AdminLayout = ({ children, title, subtitle }: AdminLayoutProps) => 
     const stored = localStorage.getItem('sidebar-collapsed');
     return stored === 'true';
   });
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const location = useLocation();
 
   useEffect(() => {
     const handleSidebarToggle = (event: CustomEvent) => {
@@ -25,15 +29,26 @@ export const AdminLayout = ({ children, title, subtitle }: AdminLayoutProps) => 
     };
   }, []);
 
+  // Close the mobile drawer whenever the route changes.
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [location.pathname]);
+
   return (
     <div className="min-h-screen bg-background">
-      <AdminSidebar />
-      <div 
-        className="transition-all duration-300"
-        style={{ paddingLeft: sidebarCollapsed ? '4rem' : '16rem' }}
+      <AdminSidebar mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} />
+      <div
+        className={cn(
+          "transition-all duration-300",
+          sidebarCollapsed ? "lg:pl-16" : "lg:pl-64"
+        )}
       >
-        <AdminHeader title={title} subtitle={subtitle} />
-        <main className="p-6">{children}</main>
+        <AdminHeader
+          title={title}
+          subtitle={subtitle}
+          onMenuClick={() => setMobileOpen(true)}
+        />
+        <main className="p-4 md:p-6">{children}</main>
       </div>
     </div>
   );

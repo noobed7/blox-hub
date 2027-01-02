@@ -1,6 +1,5 @@
-import { Bell, Search, User, LogIn } from "lucide-react";
+import { ExternalLink, User, LogIn, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,14 +9,16 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/hooks/useMe";
+import { useSiteUrl } from "@/hooks/useSiteUrl";
 import { ApiError, signInUrl, signOutUrl } from "@/lib/api";
 
 interface AdminHeaderProps {
   title: string;
   subtitle?: string;
+  /** Opens the mobile navigation drawer (shown only on small screens). */
+  onMenuClick?: () => void;
 }
 
 const initialsFor = (name: string | null | undefined, email: string | null | undefined) => {
@@ -28,33 +29,36 @@ const initialsFor = (name: string | null | undefined, email: string | null | und
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 };
 
-export const AdminHeader = ({ title, subtitle }: AdminHeaderProps) => {
+export const AdminHeader = ({ title, subtitle, onMenuClick }: AdminHeaderProps) => {
   const { data, isLoading, error } = useMe();
   const isUnauthenticated = error instanceof ApiError && error.status === 401;
   const user = data?.user;
+  const { siteUrl } = useSiteUrl();
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-background/95 px-6 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div>
-        <h1 className="text-xl font-semibold text-foreground">{title}</h1>
-        {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
+    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-background/95 px-4 md:px-6 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+      <div className="flex items-center gap-2 min-w-0">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="lg:hidden shrink-0"
+          onClick={onMenuClick}
+          aria-label="Open menu"
+        >
+          <Menu className="h-5 w-5" />
+        </Button>
+        <div className="min-w-0">
+          <h1 className="text-lg md:text-xl font-semibold text-foreground truncate">{title}</h1>
+          {subtitle && <p className="text-sm text-muted-foreground truncate hidden sm:block">{subtitle}</p>}
+        </div>
       </div>
 
-      <div className="flex items-center gap-4">
-        <div className="relative hidden md:block">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="search"
-            placeholder="Search..."
-            className="w-64 pl-9 bg-secondary/50"
-          />
-        </div>
-
-        <Button variant="ghost" size="icon" className="relative">
-          <Bell className="h-5 w-5" />
-          <Badge className="absolute -right-1 -top-1 h-5 w-5 rounded-full p-0 flex items-center justify-center text-xs">
-            3
-          </Badge>
+      <div className="flex items-center gap-2 md:gap-4 shrink-0">
+        <Button variant="outline" size="sm" asChild>
+          <a href={siteUrl} target="_blank" rel="noopener noreferrer">
+            <ExternalLink className="h-4 w-4 sm:mr-2" />
+            <span className="hidden sm:inline">View site</span>
+          </a>
         </Button>
 
         {isLoading ? (
@@ -69,7 +73,7 @@ export const AdminHeader = ({ title, subtitle }: AdminHeaderProps) => {
         ) : (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="relative h-9 w-9 rounded-full">
+              <Button variant="ghost" className="relative h-11 w-11 rounded-full p-0 md:h-9 md:w-9">
                 <Avatar className="h-9 w-9">
                   {user.image ? <AvatarImage src={user.image} alt={user.name || user.email} /> : null}
                   <AvatarFallback className="bg-primary text-primary-foreground">

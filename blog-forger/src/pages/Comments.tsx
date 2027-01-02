@@ -24,9 +24,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Check, X, Reply, CornerDownRight, Trash2, Loader2 } from "lucide-react";
+import { Check, X, Reply, CornerDownRight, Trash2, Loader2, ThumbsUp } from "lucide-react";
 import {
-  useCommentsList,
+  useCommentThreads,
   useDeleteComment,
   useReplyToComment,
   useUpdateCommentStatus,
@@ -56,15 +56,18 @@ const Comments = () => {
   const [commentToDelete, setCommentToDelete] = useState<CommentRecord | null>(null);
   const [replyText, setReplyText] = useState("");
 
-  const commentsQuery = useCommentsList({
-    status: statusFilter === "all" ? undefined : statusFilter,
-  });
+  const commentsQuery = useCommentThreads(statusFilter === "all" ? undefined : statusFilter);
   const updateStatus = useUpdateCommentStatus();
   const replyToComment = useReplyToComment();
   const deleteComment = useDeleteComment();
 
-  const comments = commentsQuery.data?.comments ?? [];
-  const counts = commentsQuery.data?.counts ?? { approved: 0, pending: 0, spam: 0 };
+  // A new comment shifts the pages along, so the same thread can arrive twice.
+  const comments = [
+    ...new Map(
+      (commentsQuery.data?.pages ?? []).flatMap((p) => p.comments).map((c) => [c.id, c])
+    ).values(),
+  ];
+  const counts = commentsQuery.data?.pages[0]?.counts ?? { approved: 0, pending: 0, spam: 0 };
   const totalCount = counts.approved + counts.pending + counts.spam;
 
   const errorMessage =
@@ -134,47 +137,71 @@ const Comments = () => {
     }
   };
 
+  const moderationButtons = (comment: CommentRecord) => (
+    <>
+      <Button
+        variant="outline"
+        size="sm"
+        className="order-first text-green-600 hover:text-green-700"
+        onClick={() => handleApprove(comment.id)}
+        disabled={updateStatus.isPending}
+      >
+        <Check className="mr-2 h-4 w-4" />
+        Approve
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        className="text-destructive hover:text-destructive"
+        onClick={() => handleMarkSpam(comment.id)}
+        disabled={updateStatus.isPending}
+      >
+        <X className="mr-2 h-4 w-4" />
+        Mark as Spam
+      </Button>
+    </>
+  );
+
+  const helpfulCount = (comment: CommentRecord) =>
+    comment.helpful > 0 && (
+      <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+        <ThumbsUp className="h-4 w-4" aria-hidden="true" />
+        {comment.helpful} found this helpful
+      </p>
+    );
+
   return (
     <AdminLayout title="Comments" subtitle="Manage and moderate user comments">
       <div className="space-y-6">
-        <div className="flex gap-2">
-          <Badge
-            variant={statusFilter === "all" ? "default" : "outline"}
-            className="cursor-pointer"
-            onClick={() => setStatusFilter("all")}
-          >
-            All ({totalCount})
-          </Badge>
-          <Badge
-            variant={statusFilter === "pending" ? "default" : "outline"}
-            className="cursor-pointer"
-            onClick={() => setStatusFilter("pending")}
-          >
-            Pending ({counts.pending})
-          </Badge>
-          <Badge
-            variant={statusFilter === "approved" ? "default" : "outline"}
-            className="cursor-pointer"
-            onClick={() => setStatusFilter("approved")}
-          >
-            Approved ({counts.approved})
-          </Badge>
-          <Badge
-            variant={statusFilter === "spam" ? "default" : "outline"}
-            className="cursor-pointer"
-            onClick={() => setStatusFilter("spam")}
-          >
-            Spam ({counts.spam})
-          </Badge>
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0">
+          {(
+            [
+              ["all", `All (${totalCount})`],
+              ["pending", `Pending (${counts.pending})`],
+              ["approved", `Approved (${counts.approved})`],
+              ["spam", `Spam (${counts.spam})`],
+            ] as const
+          ).map(([key, label]) => (
+            <Button
+              key={key}
+              size="sm"
+              variant={statusFilter === key ? "default" : "outline"}
+              className="shrink-0 rounded-full"
+              aria-pressed={statusFilter === key}
+              onClick={() => setStatusFilter(key)}
+            >
+              {label}
+            </Button>
+          ))}
         </div>
 
         <Card>
-          <CardHeader>
+          <CardHeader className="p-4 sm:p-6">
             <CardTitle>
               {statusFilter === "all" ? "All Comments" : `${statusFilter.charAt(0).toUpperCase() + statusFilter.slice(1)} Comments`}
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-6">
+          <CardContent className="space-y-6 p-4 pt-0 sm:p-6 sm:pt-0">
             {commentsQuery.isLoading ? (
               Array.from({ length: 3 }).map((_, i) => (
                 <Skeleton key={i} className="h-28 w-full rounded-lg" />
@@ -188,18 +215,18 @@ const Comments = () => {
             ) : (
               comments.map((comment) => (
               <div key={comment.id} className="space-y-3">
-                <div className="flex gap-4 rounded-lg border p-4">
-                  <Avatar className="h-10 w-10">
+                <div className="flex gap-3 rounded-lg border p-3 sm:gap-4 sm:p-4">
+                  <Avatar className="hidden h-10 w-10 shrink-0 sm:flex">
                     <AvatarFallback className="bg-secondary text-secondary-foreground">
                       {comment.author.split(" ").map((n) => n[0]).join("")}
                     </AvatarFallback>
                   </Avatar>
-                  <div className="flex-1 space-y-2">
-                    <div className="flex items-start justify-between">
-                      <div>
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
                         <p className="font-medium">{comment.author}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {comment.email} • {formatDistanceToNow(new Date(comment.date), { addSuffix: true })}
+                        <p className="text-sm text-muted-foreground break-words">
+                          {comment.email || "No email"} • {formatDistanceToNow(new Date(comment.date), { addSuffix: true })}
                         </p>
                         <p className="text-sm text-muted-foreground">
                           On: <span className="text-foreground">{comment.postTitle}</span>
@@ -207,36 +234,14 @@ const Comments = () => {
                       </div>
                       {getStatusBadge(comment.status)}
                     </div>
-                    <p className="text-sm">{comment.content}</p>
-                    <div className="flex gap-2 pt-2">
+                    <p className="text-sm break-words">{comment.content}</p>
+                    {helpfulCount(comment)}
+                    <div className="flex flex-wrap gap-2 pt-2">
                       <Button variant="outline" size="sm" onClick={() => handleReply(comment)}>
                         <Reply className="mr-2 h-4 w-4" />
                         Reply
                       </Button>
-                      {comment.status === "pending" && (
-                        <>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="text-green-600 hover:text-green-700"
-                            onClick={() => handleApprove(comment.id)}
-                            disabled={updateStatus.isPending}
-                          >
-                            <Check className="mr-2 h-4 w-4" />
-                            Approve
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="text-destructive hover:text-destructive"
-                            onClick={() => handleMarkSpam(comment.id)}
-                            disabled={updateStatus.isPending}
-                          >
-                            <X className="mr-2 h-4 w-4" />
-                            Mark as Spam
-                          </Button>
-                        </>
-                      )}
+                      {comment.status === "pending" && moderationButtons(comment)}
                       <Button
                         variant="outline"
                         size="sm"
@@ -252,22 +257,53 @@ const Comments = () => {
 
                 {/* Replies */}
                 {comment.replies && comment.replies.map((reply) => (
-                  <div key={reply.id} className="ml-14 flex gap-4 rounded-lg border border-dashed bg-accent/30 p-4">
+                  <div key={reply.id} className="ml-4 sm:ml-14 flex gap-3 sm:gap-4 rounded-lg border border-dashed bg-accent/30 p-3 sm:p-4">
                     <CornerDownRight className="h-4 w-4 text-muted-foreground shrink-0 mt-1" />
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
                         <p className="font-medium text-sm">{reply.author}</p>
-                        <Badge variant="secondary" className="text-xs">Admin</Badge>
+                        {reply.isAdmin ? (
+                          <Badge variant="secondary" className="text-xs">Admin</Badge>
+                        ) : (
+                          getStatusBadge(reply.status)
+                        )}
                         <span className="text-xs text-muted-foreground">
                           {formatDistanceToNow(new Date(reply.date), { addSuffix: true })}
                         </span>
                       </div>
-                      <p className="text-sm mt-1">{reply.content}</p>
+                      {!reply.isAdmin && (
+                        <p className="text-sm text-muted-foreground break-words">{reply.email || "No email"}</p>
+                      )}
+                      <p className="text-sm mt-1 break-words">{reply.content}</p>
+                      {helpfulCount(reply)}
+                      <div className="flex flex-wrap gap-2 pt-2">
+                        {!reply.isAdmin && reply.status === "pending" && moderationButtons(reply)}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-destructive hover:text-destructive"
+                          onClick={() => handleDeleteClick(reply)}
+                        >
+                          <Trash2 className="mr-2 h-4 w-4" />
+                          Delete
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 ))}
               </div>
               ))
+            )}
+            {commentsQuery.hasNextPage && (
+              <Button
+                variant="outline"
+                className="min-h-11 w-full"
+                onClick={() => commentsQuery.fetchNextPage()}
+                disabled={commentsQuery.isFetchingNextPage}
+              >
+                {commentsQuery.isFetchingNextPage && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Load more
+              </Button>
             )}
           </CardContent>
         </Card>
@@ -292,7 +328,7 @@ const Comments = () => {
               rows={4}
             />
           </div>
-          <DialogFooter>
+          <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" onClick={() => setReplyDialogOpen(false)}>
               Cancel
             </Button>

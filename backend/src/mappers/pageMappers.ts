@@ -7,7 +7,6 @@ type PageRow = {
     title: string;
     description: string | null;
     content: Component[] | null;
-    theme: string | null;
     publishedOn: Date | null;
     [key: string]: unknown;
 };
@@ -18,7 +17,6 @@ export const toPublicPageDetail = (page: PageRow): PublicPageDetail => ({
     title: page.title,
     description: page.description,
     content: page.content,
-    theme: page.theme,
     publishedOn: page.publishedOn,
 });
 

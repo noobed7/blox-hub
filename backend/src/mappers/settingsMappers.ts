@@ -1,8 +1,10 @@
-import type { SettingsResponse, PublicSettingsResponse } from "@/types/settings";
+import { designSchema, type SettingsResponse, type PublicSettingsResponse } from "@/types/settings";
+import type { Design } from "@/render/style";
 
 type SettingsRow = {
     siteTitle: string;
     tagline: string;
+    authorName: string | null;
     siteIcon: string | null;
     homeSlug: string | null;
     language: string;
@@ -21,11 +23,20 @@ type SettingsRow = {
     youtubeUrl: string | null;
     metaDescription: string | null;
     keywords: string | null;
+    design?: Design | null;
+    designDraft?: Design | null;
+};
+
+/** Stored values reach CSS, so anything that no longer validates is dropped rather than rendered. */
+const safeDesign = (value: unknown): Design | null => {
+    const parsed = designSchema.safeParse(value ?? {});
+    return parsed.success && value ? parsed.data : null;
 };
 
 export const toSettingsResponse = (settings: SettingsRow): SettingsResponse => ({
     siteTitle: settings.siteTitle,
     tagline: settings.tagline,
+    authorName: settings.authorName,
     siteIcon: settings.siteIcon,
     homeSlug: settings.homeSlug,
     language: settings.language,
@@ -44,11 +55,14 @@ export const toSettingsResponse = (settings: SettingsRow): SettingsResponse => (
     youtubeUrl: settings.youtubeUrl,
     metaDescription: settings.metaDescription,
     keywords: settings.keywords,
+    design: safeDesign(settings.design),
+    designDraft: safeDesign(settings.designDraft),
 });
 
 export const toPublicSettingsResponse = (settings: SettingsRow): PublicSettingsResponse => ({
     siteTitle: settings.siteTitle,
     tagline: settings.tagline,
+    authorName: settings.authorName,
     siteIcon: settings.siteIcon,
     homeSlug: settings.homeSlug,
     language: settings.language,
@@ -62,4 +76,5 @@ export const toPublicSettingsResponse = (settings: SettingsRow): PublicSettingsR
     youtubeUrl: settings.youtubeUrl,
     metaDescription: settings.metaDescription,
     keywords: settings.keywords,
+    design: safeDesign(settings.design),
 });

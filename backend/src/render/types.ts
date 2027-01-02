@@ -6,12 +6,11 @@ export type ComponentType =
     | 'image-block'
     | 'image-gallery'
     | 'category-cards'
-    | 'blog-list'
-    | 'recipe-card'
     | 'recipe-grid'
     | 'popular-recipes'
     | 'sidebar'
     | 'newsletter'
+    | 'contact-form'
     | 'footer'
     | 'spacer'
     | 'divider'
@@ -25,8 +24,11 @@ export type ComponentType =
     | 'pagination'
     | 'two-column-layout'
     | 'post-meta'
+    | 'share-buttons'
+    | 'like-button'
     | 'page-header'
-    | 'ingredients-list';
+    | 'ingredients-list'
+    | 'recipe-details';
 
 export interface BlogComponent {
     id: string;
@@ -48,5 +50,9 @@ export interface Theme {
     fonts: {
         heading: string;
         body: string;
+        /** Small uppercase labels, navigation and chips. Defaults to the body font. */
+        ui?: string;
+        /** Weight of running text (100-900). Unset keeps the browser default (400). */
+        bodyWeight?: number;
     };
 }

@@ -6,4 +6,6 @@ export const settingsApi = {
 
   update: (input: UpdateSettingsInput) =>
     api.put<SettingsResponse>("/api/settings", input),
+
+  discardDesignDraft: () => api.delete<SettingsResponse>("/api/settings/design-draft"),
 };

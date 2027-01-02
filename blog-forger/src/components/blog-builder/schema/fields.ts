@@ -93,7 +93,10 @@ export function setByPath(
     const child = cursor[key];
     const cloned = Array.isArray(child)
       ? [...(child as unknown[])]
-      : { ...((child as Record<string, unknown>) ?? {}) };
+      : // A string here must not be spread into {0:..,1:..}.
+      child && typeof child === "object"
+        ? { ...(child as Record<string, unknown>) }
+        : {};
     cursor[key] = cloned;
     cursor = cloned as Record<string | number, unknown>;
   }

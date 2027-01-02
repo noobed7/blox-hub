@@ -46,7 +46,8 @@ export const mediaRepository = {
         const rows = await db
             .select()
             .from(mediaTable)
-            .where(eq(mediaTable.clientGuid, params.clientGuid));
+            .where(eq(mediaTable.clientGuid, params.clientGuid))
+            .orderBy(desc(mediaTable.createdAt), desc(mediaTable.id));
 
         return rows;
     },

@@ -33,6 +33,13 @@ export class ConflictError extends Error {
     }
 }
 
+export class TooManyRequestsError extends Error {
+    constructor(message: string = "Too Many Requests") {
+        super(message);
+        this.name = "TooManyRequestsError";
+    }
+}
+
 export class InternalServerError extends Error {
     constructor(message: string = "Internal Server Error") {
         super(message);

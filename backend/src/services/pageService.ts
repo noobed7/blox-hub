@@ -1,10 +1,13 @@
-import { BadRequestError, InternalServerError, NotFoundError } from "../lib/errors"
+import { commentRepository } from "@/repository/commentRepository";
+import { BadRequestError, ConflictError, InternalServerError, NotFoundError } from "../lib/errors"
 import { logger } from "../lib/logger"
 import { pageRepository } from "../repository/pageRepository";
 import { CreatePageInput, UpdatePageInput } from "../types/page";
 import { PAGE_STATUS } from "@/constants/pageStatus";
 import { isUuid, slugify } from "../utils/helpers";
 import { withTransaction } from "../db";
+import { sharedBlockService } from "./sharedBlockService";
+import { settingsService } from "./settingsService";
 import { toPublicPageDetail, toPublicPageSummaryList } from "../mappers/pageMappers";
 
 export const pageService = {
@@ -16,18 +19,28 @@ export const pageService = {
             throw new BadRequestError('Page title does not produce a valid slug');
         }
 
-        const baseFields = {
-            title: page.title,
-            description: page.description ?? null,
-            category: page.category ?? null,
-            content: page.content,
-            theme: page.theme ?? null,
-            slug,
-            clientGuid,
-            editedOn: now,
-        };
-
         const pair = await withTransaction(async (tx) => {
+            // The address comes from the title. Saving over an existing one would replace that page.
+            const taken = await pageRepository.getBySlugAll(slug, clientGuid, tx);
+            if (taken.draft || taken.published) {
+                throw new ConflictError(`A page with the address "/${slug}" already exists. Choose a different title.`);
+            }
+            const publish = page.status === PAGE_STATUS.PUBLISHED;
+            await settingsService.savePageDesign(
+                { update: page.designUpdate, publish, seen: page.publishPending?.design }, clientGuid, tx);
+            const { content, publishedContent, sharedVersions } = await sharedBlockService.prepareContentForSave(
+                page.content, page.sharedUpdates, clientGuid, tx,
+                publish ? { seen: page.publishPending?.shared } : undefined);
+            const baseFields = {
+                title: page.title,
+                description: page.description ?? null,
+                category: page.category ?? null,
+                content,
+                slug,
+                clientGuid,
+                editedOn: now,
+            };
+
             await pageRepository.insertBatch([
                 { ...baseFields, status: PAGE_STATUS.DRAFT, publishedOn: null },
             ], tx);
@@ -38,15 +51,16 @@ export const pageService = {
             }
 
             if (page.status !== PAGE_STATUS.PUBLISHED) {
-                return { draft, published: null };
+                return { draft: { ...draft, sharedVersions }, published: null };
             }
 
             const published = await pageRepository.savePublished({
                 ...baseFields,
+                content: publishedContent,
                 publishedOn: now,
             }, tx);
 
-            return { draft, published };
+            return { draft: { ...draft, sharedVersions }, published };
         });
 
         logger.info({ clientGuid, slug, status: page.status }, 'Page created');
@@ -62,7 +76,9 @@ export const pageService = {
         }
 
         logger.info({ clientGuid, pageId: page.id }, 'Page retrieved by id');
-        return page;
+        // The editor sees linked blocks at their current shared version.
+        const { content, sharedVersions } = await sharedBlockService.resolveForEditor(page.content, clientGuid);
+        return { ...page, content, sharedVersions };
     },
 
     updatePage: async (id: string, data: UpdatePageInput, clientGuid: string) => {
@@ -81,11 +97,21 @@ export const pageService = {
                 throw new InternalServerError('Page is in an inconsistent state: draft record missing');
             }
 
+            const publish = data.status === PAGE_STATUS.PUBLISHED;
+            await settingsService.savePageDesign(
+                { update: data.designUpdate, publish, seen: data.publishPending?.design }, clientGuid, tx);
+            const { content, publishedContent, sharedVersions } = await sharedBlockService.prepareContentForSave(
+                data.content,
+                data.sharedUpdates,
+                clientGuid,
+                tx,
+                publish ? { seen: data.publishPending?.shared } : undefined
+            );
+
             const sharedFields = {
                 title: data.title,
                 description: data.description ?? null,
-                content: data.content,
-                theme: data.theme ?? null,
+                content,
                 editedOn: now,
                 ...(data.category !== undefined ? { category: data.category } : {}),
             };
@@ -95,6 +121,7 @@ export const pageService = {
                     pageRepository.updateDraft(slug, clientGuid, sharedFields, tx),
                     pageRepository.savePublished({
                         ...sharedFields,
+                        content: publishedContent,
                         slug,
                         clientGuid,
                         publishedOn: existing.published?.publishedOn ?? now,
@@ -105,7 +132,7 @@ export const pageService = {
                     throw new InternalServerError('Page update failed unexpectedly');
                 }
 
-                return { draft, published };
+                return { draft: { ...draft, sharedVersions }, published };
             } else {
                 const draft = await pageRepository.updateDraft(slug, clientGuid, sharedFields, tx);
 
@@ -113,7 +140,7 @@ export const pageService = {
                     throw new InternalServerError('Draft update failed unexpectedly');
                 }
 
-                return { draft, published: existing.published };
+                return { draft: { ...draft, sharedVersions }, published: existing.published };
             }
         });
 
@@ -123,7 +150,10 @@ export const pageService = {
 
     listPages: async (clientGuid: string, page: number, limit: number) => {
         const offset = (page - 1) * limit;
-        const { rows, total } = await pageRepository.list(clientGuid, limit, offset);
+        const listed = await pageRepository.list(clientGuid, limit, offset);
+        const { total } = listed;
+        // Previews in the copy-block dialog must show the current shared version.
+        const rows = await sharedBlockService.resolveManyForEditor(listed.rows, clientGuid);
 
         logger.info({ clientGuid, count: rows.length, page, limit }, 'Pages listed');
         return {
@@ -149,7 +179,8 @@ export const pageService = {
         }
 
         logger.info({ clientGuid, slug }, 'Public page retrieved');
-        return toPublicPageDetail(page);
+        const resolved = await sharedBlockService.resolveContent(page.content, clientGuid);
+        return toPublicPageDetail({ ...page, content: resolved });
     },
 
     deletePage: async (slugOrId: string, clientGuid: string) => {
@@ -163,6 +194,10 @@ export const pageService = {
             } else {
                 slug = slugOrId;
             }
+
+            const doomed = await pageRepository.getBySlugAll(slug, clientGuid, tx);
+            const doomedIds = [doomed.draft?.id, doomed.published?.id].filter((id): id is string => !!id);
+            if (doomedIds.length) await commentRepository.moveEntryComments(doomedIds, clientGuid, tx);
 
             const pages = await pageRepository.deleteBySlug(slug, clientGuid, tx);
             if (!pages.length) throw new NotFoundError('Page not found');

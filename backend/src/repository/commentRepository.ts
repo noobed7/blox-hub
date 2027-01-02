@@ -1,10 +1,13 @@
-import { and, count, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, isNull, notInArray, or, sql } from "drizzle-orm";
 import db, { DbOrTx } from "@/db";
-import { commentsTable } from "@/db/index";
+import { collectionEntriesTable, collectionsTable, commentsTable } from "@/db/index";
 import { CommentStatus, COMMENT_STATUS } from "../constants/commentStatus";
 
 type CommentRow = typeof commentsTable.$inferSelect;
 type NewComment = typeof commentsTable.$inferInsert;
+
+/** Replies written from the admin need no moderation. */
+const fromVisitor = eq(commentsTable.isAdmin, false);
 
 export const commentRepository = {
     getById: async (
@@ -33,16 +36,28 @@ export const commentRepository = {
         tx?: DbOrTx
     ): Promise<{ rows: CommentRow[]; total: number }> => {
         const client = tx ?? db;
-        const where = status
-            ? and(
-                eq(commentsTable.clientGuid, clientGuid),
-                eq(commentsTable.status, status),
-                isNull(commentsTable.parentId)
-            )
-            : and(
-                eq(commentsTable.clientGuid, clientGuid),
-                isNull(commentsTable.parentId)
-            );
+        // Threads are listed by their first comment. With a status filter, a thread
+        // also qualifies when a visitor's reply in it has that status.
+        const where = and(
+            eq(commentsTable.clientGuid, clientGuid),
+            isNull(commentsTable.parentId),
+            status
+                ? or(
+                    eq(commentsTable.status, status),
+                    inArray(
+                        commentsTable.id,
+                        client.select({ id: sql<string>`${commentsTable.parentId}` })
+                            .from(commentsTable)
+                            .where(and(
+                                eq(commentsTable.clientGuid, clientGuid),
+                                eq(commentsTable.status, status),
+                                isNotNull(commentsTable.parentId),
+                                fromVisitor
+                            ))
+                    )
+                )
+                : undefined
+        );
 
         const [rows, [{ total }]] = await Promise.all([
             client.select()
@@ -95,6 +110,7 @@ export const commentRepository = {
     listApprovedByPage: async (
         pageId: string,
         clientGuid: string,
+        entryId?: string | null,
         tx?: DbOrTx
     ): Promise<CommentRow[]> => {
         const client = tx ?? db;
@@ -102,10 +118,37 @@ export const commentRepository = {
             .from(commentsTable)
             .where(and(
                 eq(commentsTable.clientGuid, clientGuid),
-                eq(commentsTable.pageId, pageId),
+                // An entry's thread follows the entry, whichever template page
+                // currently renders it.
+                entryId
+                    ? eq(commentsTable.entryId, entryId)
+                    : and(eq(commentsTable.pageId, pageId), isNull(commentsTable.entryId)),
                 eq(commentsTable.status, "approved")
             ))
-            .orderBy(commentsTable.createdOn);
+            .orderBy(commentsTable.createdOn)
+            .limit(1000);
+    },
+
+    /** Re-homes entry comments off pages that are about to be deleted, onto their
+     *  collection's current single-entry template. */
+    moveEntryComments: async (
+        pageIds: string[],
+        clientGuid: string,
+        tx?: DbOrTx
+    ): Promise<void> => {
+        const client = tx ?? db;
+        const target = sql`(select c.single_template_page_id from ${collectionEntriesTable} e
+            join ${collectionsTable} c on c.id = e.collection_id
+            where e.id = ${commentsTable.entryId})`;
+        await client
+            .update(commentsTable)
+            .set({ pageId: sql`${target}` })
+            .where(and(
+                eq(commentsTable.clientGuid, clientGuid),
+                inArray(commentsTable.pageId, pageIds),
+                isNotNull(commentsTable.entryId),
+                notInArray(target, pageIds)
+            ));
     },
 
     insert: async (comment: NewComment, tx?: DbOrTx): Promise<CommentRow> => {
@@ -159,6 +202,20 @@ export const commentRepository = {
         return deleted ?? null;
     },
 
+    deleteByEntryId: async (
+        entryId: string,
+        clientGuid: string,
+        tx?: DbOrTx
+    ): Promise<void> => {
+        const client = tx ?? db;
+        await client
+            .delete(commentsTable)
+            .where(and(
+                eq(commentsTable.entryId, entryId),
+                eq(commentsTable.clientGuid, clientGuid)
+            ));
+    },
+
     countByStatus: async (clientGuid: string, tx?: DbOrTx): Promise<Record<string, number>> => {
         const client = tx ?? db;
         const rows = await client.select({
@@ -168,7 +225,7 @@ export const commentRepository = {
             .from(commentsTable)
             .where(and(
                 eq(commentsTable.clientGuid, clientGuid),
-                isNull(commentsTable.parentId)
+                fromVisitor
             ))
             .groupBy(commentsTable.status);
 

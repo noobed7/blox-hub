@@ -1,0 +1,25 @@
+import { useMemo } from "react";
+import { useDomainsList } from "@/hooks/useDomains";
+import { API_BASE_URL } from "@/lib/api/client";
+
+/**
+ * Public base URL of the tenant's site: primary verified domain first, then any
+ * verified domain, then primary/any domain, falling back to the backend origin.
+ */
+export const useSiteUrl = () => {
+  const { data, isLoading } = useDomainsList();
+  const url = useMemo(() => {
+    const domains = data ?? [];
+    const pick =
+      domains.find((d) => d.isPrimary && d.status === "verified") ??
+      domains.find((d) => d.status === "verified") ??
+      domains.find((d) => d.isPrimary) ??
+      domains[0];
+    if (pick) {
+      const scheme = pick.domain.startsWith("localhost") ? "http" : "https";
+      return `${scheme}://${pick.domain}`;
+    }
+    return API_BASE_URL;
+  }, [data]);
+  return { siteUrl: url, isLoading };
+};
