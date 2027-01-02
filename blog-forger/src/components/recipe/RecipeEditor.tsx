@@ -22,6 +22,43 @@ interface RecipeEditorProps {
 
 const BTN = "min-h-11";
 
+/** The list with the item swapped one place earlier (-1) or later (1). */
+const moved = <T,>(list: T[], from: number, dir: -1 | 1): T[] => {
+    const next = [...list];
+    [next[from], next[from + dir]] = [next[from + dir], next[from]];
+    return next;
+};
+
+const MoveButtons = <T,>({
+    list,
+    index,
+    name,
+    onChange,
+}: {
+    list: T[];
+    index: number;
+    /** What is being moved, for the button labels. */
+    name: string;
+    onChange: (list: T[]) => void;
+}) => (
+    <>
+        {([-1, 1] as const).map((dir) => (
+            <Button
+                key={dir}
+                type="button"
+                variant="outline"
+                size="icon"
+                className="h-11 w-11 shrink-0"
+                aria-label={`Move ${name} ${dir < 0 ? "up" : "down"}`}
+                disabled={index + dir < 0 || index + dir >= list.length}
+                onClick={() => onChange(moved(list, index, dir))}
+            >
+                {dir < 0 ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />}
+            </Button>
+        ))}
+    </>
+);
+
 export const RecipeEditor = ({ value, onChange, onPickImage }: RecipeEditorProps) => {
     const recipe = coerceRecipe(value);
     const set = (patch: Partial<Recipe>) => onChange({ ...recipe, ...patch });
@@ -145,6 +182,11 @@ const PhotoList = ({
                 {urls.map((url, i) => (
                     <li key={`${url}-${i}`} className="space-y-2">
                         <img src={url} alt="" className="h-28 w-full rounded-md border object-cover" />
+                        {urls.length > 1 && (
+                            <div className="flex justify-center gap-2">
+                                <MoveButtons list={urls} index={i} name={`photo ${i + 1}`} onChange={onChange} />
+                            </div>
+                        )}
                         <Button
                             type="button"
                             variant="outline"
@@ -383,11 +425,17 @@ const IngredientsSection = ({
                         placeholder="Group name (optional), e.g. For the dough"
                         aria-label="Ingredient group name"
                     />
+                    {groups.length > 1 && (
+                        <div className="flex items-center justify-end gap-2">
+                            <span className="mr-auto text-sm text-muted-foreground">Move this group</span>
+                            <MoveButtons list={groups} index={gi} name={`ingredient group ${gi + 1}`} onChange={onChange} />
+                        </div>
+                    )}
                     <ul className="space-y-2">
                         {group.items.map((item, ii) => (
-                            <li key={ii} className="flex gap-2">
+                            <li key={ii} className="flex flex-wrap justify-end gap-2">
                                 <Input
-                                    className={`${BTN} flex-1`}
+                                    className={`${BTN} flex-1 basis-full sm:basis-0`}
                                     ref={(el) => {
                                         if (el) refs.current.set(`${gi}:${ii}`, el);
                                         else refs.current.delete(`${gi}:${ii}`);
@@ -421,6 +469,14 @@ const IngredientsSection = ({
                                         setItems(gi, next, ii + merged.length - 1);
                                     }}
                                 />
+                                {group.items.length > 1 && (
+                                    <MoveButtons
+                                        list={group.items}
+                                        index={ii}
+                                        name={`ingredient ${ii + 1}`}
+                                        onChange={(items) => setItems(gi, items)}
+                                    />
+                                )}
                                 <Button
                                     type="button"
                                     variant="outline"
@@ -515,6 +571,12 @@ const StepsSection = ({
                         placeholder="Group name (optional), e.g. The sauce"
                         aria-label="Step group name"
                     />
+                    {groups.length > 1 && (
+                        <div className="flex items-center justify-end gap-2">
+                            <span className="mr-auto text-sm text-muted-foreground">Move this group</span>
+                            <MoveButtons list={groups} index={gi} name={`step group ${gi + 1}`} onChange={onChange} />
+                        </div>
+                    )}
                     <ol className="space-y-3">
                         {group.steps.map((step, si) => (
                             <li key={si} className="space-y-2 rounded-md bg-muted/30 p-2">
