@@ -62,3 +62,30 @@ export const applySharedBlocks = <T extends Component>(
         });
     return apply(components) as T[];
 };
+
+/** Turns every use of one shared block into an ordinary block holding `content`. */
+export const detachSharedBlock = <T extends Component>(
+    components: T[],
+    sharedId: string,
+    content: SharedBlockContent
+): T[] => {
+    const detach = (list: Component[]): Component[] =>
+        list.map((c) => {
+            if (!c) return c;
+            if (c.sharedId === sharedId) {
+                const { sharedId: _removed, ...own } = c;
+                return { ...own, type: content.type, props: content.props };
+            }
+            if (c.type !== "two-column-layout") return c;
+            const p = c.props as { leftContent?: unknown; rightContent?: unknown };
+            return {
+                ...c,
+                props: {
+                    ...c.props,
+                    leftContent: Array.isArray(p.leftContent) ? detach(p.leftContent as Component[]) : p.leftContent,
+                    rightContent: Array.isArray(p.rightContent) ? detach(p.rightContent as Component[]) : p.rightContent,
+                },
+            };
+        });
+    return detach(components) as T[];
+};

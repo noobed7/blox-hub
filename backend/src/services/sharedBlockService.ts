@@ -1,9 +1,12 @@
 import { z } from "zod";
-import type { DbOrTx } from "../db";
+import { withTransaction, type DbOrTx } from "../db";
 import { BadRequestError, ConflictError, NotFoundError } from "../lib/errors";
 import { logger } from "../lib/logger";
 import { sameJson } from "../lib/same-json";
-import { applySharedBlocks, collectSharedIds, type SharedBlockContent } from "../lib/shared-blocks";
+import { applySharedBlocks, collectSharedIds, detachSharedBlock, type SharedBlockContent } from "../lib/shared-blocks";
+import { PAGE_STATUS } from "@/constants/pageStatus";
+import { pageRepository } from "../repository/pageRepository";
+import { savedTemplateRepository } from "../repository/savedTemplateRepository";
 import { sharedBlockRepository } from "../repository/sharedBlockRepository";
 import { blockParts, stylesError } from "../render/style";
 import { componentTypeSchema, type Component, type SharedUpdateInput } from "../types/page";
@@ -19,11 +22,13 @@ export const createSharedBlockSchema = z.object({
     props: z.record(z.string(), z.unknown()),
 });
 
-export const updateSharedBlockSchema = z.object({
-    name: z.string().trim().min(1).max(255).optional(),
-    props: z.record(z.string(), z.unknown()).optional(),
-    baseUpdatedAt: z.string().min(1).optional(),
-});
+export const updateSharedBlockSchema = z
+    .object({
+        name: z.string().trim().min(1).max(255).optional(),
+        props: z.record(z.string(), z.unknown()).optional(),
+        baseUpdatedAt: z.string().min(1).optional(),
+    })
+    .refine((v) => v.name !== undefined || v.props !== undefined);
 
 type SharedRow = Awaited<ReturnType<typeof sharedBlockRepository.list>>[number];
 
@@ -139,6 +144,36 @@ export const sharedBlockService = {
         const draftProps = sameJson(u.props, current.props) ? null : u.props;
         const row = await sharedBlockRepository.update(u.id, clientGuid, { draftProps }, base, tx);
         if (!row) throw new ConflictError(STALE_MESSAGE);
+    },
+
+    /**
+     * Removes the shared block. Every page and template using it keeps its own
+     * copy: what visitors see does not change, and drafts keep the unpublished
+     * version the editor was showing.
+     */
+    delete: async (id: string, clientGuid: string) => {
+        const pages = await withTransaction(async (tx) => {
+            const [row] = await sharedBlockRepository.getByIds([id], clientGuid, tx);
+            if (!row) throw new NotFoundError("Shared block not found");
+            const live = toContentMap([row]).get(id)!;
+            const pending = toContentMap([row], true).get(id)!;
+
+            const used = (await sharedBlockRepository.listPagesWithSharedRefs(clientGuid, tx))
+                .filter((p) => collectSharedIds(p.content).includes(id));
+            for (const p of used) {
+                const own = p.status === PAGE_STATUS.PUBLISHED ? live : pending;
+                await pageRepository.setContent(p.id, clientGuid, detachSharedBlock(p.content!, id, own), tx);
+            }
+            for (const t of await savedTemplateRepository.list(clientGuid, tx)) {
+                if (!collectSharedIds(t.components).includes(id)) continue;
+                const components = detachSharedBlock(t.components, id, pending);
+                await savedTemplateRepository.update(t.id, clientGuid, { components }, tx);
+            }
+            await sharedBlockRepository.delete(id, clientGuid, tx);
+            return new Set(used.map((p) => p.slug)).size;
+        });
+        logger.info({ clientGuid, sharedId: id, pages }, "Shared block deleted");
+        return { pages };
     },
 
     discardDraft: async (id: string, clientGuid: string) => {

@@ -183,6 +183,14 @@ export const pageRepository = {
         return updated ?? null;
     },
 
+    /** Rewrites one row's blocks without marking the page as edited. */
+    setContent: async (id: string, clientGuid: string, content: PageRow["content"], tx?: DbOrTx): Promise<void> => {
+        await (tx ?? db)
+            .update(pagesTable)
+            .set({ content })
+            .where(and(eq(pagesTable.clientGuid, clientGuid), eq(pagesTable.id, id)));
+    },
+
     deleteBySlug: async (slug: string, clientGuid: string, tx?: DbOrTx): Promise<PageRow[]> => {
         const client = tx ?? db;
         return await client

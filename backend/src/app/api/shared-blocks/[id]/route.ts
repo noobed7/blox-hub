@@ -22,3 +22,13 @@ export const PUT = apiHandler(async (
     const row = await sharedBlockService.update(id, parseResult.data, clientGuid);
     return NextResponse.json(row);
 });
+
+export const DELETE = apiHandler(async (
+    req: NextRequest,
+    { clientGuid, params }: AuthedRouteContext
+): Promise<NextResponse> => {
+    const { id } = await params;
+    getRequestLogger(req, { endpoint: `/api/shared-blocks/${id}`, clientGuid }).info("Deleting shared block");
+    if (!isUuid(id)) throw new BadRequestError("Shared block ID must be a valid UUID");
+    return NextResponse.json(await sharedBlockService.delete(id, clientGuid));
+});

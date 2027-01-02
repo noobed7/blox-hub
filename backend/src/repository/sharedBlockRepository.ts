@@ -48,7 +48,9 @@ export const sharedBlockRepository = {
         const client = tx ?? db;
         const [row] = await client
             .update(sharedBlocksTable)
-            .set({ ...data, updatedAt: new Date() })
+            // updatedAt is the version of the content: renaming keeps it, so that
+            // editors that have the block open can still save their changes.
+            .set(data.props || data.draftProps !== undefined ? { ...data, updatedAt: new Date() } : data)
             .where(and(
                 eq(sharedBlocksTable.id, id),
                 eq(sharedBlocksTable.clientGuid, clientGuid),
@@ -56,6 +58,12 @@ export const sharedBlockRepository = {
             ))
             .returning();
         return row ?? null;
+    },
+
+    delete: async (id: string, clientGuid: string, tx?: DbOrTx): Promise<void> => {
+        await (tx ?? db)
+            .delete(sharedBlocksTable)
+            .where(and(eq(sharedBlocksTable.clientGuid, clientGuid), eq(sharedBlocksTable.id, id)));
     },
 
     /** Pages (draft and published rows) of the tenant whose content mentions any sharedId. */
