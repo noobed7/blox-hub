@@ -1,6 +1,8 @@
 import { publicTenantApiHandler, publicTenantCorsPreflight } from "@/lib/public-tenant-api-handler";
 import { BadRequestError, TooManyRequestsError } from "@/lib/errors";
 import { isRateLimited } from "@/lib/rate-limit";
+import { env } from "@/lib/config";
+import { isSuspectedBot, signCommentFormToken } from "@/lib/comment-spam-trap";
 import { getRequestLogger } from "@/lib/logger";
 import { commentService } from "@/services/commentService";
 import { PublicTenantRouteContext } from "@/types/auth";
@@ -36,7 +38,9 @@ export const GET = publicTenantApiHandler(async (
     requestLogger.info({ pageId, entryId }, 'Listing public comments');
     const comments = await commentService.listPublicComments(pageId, clientGuid, entryId);
 
-    return NextResponse.json({ comments });
+    const formToken = signCommentFormToken(clientGuid, env.AUTH_SECRET);
+
+    return NextResponse.json({ comments, formToken });
 });
 
 export const POST = publicTenantApiHandler(async (
@@ -61,7 +65,9 @@ export const POST = publicTenantApiHandler(async (
     }
 
     requestLogger.info({ pageId: parseResult.data.pageId, entryId: parseResult.data.entryId }, 'Creating public comment');
-    const comment = await commentService.submitPublicComment(parseResult.data, clientGuid);
+    // Answered like any other comment, so a bot cannot tell it was caught.
+    const suspectedBot = isSuspectedBot(body, clientGuid, env.AUTH_SECRET);
+    const comment = await commentService.submitPublicComment(parseResult.data, clientGuid, { suspectedBot });
 
     return NextResponse.json(comment, { status: 201 });
 });

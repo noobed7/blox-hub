@@ -40,7 +40,13 @@ const resolveInitialCommentStatus = async (
 };
 
 export const commentService = {
-    submitPublicComment: async (input: CreateCommentInput, clientGuid: string) => {
+    /** A suspected bot's comment is kept as spam (recoverable in the admin), while the
+     *  returned status stays the one a normal submission would have got. */
+    submitPublicComment: async (
+        input: CreateCommentInput,
+        clientGuid: string,
+        { suspectedBot = false }: { suspectedBot?: boolean } = {}
+    ) => {
         const page = await pageRepository.getById(input.pageId, clientGuid);
         if (!page) {
             throw new NotFoundError("Page not found");
@@ -82,15 +88,15 @@ export const commentService = {
             email: input.email,
             website: input.website || null,
             content: input.content,
-            status,
+            status: suspectedBot ? COMMENT_STATUS.SPAM : status,
             parentId: input.parentId ?? null,
         });
 
         logger.info(
-            { clientGuid, commentId: comment.id, pageId: input.pageId, status },
+            { clientGuid, commentId: comment.id, pageId: input.pageId, status: comment.status, suspectedBot },
             "Comment created"
         );
-        return toCommentDetail(comment, title);
+        return toCommentDetail({ ...comment, status }, title);
     },
 
     createAdminReply: async (parentId: string, input: CreateReplyInput, clientGuid: string) => {

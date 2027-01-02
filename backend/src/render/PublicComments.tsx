@@ -1,6 +1,7 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { User, Loader2 } from "lucide-react";
+import { COMMENT_MIN_FILL_MS, COMMENT_TRAP_FIELD } from "@/constants/commentSpamTrap";
 import { Button, Input } from "./ui";
 import { DEFAULT_I18N, formatDate, t, type PublicI18n } from "./i18n";
 
@@ -97,6 +98,10 @@ export const PublicComments = ({ pageId, entryId, title, allowReplies = true, i1
     const [submitting, setSubmitting] = useState(false);
     const [notice, setNotice] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
+    // Spam trap: a hidden field people never see, and the server's signed form timestamp.
+    const trapRef = useRef<HTMLInputElement>(null);
+    const tokenRef = useRef<{ value: string; receivedAt: number } | null>(null);
+    const openedAt = useRef(0);
 
     const load = useCallback(async () => {
         try {
@@ -106,6 +111,7 @@ export const PublicComments = ({ pageId, entryId, title, allowReplies = true, i1
             if (!res.ok) throw new Error("Failed to load comments");
             const data = await res.json();
             setComments(data.comments ?? []);
+            if (data.formToken) tokenRef.current = { value: data.formToken, receivedAt: Date.now() };
         } catch {
             setComments([]);
         } finally {
@@ -114,6 +120,7 @@ export const PublicComments = ({ pageId, entryId, title, allowReplies = true, i1
     }, [pageId, entryId]);
 
     useEffect(() => {
+        openedAt.current = Date.now();
         load();
     }, [load]);
 
@@ -134,6 +141,13 @@ export const PublicComments = ({ pageId, entryId, title, allowReplies = true, i1
 
         setSubmitting(true);
         try {
+            if (!tokenRef.current) await load();
+            // On a slow connection the token can arrive well after the form did. Someone
+            // who has had the form long enough waits out the rest of the minimum time.
+            if (tokenRef.current && Date.now() - openedAt.current >= COMMENT_MIN_FILL_MS) {
+                const wait = tokenRef.current.receivedAt + COMMENT_MIN_FILL_MS - Date.now();
+                if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait + 100));
+            }
             const res = await fetch("/api/public/comments", {
                 method: "POST",
                 headers: { "content-type": "application/json" },
@@ -142,6 +156,8 @@ export const PublicComments = ({ pageId, entryId, title, allowReplies = true, i1
                     ...(entryId ? { entryId } : {}),
                     ...(replyTo ? { parentId: replyTo } : {}),
                     ...form,
+                    formToken: tokenRef.current?.value,
+                    [COMMENT_TRAP_FIELD]: trapRef.current?.value ?? "",
                 }),
             });
             if (!res.ok) throw new Error("Failed to submit comment");
@@ -237,6 +253,20 @@ export const PublicComments = ({ pageId, entryId, title, allowReplies = true, i1
                     {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                     {t(i18n, "postComment")}
                 </Button>
+                {/* Honeypot: off-screen and out of the tab order; only bots fill it. */}
+                <div aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden" }}>
+                    <input
+                        ref={trapRef}
+                        type="text"
+                        name={COMMENT_TRAP_FIELD}
+                        tabIndex={-1}
+                        autoComplete="off"
+                        data-1p-ignore="true"
+                        data-lpignore="true"
+                        data-bwignore="true"
+                        data-form-type="other"
+                    />
+                </div>
             </form>
         </div>
     );
