@@ -1,5 +1,5 @@
 import { commentRepository } from "@/repository/commentRepository";
-import { BadRequestError, InternalServerError, NotFoundError } from "../lib/errors"
+import { BadRequestError, ConflictError, InternalServerError, NotFoundError } from "../lib/errors"
 import { logger } from "../lib/logger"
 import { pageRepository } from "../repository/pageRepository";
 import { CreatePageInput, UpdatePageInput } from "../types/page";
@@ -20,6 +20,11 @@ export const pageService = {
         }
 
         const pair = await withTransaction(async (tx) => {
+            // The address comes from the title. Saving over an existing one would replace that page.
+            const taken = await pageRepository.getBySlugAll(slug, clientGuid, tx);
+            if (taken.draft || taken.published) {
+                throw new ConflictError(`A page with the address "/${slug}" already exists. Choose a different title.`);
+            }
             const publish = page.status === PAGE_STATUS.PUBLISHED;
             await settingsService.savePageDesign(
                 { update: page.designUpdate, publish, seen: page.publishPending?.design }, clientGuid, tx);
