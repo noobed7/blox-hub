@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { PublicPage } from "@/render/PublicPage";
 import type { BlogComponent } from "@/render/types";
 import { env } from "@/lib/config";
+import { defaultCollectionLayout } from "@/lib/recipe-blog-layouts";
 import { verifyPreviewToken } from "@/lib/preview-token";
 import { resolveHostClient } from "@/lib/public-page-loader";
 import { buildDataContext, loadTemplatePage } from "@/lib/public-collection-loader";
@@ -45,12 +46,13 @@ export default async function EntryPreviewPage({ params }: Params) {
     const preview = await loadPreview(token);
     if (!preview) notFound();
     const { entry, collection, clientGuid } = preview;
-    const { designDraft } = await settingsService.getSettings(clientGuid);
+    const { designDraft, siteTitle } = await settingsService.getSettings(clientGuid);
 
     const template = await loadTemplatePage(collection.singleTemplatePageId, true);
-    if (!template) notFound();
-
-    const components = (template.content as unknown as BlogComponent[]) ?? [];
+    // Same fallback as the live site: the built-in layout.
+    const components = template
+        ? ((template.content as unknown as BlogComponent[]) ?? [])
+        : defaultCollectionLayout("entry", siteTitle || collection.namePlural);
     const dataContext = await buildDataContext(components, {
         collection,
         entry,
