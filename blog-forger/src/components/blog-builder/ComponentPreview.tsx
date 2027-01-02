@@ -21,9 +21,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { useContext } from "react";
+import { useContext, useLayoutEffect, useRef } from "react";
 import { ColumnContext } from "./columns";
-import { blockAttrs, LAYOUT } from "@style";
+import { blockAttrs, LAYOUT, FLOW_CSS, flowColumns } from "@style";
 import { HeaderPreview } from "./HeaderPreview";
 import { SocialIcon } from "./SocialIcon";
 import { useSiteStrings } from "./siteStrings";
@@ -126,6 +126,11 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
   const props = applyBinding({ id: component.id, type, props: merged }, dataContext);
 
   const root = blockAttrs(type, component.id);
+
+  // "Use the space under the shorter column", as on the public page.
+  const columnsRef = useRef<HTMLDivElement>(null);
+  const flows = type === 'two-column-layout' && props.flowUnderShorter !== false;
+  useLayoutEffect(() => (flows ? flowColumns(columnsRef.current) : undefined), [flows]);
 
   const renderComponent = () => {
     switch (type) {
@@ -973,11 +978,13 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
         return (
           <div
             {...root}
+            ref={columnsRef}
+            data-bf-columns=""
             className={cn("flex gap-y-6 lg:gap-y-0", columnDirection)}
             style={{ columnGap: `${gap}px` }}
           >
             {columns.map(({ zone, blocks, width, name }) => (
-              <div key={zone} style={{ flex: `0 1 calc(${width}% - ${((gap * width) / 100).toFixed(2)}px)` }} className="w-full min-w-0 lg:w-auto">
+              <div key={zone} data-bf-col={zone} style={{ flex: `0 1 calc(${width}% - ${((gap * width) / 100).toFixed(2)}px)` }} className="w-full min-w-0 lg:w-auto">
                 {renderColumn ? (
                   renderColumn({ parentId: component.id, zone, blocks, label: `${name} (${width}%)` })
                 ) : blocks.length === 0 ? (
@@ -1158,6 +1165,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
         isSelected && "ring-2 ring-primary ring-offset-2 ring-offset-background rounded-lg"
       )}
     >
+      {flows && <style>{FLOW_CSS}</style>}
       {sharedInfo ? (
         // Linked block: violet frame + badge, so it is obvious that edits reach other pages.
         <div className={cn("rounded-lg border-2", SHARED_RING)}>

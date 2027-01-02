@@ -224,6 +224,7 @@ const Column = ({ parentId, zone, blocks, label }: ColumnProps) => {
   return (
     <div
       ref={setNodeRef}
+      data-bf-stack=""
       data-drop-column={dropAt && samePlace(dropAt.place, place) ? "" : undefined}
       className={cn(
         "relative flex min-h-[200px] flex-col gap-2 rounded-lg border-2 border-dashed p-2 transition-colors",
@@ -244,6 +245,7 @@ const Column = ({ parentId, zone, blocks, label }: ColumnProps) => {
       <button
         type="button"
         aria-label={`Add block to ${label}`}
+        data-bf-add=""
         onClick={(e) => {
           e.stopPropagation();
           onAddTo(place);

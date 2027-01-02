@@ -259,4 +259,5 @@ export interface TwoColumnLayoutProps {
   leftContent: BlogComponent[];
   rightContent: BlogComponent[];
   reverseOnMobile: boolean;
+  flowUnderShorter?: boolean;
 }

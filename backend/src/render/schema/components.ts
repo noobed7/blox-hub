@@ -188,7 +188,7 @@ export const COMPONENT_DEFAULTS: Record<ComponentType, Record<string, unknown>> 
         ],
     },
     pagination: { currentPage: 1, totalPages: 10, variant: "numbers", showPageNumbers: true, maxVisiblePages: 5 },
-    "two-column-layout": { leftWidth: 70, rightWidth: 30, gap: 40, reverseOnMobile: false, leftContent: [], rightContent: [] },
+    "two-column-layout": { leftWidth: 70, rightWidth: 30, gap: 40, reverseOnMobile: false, flowUnderShorter: true, leftContent: [], rightContent: [] },
     "post-meta": {
         author: "",
         date: "",
