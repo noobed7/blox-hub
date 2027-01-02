@@ -62,7 +62,9 @@ export function flowColumns(layout: HTMLElement | null): () => void {
         const heights = cols.map((c) => c.offsetHeight);
         const short = heights[0] < heights[1] ? 0 : 1;
         const long = 1 - short;
-        if (side && heights[long] - heights[short] > 40) {
+        // A narrower column is a sidebar: its blocks stay in it, however tall it gets.
+        const wideEnough = cols[long].offsetWidth >= cols[short].offsetWidth - 1;
+        if (side && wideEnough && heights[long] - heights[short] > 40) {
             const shortCol = cols[short];
             const longCol = cols[long];
             const gap = parseFloat(getComputedStyle(layout).columnGap) || 0;

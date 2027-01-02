@@ -618,7 +618,7 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       { key: "leftWidth", label: "Left column width (right gets the rest)", control: "slider", min: 10, max: 90, step: 5, unit: "%" },
       { key: "gap", label: "Space between columns", control: "slider", min: 0, max: 96, step: 4, unit: "px" },
       { key: "reverseOnMobile", label: "Show right column first on phones", control: "switch" },
-      { key: "flowUnderShorter", label: "Use the space under the shorter column", control: "switch" },
+      { key: "flowUnderShorter", label: "Wide column fills the empty space beside it", control: "switch" },
     ],
   },
 
