@@ -43,6 +43,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Input } from '@/components/ui/input';
+import { MediaPicker } from '@/components/media/MediaPicker';
 import { Label } from '@/components/ui/label';
 import { useState, useCallback, useEffect } from 'react';
 import { cn } from '@/lib/utils';
@@ -78,6 +79,8 @@ interface MenuBarProps {
 const MenuBar = ({ editor }: MenuBarProps) => {
   const [linkUrl, setLinkUrl] = useState('');
   const [imageUrl, setImageUrl] = useState('');
+  const [imageOpen, setImageOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   if (!editor) return null;
 
@@ -92,6 +95,7 @@ const MenuBar = ({ editor }: MenuBarProps) => {
     if (imageUrl) {
       editor.chain().focus().setImage({ src: imageUrl }).run();
       setImageUrl('');
+      setImageOpen(false);
     }
   };
 
@@ -288,7 +292,7 @@ const MenuBar = ({ editor }: MenuBarProps) => {
       </Popover>
 
       {/* Image */}
-      <Popover>
+      <Popover open={imageOpen} onOpenChange={setImageOpen}>
         <PopoverTrigger asChild>
           <Toggle size="sm" className="h-11 w-11 shrink-0 p-0 lg:h-8 lg:w-8" aria-label="Image">
             <ImageIcon className="h-4 w-4" />
@@ -296,16 +300,38 @@ const MenuBar = ({ editor }: MenuBarProps) => {
         </PopoverTrigger>
         <PopoverContent className="w-[min(20rem,calc(100vw-2rem))]">
           <div className="space-y-3">
-            <Label>Image URL</Label>
+            <Button
+              size="sm"
+              className="h-11 w-full lg:h-9"
+              onClick={() => {
+                setImageOpen(false);
+                setPickerOpen(true);
+              }}
+            >
+              Choose or upload a picture
+            </Button>
+            <Label>Or paste an image URL</Label>
             <Input
               placeholder="https://example.com/image.jpg"
               value={imageUrl}
               onChange={(e) => setImageUrl(e.target.value)}
             />
-            <Button size="sm" className="h-11 lg:h-9" onClick={addImage}>Insert Image</Button>
+            <Button size="sm" variant="outline" className="h-11 lg:h-9" onClick={addImage}>Insert from URL</Button>
           </div>
         </PopoverContent>
       </Popover>
+      {/* Mounted only when asked for, so editors do not load the library. */}
+      {pickerOpen && (
+        <MediaPicker
+          open
+          type="image"
+          onClose={() => setPickerOpen(false)}
+          onSelect={(media) => {
+            if (media.type !== 'image') return;
+            editor.chain().focus().setImage({ src: media.url, alt: media.alt || media.name }).run();
+          }}
+        />
+      )}
     </div>
   );
 };
