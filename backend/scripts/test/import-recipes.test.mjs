@@ -40,6 +40,22 @@ test("new-only adds missing recipes and leaves existing recipes and categories a
   assert.deepEqual(cats.rows, [{ name: "Renamed" }]);
 });
 
+test("WordPress parent categories are kept, one level deep, including an empty parent", async () => {
+  const tenant = await makeTenant("import-tree@example.com");
+  await client.query("insert into collections (client_guid, name, name_plural, slug, base_path) values ($1, 'Recipe', 'Recipes', 'recipe', '/recipes')", [tenant]);
+  const terms = [
+    { id: 1, name: "Food", slug: "food", count: 0, parent: 0 },
+    { id: 2, name: "Soups", slug: "soups", count: 0, parent: 1 },
+    { id: 3, name: "Cold", slug: "cold", count: 1, parent: 2 },
+  ];
+  await importRecipes({ client, tenant, wpBase: "https://blog.test/wp-json/wp/v2", fetchJson: site([post(1, "a", "A", 3)], terms) });
+  const { rows } = await client.query(
+    "select c.slug, p.slug as parent from categories c left join categories p on p.id = c.parent_id where c.client_guid = $1 order by c.slug",
+    [tenant]
+  );
+  assert.deepEqual(rows, [{ slug: "cold", parent: "food" }, { slug: "food", parent: null }]);
+});
+
 const reply = (status, body, headers = {}) => new Response(JSON.stringify(body), { status, headers });
 
 test("a rate-limited request waits as told and tries again", async () => {

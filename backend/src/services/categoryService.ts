@@ -7,6 +7,27 @@ import { BadRequestError, ConflictError, NotFoundError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { slugify } from "@/utils/helpers";
 
+/** A parent must be a top-level category of this tenant, usable wherever the child is. */
+const assertParent = async (
+    parentId: string,
+    clientGuid: string,
+    child: { id?: string; collectionId: string | null }
+) => {
+    if (parentId === child.id) {
+        throw new BadRequestError("A category cannot be its own parent");
+    }
+    const parent = await categoryRepository.getById(parentId, clientGuid);
+    if (!parent) {
+        throw new BadRequestError("Parent category not found");
+    }
+    if (parent.parentId) {
+        throw new BadRequestError("A subcategory cannot have subcategories of its own");
+    }
+    if (parent.collectionId && parent.collectionId !== child.collectionId) {
+        throw new BadRequestError("The parent category belongs to another collection");
+    }
+};
+
 export const categoryService = {
     listCategories: async (clientGuid: string, collectionId?: string | null) => {
         const rows = await categoryRepository.list(clientGuid, collectionId);
@@ -50,9 +71,13 @@ export const categoryService = {
             throw new ConflictError("A category with this name already exists");
         }
 
+        const parentId = input.parentId ?? null;
+        if (parentId) await assertParent(parentId, clientGuid, { collectionId });
+
         const created = await categoryRepository.create({
             clientGuid,
             collectionId,
+            parentId,
             name: input.name,
             slug,
             description: input.description ?? null,
@@ -93,6 +118,24 @@ export const categoryService = {
         }
         if (moved) patch.collectionId = collectionId;
 
+        const parentId = input.parentId !== undefined ? input.parentId : existing.parentId;
+        const reparented = parentId !== existing.parentId;
+        const children = moved || reparented
+            ? await categoryRepository.listChildren(id, clientGuid)
+            : [];
+        if (moved && collectionId && children.some((c) => c.collectionId !== collectionId)) {
+            throw new ConflictError(
+                "Its subcategories belong elsewhere. Move them or take them out first."
+            );
+        }
+        if (parentId && (moved || reparented)) {
+            if (children.length) {
+                throw new BadRequestError("A category with subcategories cannot become a subcategory");
+            }
+            await assertParent(parentId, clientGuid, { id, collectionId });
+        }
+        if (reparented) patch.parentId = parentId;
+
         let slug = existing.slug;
         if (input.name !== undefined) {
             slug = slugify(input.name);
@@ -109,7 +152,10 @@ export const categoryService = {
             }
         }
 
-        const updated = await categoryRepository.update(id, clientGuid, patch);
+        // Saving without changes is not an error.
+        const updated = Object.keys(patch).length
+            ? await categoryRepository.update(id, clientGuid, patch)
+            : existing;
         if (!updated) {
             throw new NotFoundError("Category not found");
         }

@@ -84,6 +84,7 @@ export const updateEntrySchema = createEntrySchema.partial();
 
 export const createCategorySchema = z.object({
     collectionId: z.string().uuid().nullable().optional(),
+    parentId: z.string().uuid().nullable().optional(),
     name: z.string().min(1).max(255),
     description: z.string().max(1024).nullable().optional(),
     image: z.string().max(1024).nullable().optional(),

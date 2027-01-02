@@ -37,6 +37,7 @@ import { toast } from "sonner";
 import { useCollection } from "@/hooks/useCollections";
 import { useDeleteEntry, useEntriesList } from "@/hooks/useEntries";
 import { useCategoriesList } from "@/hooks/useCategories";
+import { categoryOptionLabel, nestCategories } from "@/lib/categories";
 import { useSiteUrl } from "@/hooks/useSiteUrl";
 import { ApiError } from "@/lib/api";
 import type { EntryRecord, EntryStatus, ListEntriesParams } from "@/lib/api/types";
@@ -218,9 +219,9 @@ const CollectionEntries = () => {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value={ALL}>All categories</SelectItem>
-                      {(categoriesQuery.data ?? []).map((c) => (
+                      {nestCategories(categoriesQuery.data ?? []).map((c) => (
                         <SelectItem key={c.id} value={c.id}>
-                          {c.name}
+                          {categoryOptionLabel(c)}
                         </SelectItem>
                       ))}
                     </SelectContent>

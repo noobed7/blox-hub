@@ -333,6 +333,7 @@ export type UpdateEntryInput = Partial<CreateEntryInput>;
 export interface CategoryRecord {
   id: string;
   collectionId: string | null;
+  parentId?: string | null;
   name: string;
   slug: string;
   description: string | null;
@@ -342,6 +343,7 @@ export interface CategoryRecord {
 
 export interface CreateCategoryInput {
   collectionId?: string | null;
+  parentId?: string | null;
   name: string;
   description?: string | null;
   image?: string | null;

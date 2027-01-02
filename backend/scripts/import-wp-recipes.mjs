@@ -229,7 +229,7 @@ export const importRecipes = async ({ client, tenant, wpBase: API, newOnly = fal
 
   // 1) Categories -----------------------------------------------------------
   const { data: wpCats } = await fetchJson(
-    `${API}/categories?per_page=100&_fields=id,name,slug,count,description`
+    `${API}/categories?per_page=100&_fields=id,name,slug,count,description,parent`
   );
   const catMap = new Map(); // wpId -> { uuid, slug }
   const usedCatSlugs = new Set();
@@ -237,8 +237,26 @@ export const importRecipes = async ({ client, tenant, wpBase: API, newOnly = fal
   const keepExisting = newOnly
     ? "name = categories.name" // no change, but still returns the id
     : "name = excluded.name, description = excluded.description";
-  for (const c of wpCats) {
-    if (!c.count) continue; // skip empty terms (e.g. the "За мен" page term)
+  // Categories here nest one level, so a deeper term goes under its topmost ancestor.
+  const byWpId = new Map(wpCats.map((c) => [c.id, c]));
+  const topOf = (c) => {
+    let top = c;
+    const seen = new Set([c.id]);
+    while (byWpId.has(top.parent) && !seen.has(top.parent)) {
+      top = byWpId.get(top.parent);
+      seen.add(top.id);
+    }
+    return top === c ? null : top.id;
+  };
+  const used = wpCats.filter((c) => c.count); // skip empty terms (e.g. the "За мен" page term)
+  const parentIds = new Set(used.map(topOf).filter(Boolean));
+  for (const id of [...neededCats]) {
+    const top = byWpId.has(id) && topOf(byWpId.get(id));
+    if (top) neededCats.add(top);
+  }
+  const inserted = new Set();
+  // An empty parent is still needed. It goes last so earlier runs' slugs do not change.
+  for (const c of [...used, ...wpCats.filter((c) => !c.count && parentIds.has(c.id))]) {
     const name = decodeEntities(c.name).trim().slice(0, 255);
     const slug = uniqueSlug(slugify(decodeURIComponent(c.slug) || name), usedCatSlugs);
     if (newOnly && !neededCats.has(c.id)) continue;
@@ -250,11 +268,24 @@ export const importRecipes = async ({ client, tenant, wpBase: API, newOnly = fal
        values ($1, $2, $3, $4, $5)
        on conflict (client_guid, collection_id, slug)
          do update set ${keepExisting}
-       returning id`,
+       returning id, (xmax = 0) as inserted`,
       [clientGuid, collectionId, name, slug, description]
     );
     catMap.set(c.id, { uuid: res.rows[0].id, slug });
+    if (res.rows[0].inserted) inserted.add(c.id);
     catCount++;
+  }
+  for (const [wpId, cat] of catMap) {
+    const top = catMap.get(topOf(byWpId.get(wpId)));
+    if (!top || (newOnly && !inserted.has(wpId))) continue;
+    // Never overrides a parent chosen here, and never nests two levels.
+    await client.query(
+      `update categories set parent_id = $1
+       where id = $2 and parent_id is null and id <> $1
+         and not exists (select 1 from categories where id = $1 and parent_id is not null)
+         and not exists (select 1 from categories where parent_id = $2)`,
+      [top.uuid, cat.uuid]
+    );
   }
   console.log(`Categories upserted: ${catCount}`);
 

@@ -155,6 +155,8 @@ const STRINGS = {
         reply: "Reply",
         cancelReply: "Cancel reply",
         replyTo: "Reply to",
+        subcategories: "Subcategories",
+        parentCategory: "Parent category",
     },
     bg: {
         previous: "Назад",
@@ -244,6 +246,8 @@ const STRINGS = {
         reply: "Отговори",
         cancelReply: "Откажи отговора",
         replyTo: "Отговор до",
+        subcategories: "Подкатегории",
+        parentCategory: "Основна категория",
     },
 } as const;
 

@@ -36,6 +36,7 @@ import { normalizeRecipe } from "@/lib/recipe";
 import { useCollection } from "@/hooks/useCollections";
 import { useCreateEntry, useEntry, useUpdateEntry } from "@/hooks/useEntries";
 import { useCategoriesList } from "@/hooks/useCategories";
+import { nestCategories } from "@/lib/categories";
 import { useSiteUrl } from "@/hooks/useSiteUrl";
 import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import { StaleNotice } from "@/components/StaleNotice";
@@ -265,6 +266,22 @@ const EntryEditor = () => {
     collectionQuery.isLoading || (isEdit && entryQuery.isLoading);
 
   const categories = categoriesQuery.data ?? [];
+  const categoryToggle = (c: (typeof categories)[number]) => {
+    const active = categoryIds.includes(c.id);
+    return (
+      <button
+        key={c.id}
+        type="button"
+        aria-pressed={active}
+        className="-m-1 p-1 min-h-[44px] inline-flex items-center"
+        onClick={() => toggleCategory(c.id)}
+      >
+        <Badge variant={active ? "default" : "outline"} className="cursor-pointer px-3 py-1.5 text-sm">
+          {c.name}
+        </Badge>
+      </button>
+    );
+  };
 
   const fields = useMemo(() => collection?.fields ?? [], [collection]);
 
@@ -435,26 +452,17 @@ const EntryEditor = () => {
                       No categories yet. Create some under Categories.
                     </p>
                   ) : (
-                    <div className="flex flex-wrap gap-2">
-                      {categories.map((c) => {
-                        const active = categoryIds.includes(c.id);
-                        return (
-                          <button
-                            key={c.id}
-                            type="button"
-                            aria-pressed={active}
-                            className="-m-1 p-1 min-h-[44px] flex items-center"
-                            onClick={() => toggleCategory(c.id)}
-                          >
-                            <Badge
-                              variant={active ? "default" : "outline"}
-                              className="cursor-pointer px-3 py-1.5 text-sm"
-                            >
-                              {c.name}
-                            </Badge>
-                          </button>
-                        );
-                      })}
+                    <div className="flex flex-col items-start gap-2">
+                      {nestCategories(categories)
+                        .filter((c) => c.depth === 0)
+                        .map((top) => (
+                          <div key={top.id} role="group" aria-label={top.name}>
+                            {categoryToggle(top)}
+                            <div className="flex flex-wrap gap-2 pl-6 empty:hidden">
+                              {categories.filter((c) => c.parentId === top.id).map(categoryToggle)}
+                            </div>
+                          </div>
+                        ))}
                     </div>
                   )}
                 </CardContent>

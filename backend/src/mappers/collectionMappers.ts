@@ -100,6 +100,7 @@ export const toEntryResponse = (
 type CategoryRow = {
     id: string;
     collectionId: string | null;
+    parentId: string | null;
     name: string;
     slug: string;
     description: string | null;
@@ -111,6 +112,7 @@ type CategoryRow = {
 export type CategoryResponse = {
     id: string;
     collectionId: string | null;
+    parentId: string | null;
     name: string;
     slug: string;
     description: string | null;
@@ -121,6 +123,7 @@ export type CategoryResponse = {
 export const toCategoryResponse = (row: CategoryRow): CategoryResponse => ({
     id: row.id,
     collectionId: row.collectionId,
+    parentId: row.parentId,
     name: row.name,
     slug: row.slug,
     description: row.description,

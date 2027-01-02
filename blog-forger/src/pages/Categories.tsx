@@ -38,10 +38,12 @@ import {
   useUpdateCategory,
 } from "@/hooks/useCategories";
 import { ApiError } from "@/lib/api";
+import { nestCategories } from "@/lib/categories";
 import type { CategoryRecord } from "@/lib/api/types";
 
 const GLOBAL = "__global__";
 const ALL = "__all__";
+const NO_PARENT = "__none__";
 
 const Categories = () => {
   const collectionsQuery = useCollectionsList();
@@ -52,6 +54,8 @@ const Categories = () => {
     collectionFilter === ALL || collectionFilter === GLOBAL ? undefined : collectionFilter;
 
   const { data: categories, isLoading, error } = useCategoriesList(filterId);
+  // Parents and subcategory counts come from every category, whatever the filter shows.
+  const allCategories = useCategoriesList().data ?? [];
   const createCategory = useCreateCategory();
   const updateCategory = useUpdateCategory();
   const deleteCategory = useDeleteCategory();
@@ -64,6 +68,7 @@ const Categories = () => {
     description: "",
     image: "",
     collectionId: GLOBAL,
+    parentId: NO_PARENT,
   });
   const [mediaOpen, setMediaOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<CategoryRecord | null>(null);
@@ -72,15 +77,32 @@ const Categories = () => {
     const list = (categories ?? []).filter(
       (c) => collectionFilter !== GLOBAL || !c.collectionId
     );
-    if (!searchQuery) return list;
+    if (!searchQuery) return nestCategories(list);
     const q = searchQuery.toLowerCase();
-    return list.filter(
-      (c) =>
-        c.name.toLowerCase().includes(q) ||
-        c.slug.toLowerCase().includes(q) ||
-        (c.description ?? "").toLowerCase().includes(q)
+    return nestCategories(
+      list.filter(
+        (c) =>
+          c.name.toLowerCase().includes(q) ||
+          c.slug.toLowerCase().includes(q) ||
+          (c.description ?? "").toLowerCase().includes(q)
+      )
     );
   }, [categories, searchQuery, collectionFilter]);
+
+  const parentName = (id: string | null | undefined) =>
+    id ? allCategories.find((c) => c.id === id)?.name : undefined;
+  const subcategoryCount = (id: string | undefined) =>
+    id ? allCategories.filter((c) => c.parentId === id).length : 0;
+
+  // A parent is a top-level category usable wherever this one is.
+  const parentOptions = (collectionId: string) =>
+    allCategories.filter(
+      (c) =>
+        !c.parentId &&
+        c.id !== editing?.id &&
+        (!c.collectionId || c.collectionId === collectionId)
+    );
+  const hasSubcategories = subcategoryCount(editing?.id) > 0;
 
   const collectionName = (id: string | null) =>
     id ? collections.find((c) => c.id === id)?.namePlural ?? "—" : "All collections";
@@ -95,6 +117,7 @@ const Categories = () => {
       collectionId:
         filterId ??
         (collectionFilter === ALL && collections.length === 1 ? collections[0].id : GLOBAL),
+      parentId: NO_PARENT,
     });
     setShowDialog(true);
   };
@@ -106,6 +129,7 @@ const Categories = () => {
       description: category.description ?? "",
       image: category.image ?? "",
       collectionId: category.collectionId ?? GLOBAL,
+      parentId: category.parentId ?? NO_PARENT,
     });
     setShowDialog(true);
   };
@@ -120,6 +144,7 @@ const Categories = () => {
       description: form.description.trim() || null,
       image: form.image.trim() || null,
       collectionId: form.collectionId === GLOBAL ? null : form.collectionId,
+      parentId: form.parentId === NO_PARENT ? null : form.parentId,
     };
     try {
       if (editing) {
@@ -205,7 +230,10 @@ const Categories = () => {
                   <p className="py-8 text-center text-muted-foreground">No categories found.</p>
                 ) : (
                   filtered.map((category) => (
-                    <div key={category.id} className="flex items-center gap-3 rounded-lg border p-3">
+                    <div
+                      key={category.id}
+                      className={`flex items-center gap-3 rounded-lg border p-3 ${category.depth ? "ml-6" : ""}`}
+                    >
                       {category.image ? (
                         <img src={category.image} alt="" className="h-12 w-12 shrink-0 rounded object-cover" />
                       ) : (
@@ -218,6 +246,11 @@ const Categories = () => {
                         <p className="text-xs text-muted-foreground break-words">
                           {collectionName(category.collectionId)} • /{category.slug}
                         </p>
+                        {category.parentId && (
+                          <p className="text-xs text-muted-foreground break-words">
+                            Subcategory of {parentName(category.parentId)}
+                          </p>
+                        )}
                         {category.description && (
                           <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
                             {category.description}
@@ -258,7 +291,7 @@ const Categories = () => {
                     filtered.map((category) => (
                       <TableRow key={category.id}>
                         <TableCell className="font-medium">
-                          <div className="flex items-center gap-2">
+                          <div className={`flex items-center gap-2 ${category.depth ? "pl-8" : ""}`}>
                             {category.image ? (
                               <img
                                 src={category.image}
@@ -270,7 +303,14 @@ const Categories = () => {
                                 <ImageIcon className="h-4 w-4 text-muted-foreground" />
                               </div>
                             )}
-                            {category.name}
+                            <div>
+                              {category.name}
+                              {category.parentId && (
+                                <p className="text-xs font-normal text-muted-foreground">
+                                  Subcategory of {parentName(category.parentId)}
+                                </p>
+                              )}
+                            </div>
                           </div>
                         </TableCell>
                         <TableCell className="text-muted-foreground">
@@ -333,7 +373,15 @@ const Categories = () => {
               <Label>Collection</Label>
               <Select
                 value={form.collectionId}
-                onValueChange={(v) => setForm({ ...form, collectionId: v })}
+                onValueChange={(v) =>
+                  setForm({
+                    ...form,
+                    collectionId: v,
+                    parentId: parentOptions(v).some((c) => c.id === form.parentId)
+                      ? form.parentId
+                      : NO_PARENT,
+                  })
+                }
               >
                 <SelectTrigger>
                   <SelectValue />
@@ -347,6 +395,31 @@ const Categories = () => {
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Parent category</Label>
+              {hasSubcategories ? (
+                <p className="text-sm text-muted-foreground">
+                  This category has subcategories, so it stays a top-level one.
+                </p>
+              ) : (
+                <Select
+                  value={form.parentId}
+                  onValueChange={(v) => setForm({ ...form, parentId: v })}
+                >
+                  <SelectTrigger aria-label="Parent category">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NO_PARENT}>None (top level)</SelectItem>
+                    {parentOptions(form.collectionId).map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
             </div>
             <div className="space-y-2">
               <Label>Description</Label>
@@ -400,6 +473,8 @@ const Categories = () => {
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
             This permanently deletes &quot;{pendingDelete?.name}&quot;.
+            {subcategoryCount(pendingDelete?.id) > 0 &&
+              ` Its subcategories (${subcategoryCount(pendingDelete?.id)}) are not deleted. They become top-level categories.`}
           </p>
           <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" onClick={() => setPendingDelete(null)}>

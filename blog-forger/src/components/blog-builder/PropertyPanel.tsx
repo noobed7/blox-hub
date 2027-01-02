@@ -766,6 +766,17 @@ export const PropertyPanel = ({
               </>
             )}
 
+            {isCategoryComponent && (
+              <div className="flex min-h-11 items-center justify-between gap-3">
+                <Label htmlFor="include-subcategories">Show subcategories too</Label>
+                <Switch
+                  id="include-subcategories"
+                  checked={Boolean(q.includeSubcategories)}
+                  onCheckedChange={(v) => setQuery({ includeSubcategories: v || undefined })}
+                />
+              </div>
+            )}
+
             {!isPopular && (
               <div className="space-y-2">
                 <Label>{isCategoryComponent ? "How many to show" : "How many per page"}</Label>

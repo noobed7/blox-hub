@@ -13,6 +13,8 @@ export type BindingMode = "static" | "field" | "query";
 export interface BindingQuery {
     collection?: string;
     category?: "current" | string | null;
+    /** Category blocks list top-level categories unless this is set. */
+    includeSubcategories?: boolean;
     limit?: number;
     orderBy?: "publishedOn" | "title";
     order?: "asc" | "desc";

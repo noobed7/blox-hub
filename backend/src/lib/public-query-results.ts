@@ -95,6 +95,25 @@ const resolveCategoryId = async (slug: string, clientGuid: string, collectionId:
     return category?.id ?? NO_CATEGORY;
 };
 
+/** Links from a category page to its parent and to its subcategories in this collection. */
+export const resolveCategoryLinks = async (
+    clientGuid: string,
+    collection: CollectionRow,
+    category: CategoryRow
+) => {
+    const link = (c: CategoryRow) => ({ name: c.name, url: categoryUrl(collection, c.slug) });
+    const parent = category.parentId
+        ? await categoryRepository.getById(category.parentId, clientGuid)
+        : undefined;
+    const children = await categoryRepository.listChildren(category.id, clientGuid);
+    return {
+        parent: parent && link(parent),
+        subcategories: children
+            .filter((c) => !c.collectionId || c.collectionId === collection.id)
+            .map(link),
+    };
+};
+
 export const buildEntryCategories = async (
     clientGuid: string,
     entries: EntryRow[]
@@ -216,7 +235,8 @@ export const resolveQueryResults = async (
         const limit = limitFor(component, q);
 
         if (component.type === "category-cards" || component.type === "category-tags") {
-            const cats = await categoryRepository.list(clientGuid, targetCollection.id);
+            const all = await categoryRepository.list(clientGuid, targetCollection.id);
+            const cats = q.includeSubcategories ? all : all.filter((c) => !c.parentId);
             // Categories: the limit is applied only when the owner set one.
             const shown = q.limit && q.limit > 0 ? cats.slice(0, limit) : cats;
             results[component.id] = {

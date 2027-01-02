@@ -102,6 +102,20 @@ export const buildLivePreviewContext = ({
   const catsById = new Map(categories.map((c) => [c.id, c]));
   const entryViews = entries.map((e) => toEntryView(collection, e, catsById));
   const categoryViews = categories.map((c) => toCategoryView(collection, c));
+  const topViews = categoryViews.filter((v) => !catsById.get(v.id)?.parentId);
+  // A category also covers the entries filed under its subcategories.
+  const coveredBy = (slug: string) => {
+    const ids = new Set(categories.filter((c) => c.slug === slug).map((c) => c.id));
+    return new Set(
+      categories
+        .filter((c) => ids.has(c.id) || (c.parentId && ids.has(c.parentId)))
+        .map((c) => c.id)
+    );
+  };
+  const filedUnder = (list: typeof entryViews, slug: string) => {
+    const covered = coveredBy(slug);
+    return list.filter((e) => e.categories.some((c) => covered.has(c.id)));
+  };
 
   const results: Record<string, QueryResultView> = {};
   const queryComps = flatten(components).filter((c) => isQueryComponent(c.type));
@@ -150,13 +164,14 @@ export const buildLivePreviewContext = ({
 
     if (comp.type === "category-cards" || comp.type === "category-tags") {
       // Categories: the limit applies only when the owner set one.
-      const shown = q.limit && q.limit > 0 ? categoryViews.slice(0, limit) : categoryViews;
+      const views = q.includeSubcategories ? categoryViews : topViews;
+      const shown = q.limit && q.limit > 0 ? views.slice(0, limit) : views;
       results[comp.id] = {
         entries: [],
         categories: shown,
         page: 1,
         totalPages: 1,
-        total: categoryViews.length,
+        total: views.length,
         basePath: collection.basePath,
         categoryBasePath: collection.categoryBasePath,
         imageField,
@@ -166,13 +181,13 @@ export const buildLivePreviewContext = ({
 
     let list = entryViews;
     if (typeof q.category === "string" && q.category && q.category !== "current") {
-      list = list.filter((e) => e.categories.some((c) => c.slug === q.category));
+      list = filedUnder(list, q.category);
     } else if (
       pageCategory &&
       comp.type !== "popular-recipes" &&
       (!q.category || q.category === "current")
     ) {
-      list = list.filter((e) => e.categories.some((c) => c.slug === pageCategory));
+      list = filedUnder(list, pageCategory);
     }
 
     const orderBy = q.orderBy ?? "publishedOn";

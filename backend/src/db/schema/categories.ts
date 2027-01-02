@@ -1,4 +1,5 @@
 import {
+    AnyPgColumn,
     index,
     pgTable,
     timestamp,
@@ -21,6 +22,8 @@ export const categoriesTable = pgTable(
             .notNull()
             .references(() => tenantsTable.clientGuid),
         collectionId: uuid("collection_id").references(() => collectionsTable.id),
+        /** Set on a subcategory. One level deep; deleting the parent makes it top level. */
+        parentId: uuid("parent_id").references((): AnyPgColumn => categoriesTable.id, { onDelete: "set null" }),
         name: varchar("name", { length: 255 }).notNull(),
         slug: varchar("slug", { length: 255 }).notNull(),
         description: varchar("description", { length: 1024 }),
@@ -29,6 +32,7 @@ export const categoriesTable = pgTable(
     },
     (table) => [
         index("categories_client_guid_idx").on(table.clientGuid),
+        index("categories_parent_id_idx").on(table.parentId),
         uniqueIndex("categories_slug_unique_idx").on(
             table.clientGuid,
             table.collectionId,

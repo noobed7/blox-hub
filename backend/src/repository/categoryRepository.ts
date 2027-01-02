@@ -57,6 +57,14 @@ export const categoryRepository = {
         });
     },
 
+    listChildren: async (parentId: string, clientGuid: string): Promise<CategoryRow[]> => {
+        return await db
+            .select()
+            .from(categoriesTable)
+            .where(and(eq(categoriesTable.clientGuid, clientGuid), eq(categoriesTable.parentId, parentId)))
+            .orderBy(categoriesTable.name);
+    },
+
     getByIds: async (ids: string[], clientGuid: string): Promise<CategoryRow[]> => {
         if (!ids.length) return [];
         const rows = await db

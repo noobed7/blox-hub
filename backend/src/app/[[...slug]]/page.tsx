@@ -12,6 +12,7 @@ import {
     loadTemplatePage,
     resolvePublicRoute,
 } from "@/lib/public-collection-loader";
+import { resolveCategoryLinks } from "@/lib/public-query-results";
 import { legacySearchRedirect, resolveLegacyRedirect, usesBuiltInContactPage } from "@/lib/legacy-redirects";
 import {
     CONTACTS_SLUG,
@@ -290,6 +291,12 @@ export default async function PublicSlugPage({ params, searchParams }: PageParam
         }
     }
 
+    const { clientGuid } = await resolveHostClient();
+    const categoryLinks =
+        clientGuid && route.kind === "category" && route.category
+            ? await resolveCategoryLinks(clientGuid, route.collection, route.category)
+            : undefined;
+
     return (
         <>
             {recipeJsonLd && (
@@ -305,6 +312,7 @@ export default async function PublicSlugPage({ params, searchParams }: PageParam
                 pageId={route.kind === "entry" ? (route.templatePageId ?? undefined) : undefined}
                 entryId={route.kind === "entry" ? route.entry?.id : undefined}
                 dataContext={dataContext}
+                categoryLinks={categoryLinks}
             />
         </>
     );

@@ -114,6 +114,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCollectionsList } from "@/hooks/useCollections";
 import { useEntriesList } from "@/hooks/useEntries";
 import { useCategoriesList } from "@/hooks/useCategories";
+import { categoryOptionLabel, nestCategories } from "@/lib/categories";
 import { useDomainsList } from "@/hooks/useDomains";
 import { API_BASE_URL } from "@/lib/api/client";
 import { buildSampleContext } from "@/lib/sampleData";
@@ -356,7 +357,7 @@ const BlogBuilder = () => {
   const panelBindingContext = useMemo(
     () => ({
       ...bindingContext,
-      categories: previewCategories.map((c) => ({ slug: c.slug, name: c.name })),
+      categories: nestCategories(previewCategories).map((c) => ({ slug: c.slug, name: categoryOptionLabel(c) })),
     }),
     [bindingContext, previewCategories]
   );
@@ -1393,9 +1394,9 @@ const BlogBuilder = () => {
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="__all">All {templateCollection.namePlural.toLowerCase()}</SelectItem>
-                          {previewCategories.map((c) => (
+                          {nestCategories(previewCategories).map((c) => (
                             <SelectItem key={c.id} value={c.slug}>
-                              {c.name}
+                              {categoryOptionLabel(c)}
                             </SelectItem>
                           ))}
                         </SelectContent>

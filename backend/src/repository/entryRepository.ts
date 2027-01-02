@@ -1,7 +1,7 @@
 import { and, asc, count, desc, eq, inArray, ilike, or, sql, ne } from "drizzle-orm";
 import { collectionsTable } from "@/db/index";
 import db, { DbOrTx } from "@/db";
-import { collectionEntriesTable, entryCategoriesTable } from "@/db/index";
+import { categoriesTable, collectionEntriesTable, entryCategoriesTable } from "@/db/index";
 import { EntryStatus } from "@/constants/entryStatus";
 
 type EntryRow = typeof collectionEntriesTable.$inferSelect;
@@ -144,7 +144,19 @@ export const entryRepository = {
             const entryIds = db
                 .select({ id: entryCategoriesTable.entryId })
                 .from(entryCategoriesTable)
-                .where(eq(entryCategoriesTable.categoryId, options.categoryId));
+                .where(inArray(
+                    entryCategoriesTable.categoryId,
+                    // A category also covers the entries filed under its subcategories.
+                    db.select({ id: categoriesTable.id })
+                        .from(categoriesTable)
+                        .where(and(
+                            eq(categoriesTable.clientGuid, clientGuid),
+                            or(
+                                eq(categoriesTable.id, options.categoryId),
+                                eq(categoriesTable.parentId, options.categoryId)
+                            )
+                        ))
+                ));
             conditions.push(inArray(collectionEntriesTable.id, entryIds));
         }
 
