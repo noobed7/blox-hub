@@ -1,0 +1,105 @@
+import { useCallback, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
+
+export const LEAVE_MESSAGE = "You have unsaved changes. Leave this page and lose them?";
+
+/** Marks the extra history entry that catches the Back button. */
+const MARK = "unsavedGuard";
+
+const onGuardEntry = () => Boolean(window.history.state?.[MARK]);
+
+/**
+ * Protects unsaved work against reload/close, in-app links and the browser or
+ * phone Back button. The app uses BrowserRouter, so there is no useBlocker:
+ * while dirty, a copy of the current history entry sits on top, and Back lands
+ * on the original (same screen) where we can ask.
+ *
+ * `leave(go)` asks first when dirty, then runs `go`. `release()` drops the extra
+ * entry; await it before navigating right after a save.
+ */
+export const useUnsavedGuard = (dirty: boolean) => {
+  const navigate = useNavigate();
+  const releasing = useRef<Promise<void> | null>(null);
+
+  const release = useCallback(() => {
+    if (releasing.current) return releasing.current;
+    if (!onGuardEntry()) return Promise.resolve();
+    releasing.current = new Promise<void>((resolve) => {
+      window.addEventListener(
+        "popstate",
+        () => {
+          releasing.current = null;
+          resolve();
+        },
+        { once: true }
+      );
+      window.history.back();
+    });
+    return releasing.current;
+  }, []);
+
+  const leave = useCallback(
+    async (go: () => void) => {
+      if (dirty && !window.confirm(LEAVE_MESSAGE)) return;
+      await release();
+      go();
+    },
+    [dirty, release]
+  );
+
+  useEffect(() => {
+    if (!dirty) {
+      void release();
+      return;
+    }
+    const arm = () => {
+      if (onGuardEntry()) return;
+      const state = window.history.state ?? {};
+      window.history.pushState(
+        { ...state, idx: (state.idx ?? 0) + 1, [MARK]: true },
+        ""
+      );
+    };
+    arm();
+
+    let left = false;
+    const onPopState = () => {
+      if (left || releasing.current || onGuardEntry()) return;
+      if (window.confirm(LEAVE_MESSAGE)) {
+        left = true;
+        window.history.back();
+      } else {
+        arm();
+      }
+    };
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      const anchor = (e.target as HTMLElement | null)?.closest?.("a[href]");
+      if (!anchor || anchor.getAttribute("target") === "_blank") return;
+      const href = anchor.getAttribute("href") ?? "";
+      if (!href.startsWith("/")) return;
+      e.preventDefault();
+      if (!window.confirm(LEAVE_MESSAGE)) {
+        e.stopPropagation();
+        return;
+      }
+      // The link's own handlers still run (closing the menu); navigate here,
+      // after the extra entry is gone.
+      void release().then(() => navigate(href));
+    };
+    window.addEventListener("popstate", onPopState);
+    window.addEventListener("beforeunload", onBeforeUnload);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, [dirty, release, navigate]);
+
+  return { leave, release };
+};

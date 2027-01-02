@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -37,9 +37,12 @@ import { useCollection } from "@/hooks/useCollections";
 import { useCreateEntry, useEntry, useUpdateEntry } from "@/hooks/useEntries";
 import { useCategoriesList } from "@/hooks/useCategories";
 import { useSiteUrl } from "@/hooks/useSiteUrl";
+import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
+import { StaleNotice } from "@/components/StaleNotice";
 import { ApiError, entriesApi } from "@/lib/api";
 import type {
   CollectionField,
+  EntryRecord,
   EntryStatus,
 } from "@/lib/api/types";
 
@@ -59,8 +62,6 @@ const snapshotOf = (v: {
   data: Record<string, unknown>;
   categoryIds: string[];
 }) => JSON.stringify([v.title, v.excerpt, v.status, v.data, [...v.categoryIds].sort()]);
-
-const LEAVE_MESSAGE = "You have unsaved changes. Leave this page and lose them?";
 
 const EntryEditor = () => {
   const { collectionId, entryId } = useParams<{ collectionId: string; entryId: string }>();
@@ -90,23 +91,46 @@ const EntryEditor = () => {
   const [mediaOpen, setMediaOpen] = useState(false);
   const [mediaTarget, setMediaTarget] = useState<((url: string) => void) | null>(null);
 
+  /** The saved entry was changed elsewhere while this form had edits. */
+  const [stale, setStale] = useState(false);
+  const loadedId = useRef<string | null>(null);
+
+  const load = (e: EntryRecord) => {
+    const next = {
+      title: e.title,
+      excerpt: e.excerpt ?? "",
+      status: e.status,
+      data: e.data ?? {},
+      categoryIds: e.categoryIds ?? [],
+    };
+    loadedId.current = e.id;
+    setTitle(next.title);
+    setExcerpt(next.excerpt);
+    setStatus(next.status);
+    setData(next.data);
+    setCategoryIds(next.categoryIds);
+    setSavedSnapshot(snapshotOf(next));
+    setStale(false);
+  };
+
+  // A background refetch must not replace what is being typed.
   useEffect(() => {
-    if (!isEdit || !entryQuery.data) return;
     const e = entryQuery.data;
-    setTitle(e.title);
-    setExcerpt(e.excerpt ?? "");
-    setStatus(e.status);
-    setData(e.data ?? {});
-    setCategoryIds(e.categoryIds ?? []);
-    setSavedSnapshot(
-      snapshotOf({
-        title: e.title,
-        excerpt: e.excerpt ?? "",
-        status: e.status,
-        data: e.data ?? {},
-        categoryIds: e.categoryIds ?? [],
-      })
-    );
+    if (!isEdit || !e) return;
+    if (loadedId.current !== e.id) return load(e);
+    const incoming = snapshotOf({
+      title: e.title,
+      excerpt: e.excerpt ?? "",
+      status: e.status,
+      data: e.data ?? {},
+      categoryIds: e.categoryIds ?? [],
+    });
+    if (incoming === savedSnapshot) return;
+    const current = snapshotOf({ title, excerpt, status, data, categoryIds });
+    if (current === savedSnapshot || current === incoming) load(e);
+    else setStale(true);
+    // Only a new server copy matters here, not later edits.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEdit, entryQuery.data]);
 
   const recipeFieldKey = collection?.fields?.find((f) => f.type === "recipe")?.key;
@@ -127,37 +151,8 @@ const EntryEditor = () => {
   const isDirty =
     snapshotOf({ title, excerpt, status, data, categoryIds }) !== savedSnapshot;
 
-  // Ask before leaving with unsaved changes: browser close/reload, and clicks on
-  // in-app links (the app uses BrowserRouter, so useBlocker is not available).
-  useEffect(() => {
-    if (!isDirty) return;
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = "";
-    };
-    const onClick = (e: MouseEvent) => {
-      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey) return;
-      const anchor = (e.target as HTMLElement | null)?.closest?.("a[href]");
-      if (!anchor || anchor.getAttribute("target") === "_blank") return;
-      const href = anchor.getAttribute("href") ?? "";
-      if (!href.startsWith("/")) return;
-      if (!window.confirm(LEAVE_MESSAGE)) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    };
-    window.addEventListener("beforeunload", onBeforeUnload);
-    document.addEventListener("click", onClick, true);
-    return () => {
-      window.removeEventListener("beforeunload", onBeforeUnload);
-      document.removeEventListener("click", onClick, true);
-    };
-  }, [isDirty]);
-
-  const goBack = useCallback(() => {
-    if (isDirty && !window.confirm(LEAVE_MESSAGE)) return;
-    navigate(`/collections/${collectionId}/entries`);
-  }, [isDirty, navigate, collectionId]);
+  const { leave, release } = useUnsavedGuard(isDirty);
+  const goBack = () => leave(() => navigate(`/collections/${collectionId}/entries`));
 
   /** Saves the entry; resolves to its id, or null when nothing was saved. */
   const save = async (
@@ -185,6 +180,7 @@ const EntryEditor = () => {
     try {
       if (isEdit && entryId) {
         await updateEntry.mutateAsync({ id: entryId, input: payload });
+        setStale(false);
         setStatus(nextStatus);
         setData(savedData);
         setSavedSnapshot(
@@ -203,6 +199,7 @@ const EntryEditor = () => {
         setSavedSnapshot(
           snapshotOf({ title, excerpt, status: nextStatus, data: savedData, categoryIds })
         );
+        await release();
         navigate(`/collections/${collectionId}/entries/${created.id}`, { replace: true });
         return created.id;
       }
@@ -357,6 +354,10 @@ const EntryEditor = () => {
             )}
           </div>
         </div>
+
+        {stale && entryQuery.data && (
+          <StaleNotice onDiscard={() => load(entryQuery.data!)} />
+        )}
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <div className="min-w-0 space-y-6 lg:col-span-2">

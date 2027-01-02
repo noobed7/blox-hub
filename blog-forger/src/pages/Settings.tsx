@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,9 @@ import { Upload, Save, ImageIcon, Loader2 } from "lucide-react";
 import { MediaPicker } from "@/components/media/MediaPicker";
 import { DomainsManager } from "@/components/settings/DomainsManager";
 import { useSettings, useUpdateSettings } from "@/hooks/useSettings";
-import { usePagesList } from "@/hooks/usePages";
+import { useAllPages } from "@/hooks/usePages";
+import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
+import { StaleNotice } from "@/components/StaleNotice";
 import { ApiError, type SettingsResponse } from "@/lib/api";
 import { toast } from "sonner";
 
@@ -28,10 +30,13 @@ import { toast } from "sonner";
 // Radix Select items cannot use an empty string value.
 const HOME_DEFAULT = "__default__";
 
+/** What this screen edits; the look belongs to the Design screen. */
+const ownSettings = ({ design: _design, designDraft: _designDraft, ...own }: SettingsResponse) => own;
+
 const Settings = () => {
   const settingsQuery = useSettings();
   const updateSettings = useUpdateSettings();
-  const pagesQuery = usePagesList({ page: 1, limit: 100 });
+  const pagesQuery = useAllPages();
 
   const publishedPages = (pagesQuery.data?.pages ?? []).filter(
     (page) => page.status === "published"
@@ -41,12 +46,28 @@ const Settings = () => {
   const [showMediaPicker, setShowMediaPicker] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
 
+  /** The saved settings were changed elsewhere while this form had edits. */
+  const [stale, setStale] = useState(false);
+  const loaded = useRef<string | null>(null);
+
+  const load = (data: SettingsResponse) => {
+    loaded.current = JSON.stringify(ownSettings(data));
+    setForm(data);
+    setHasChanges(false);
+    setStale(false);
+  };
+
+  // A background refetch must not replace what is being typed.
   useEffect(() => {
-    if (settingsQuery.data) {
-      setForm(settingsQuery.data);
-      setHasChanges(false);
-    }
+    const data = settingsQuery.data;
+    if (!data || JSON.stringify(ownSettings(data)) === loaded.current) return;
+    if (hasChanges) setStale(true);
+    else load(data);
+    // Only a new server copy matters here, not later edits.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settingsQuery.data]);
+
+  useUnsavedGuard(hasChanges);
 
   const handleChange = <K extends keyof SettingsResponse>(
     key: K,
@@ -59,10 +80,8 @@ const Settings = () => {
   const handleSave = async () => {
     if (!form) return;
     try {
-      // The look belongs to the Design screen; sending it from here could overwrite it.
-      const { design: _design, designDraft: _designDraft, ...changes } = form;
-      await updateSettings.mutateAsync(changes);
-      setHasChanges(false);
+      // Sending the look from here could overwrite the Design screen's work.
+      load(await updateSettings.mutateAsync(ownSettings(form)));
       toast.success("Settings saved successfully!");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to save settings");
@@ -99,6 +118,9 @@ const Settings = () => {
   return (
     <AdminLayout title="Settings" subtitle="Configure your blog settings and preferences">
       <div className="space-y-6">
+        {stale && settingsQuery.data && (
+          <StaleNotice onDiscard={() => load(settingsQuery.data!)} />
+        )}
         <Tabs defaultValue="general" className="space-y-6">
           <TabsList className="grid w-full grid-cols-3 h-12 [&>button]:h-full sm:inline-flex sm:w-auto sm:h-10">
             <TabsTrigger value="general">General</TabsTrigger>
