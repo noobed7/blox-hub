@@ -1,14 +1,13 @@
 import { Link } from "react-router-dom";
-import { ExternalLink, FileText, Mail, MessageSquare, Plus } from "lucide-react";
+import { FileText, Mail, MessageSquare } from "lucide-react";
 import { AdminLayout } from "@/components/layout/AdminLayout";
-import { Button } from "@/components/ui/button";
+import { QuickActions } from "@/components/dashboard/QuickActions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCollectionsList } from "@/hooks/useCollections";
 import { useEntriesList } from "@/hooks/useEntries";
 import { useCommentsList } from "@/hooks/useComments";
 import { useContactMessages } from "@/hooks/useFeedback";
-import { useSiteUrl } from "@/hooks/useSiteUrl";
 import type { CollectionRecord } from "@/lib/api/types";
 
 const DraftsList = ({ collection }: { collection: CollectionRecord }) => {
@@ -42,7 +41,6 @@ const Dashboard = () => {
   const collectionsQuery = useCollectionsList();
   const pendingQuery = useCommentsList({ status: "pending", limit: 1 });
   const messagesQuery = useContactMessages({ page: 1, limit: 1, unread: true });
-  const { siteUrl } = useSiteUrl();
 
   const collections = collectionsQuery.data ?? [];
   const pendingCount = pendingQuery.data?.counts.pending ?? 0;
@@ -51,33 +49,7 @@ const Dashboard = () => {
   return (
     <AdminLayout title="Home" subtitle="What needs your attention today">
       <div className="space-y-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap [&>a]:w-full sm:[&>a]:w-auto [&>button]:w-full sm:[&>button]:w-auto">
-          {collectionsQuery.isLoading ? (
-            <Skeleton className="h-10 w-40" />
-          ) : collections.length === 0 ? (
-            <Button asChild size="lg">
-              <Link to="/collections">
-                <Plus className="mr-2 h-4 w-4" />
-                Set up your recipes
-              </Link>
-            </Button>
-          ) : (
-            collections.map((c) => (
-              <Button asChild key={c.id} size="lg">
-                <Link to={`/collections/${c.id}/entries/new`}>
-                  <Plus className="mr-2 h-4 w-4" />
-                  New {c.name.toLowerCase()}
-                </Link>
-              </Button>
-            ))
-          )}
-          <Button variant="outline" asChild>
-            <a href={siteUrl} target="_blank" rel="noopener noreferrer">
-              <ExternalLink className="mr-2 h-4 w-4" />
-              View site
-            </a>
-          </Button>
-        </div>
+        <QuickActions />
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Link to="/comments">

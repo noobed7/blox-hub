@@ -10,6 +10,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { tenantsTable } from "./tenants";
 import type { Design } from "@/render/style";
+import type { QuickAction } from "@/types/quickActions";
 
 export const settingsTable = pgTable(
     "settings",
@@ -47,6 +48,8 @@ export const settingsTable = pgTable(
         design: jsonb("theme_overrides").$type<Design>(),
         // Style changes saved from the builder but not published yet; null when there are none.
         designDraft: jsonb("design_draft").$type<Design>(),
+        // Home screen shortcuts in order; null means the standard ones.
+        quickActions: jsonb("quick_actions").$type<QuickAction[]>(),
     },
     (table) => [
         uniqueIndex("settings_client_guid_unique_idx").on(table.clientGuid),
