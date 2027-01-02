@@ -40,7 +40,7 @@ const CanvasContext = createContext<BuilderCanvasProps | null>(null);
 const useCanvas = () => useContext(CanvasContext)!;
 
 const actionBtn =
-  "inline-flex items-center justify-center rounded-md min-h-11 min-w-11 lg:min-h-0 lg:min-w-0 lg:p-1.5 bg-muted hover:bg-muted/80 text-foreground disabled:opacity-40 disabled:pointer-events-none";
+  "inline-flex items-center justify-center rounded-md min-h-11 min-w-10 lg:min-h-0 lg:min-w-0 lg:p-1.5 bg-muted hover:bg-muted/80 text-foreground disabled:opacity-40 disabled:pointer-events-none";
 
 /** Shows where the dragged block will land. Takes no space, so nothing moves under the pointer. */
 const DropMarker = ({ className }: { className: string }) => (
@@ -162,13 +162,13 @@ const SortableItem = ({ component, place, canMoveUp, canMoveDown }: SortableItem
           role="toolbar"
           aria-label={`${label} actions`}
           className={cn(
-            "flex flex-wrap items-center gap-1 mb-1 sticky top-[4.25rem] z-20 rounded-md bg-card border border-border p-1 shadow-sm",
+            "flex flex-wrap items-center gap-0.5 mb-1 sticky top-[4.25rem] z-20 rounded-md bg-card border border-border p-1 shadow-sm",
             !nested && "lg:hidden"
           )}
           onClick={(e) => e.stopPropagation()}
         >
-          {dragHandle("inline-flex min-h-11 min-w-11 items-center justify-center lg:min-h-0 lg:min-w-0")}
-          <span className="flex-1 min-w-0 truncate px-2 text-xs font-medium text-muted-foreground">
+          {dragHandle("inline-flex min-h-11 min-w-10 items-center justify-center lg:min-h-0 lg:min-w-0")}
+          <span className="basis-full lg:basis-0 lg:flex-1 min-w-0 truncate px-2 text-xs font-medium text-muted-foreground">
             {label}
           </span>
           <BlockActions {...actions} iconClass="h-5 w-5 lg:h-4 lg:w-4" withEdit />
