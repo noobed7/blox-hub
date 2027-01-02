@@ -51,7 +51,7 @@ import {
   useDeleteCollection,
   useUpdateCollection,
 } from "@/hooks/useCollections";
-import { usePagesList } from "@/hooks/usePages";
+import { useAllPages } from "@/hooks/usePages";
 import { useRecipeBlogSetup } from "@/hooks/useRecipeBlogSetup";
 import { useDomainsList } from "@/hooks/useDomains";
 import { ApiError } from "@/lib/api";
@@ -106,7 +106,7 @@ const emptyForm = (): FormState => ({
 const Collections = () => {
   const navigate = useNavigate();
   const { data: collections, isLoading, error } = useCollectionsList();
-  const pagesQuery = usePagesList({ page: 1, limit: 100 });
+  const pagesQuery = useAllPages();
   const domainsQuery = useDomainsList();
   const createCollection = useCreateCollection();
   const updateCollection = useUpdateCollection();

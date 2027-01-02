@@ -33,6 +33,23 @@ export const usePagesList = (
   });
 };
 
+/**
+ * Every page record. A page is a draft and a published record that can fall in
+ * different batches, so screens that list pages need all of them.
+ */
+export const useAllPages = () =>
+  useQuery<ListPagesResponse>({
+    queryKey: [...PAGES_QUERY_KEYS.all, "every"],
+    queryFn: async () => {
+      const first = await pagesApi.list({ page: 1, limit: 100 });
+      const pages = [...first.pages];
+      for (let page = 2; page <= first.totalPages; page++) {
+        pages.push(...(await pagesApi.list({ page, limit: 100 })).pages);
+      }
+      return { ...first, pages };
+    },
+  });
+
 export const usePage = (
   id: string | null | undefined,
   options?: Omit<UseQueryOptions<PageRecord>, "queryKey" | "queryFn" | "enabled">

@@ -25,7 +25,7 @@ import {
   LayoutTemplate,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useDeletePage, usePagesList } from "@/hooks/usePages";
+import { useAllPages, useDeletePage } from "@/hooks/usePages";
 import { useSiteUrl } from "@/hooks/useSiteUrl";
 import { useCollectionsList } from "@/hooks/useCollections";
 import { useEntriesList } from "@/hooks/useEntries";
@@ -152,7 +152,7 @@ const groupPages = (pages: PageRow[]): PageGroup[] => {
 
 const Pages = () => {
   const navigate = useNavigate();
-  const { data, isLoading, error } = usePagesList({ page: 1, limit: 100 });
+  const { data, isLoading, error } = useAllPages();
   const deletePage = useDeletePage();
   const collectionsQuery = useCollectionsList();
   const [pendingDelete, setPendingDelete] = useState<{ id: string; title: string } | null>(null);
