@@ -1,4 +1,3 @@
-import { useState, useEffect } from "react";
 import { BlogComponent, Template } from "./types";
 import { cloneBlocks } from "./tree";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,7 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { templateStore, SavedTemplate } from "@/lib/templateStore";
+import { useDeleteTemplate, useTemplates } from "@/hooks/useTemplates";
+import type { SavedTemplate } from "@/lib/api/types";
 import { toast } from "sonner";
 
 // Neutral starting points. Names, links, images and posts come from the tenant's
@@ -54,19 +54,9 @@ interface TemplateSelectorProps {
 }
 
 export const TemplateSelector = ({ onSelect, onClose }: TemplateSelectorProps) => {
-  const [savedTemplates, setSavedTemplates] = useState<SavedTemplate[]>([]);
-
-  useEffect(() => {
-    const loadTemplates = () => {
-      setSavedTemplates(templateStore.getAll());
-    };
-
-    loadTemplates();
-    const unsubscribe = templateStore.subscribe(loadTemplates);
-    return () => {
-      unsubscribe();
-    };
-  }, []);
+  const templatesQuery = useTemplates();
+  const savedTemplates = templatesQuery.data ?? [];
+  const deleteTemplate = useDeleteTemplate();
 
   const use = (components: BlogComponent[], templateId?: string) => {
     const stamp = Date.now();
@@ -80,8 +70,10 @@ export const TemplateSelector = ({ onSelect, onClose }: TemplateSelectorProps) =
   const handleDelete = (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
     if (confirm("Are you sure you want to delete this template?")) {
-      templateStore.delete(id);
-      toast.success("Template deleted");
+      deleteTemplate.mutate(id, {
+        onSuccess: () => toast.success("Template deleted"),
+        onError: (err) => toast.error(err.message),
+      });
     }
   };
 
@@ -139,11 +131,13 @@ export const TemplateSelector = ({ onSelect, onClose }: TemplateSelectorProps) =
       </TabsContent>
 
       <TabsContent value="saved" className="mt-4 overflow-y-auto pr-1 max-h-[60vh]">
-        {savedTemplates.length === 0 ? (
+        {templatesQuery.isError ? (
+          <p className="py-12 text-center text-sm text-destructive">Could not load your templates.</p>
+        ) : savedTemplates.length === 0 ? (
           <div className="text-center py-12">
             <p className="text-muted-foreground">No saved templates yet</p>
             <p className="text-sm text-muted-foreground mt-2">
-              Create a template by building a page and clicking "Save"
+              Build a page, then choose "More" and "Save as template"
             </p>
           </div>
         ) : (

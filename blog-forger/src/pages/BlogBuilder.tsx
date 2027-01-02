@@ -103,7 +103,7 @@ import {
   Palette,
 } from "lucide-react";
 import { toast } from "sonner";
-import { templateStore } from "@/lib/templateStore";
+import { useCreateTemplate, useTemplates, useUpdateTemplate } from "@/hooks/useTemplates";
 import { ApiError } from "@/lib/api";
 import {
   useCreatePage,
@@ -920,7 +920,7 @@ const BlogBuilder = () => {
     pageSession.current++;
     setSelectedId(null);
     setAddTarget(null);
-    // Templates saved in the browser may contain links to shared blocks.
+    // Templates may contain links to shared blocks.
     setComponents(templateComponents.map((c) => linkToLibrary(c)));
     setCurrentTemplateId(templateId || null);
     setShowTemplates(false);
@@ -1045,40 +1045,49 @@ const BlogBuilder = () => {
     await persistPage(status);
   };
 
-  // ----- Local "Save as Template" --------------------------------------------------
+  // ----- Save as template ----------------------------------------------------------
+
+  const templatesQuery = useTemplates();
+  const createTemplate = useCreateTemplate();
+  const updateTemplate = useUpdateTemplate();
 
   const handleSaveAsTemplate = () => {
     if (components.length === 0) {
       toast.error("Add some components before saving a template");
       return;
     }
-    if (currentTemplateId) {
-      const existing = templateStore.getById(currentTemplateId);
-      if (existing) {
-        templateStore.update(currentTemplateId, {
-          components: [...components],
-        });
-        toast.success(`Template "${existing.name}" updated`);
-        return;
-      }
+    const existing = templatesQuery.data?.find((t) => t.id === currentTemplateId);
+    if (existing) {
+      updateTemplate.mutate(
+        { id: existing.id, components },
+        {
+          onSuccess: () => toast.success(`Template "${existing.name}" updated`),
+          onError: (err) => toast.error(err.message),
+        }
+      );
+      return;
     }
     setSaveForm({ name: "", description: "" });
     setShowSaveDialog(true);
   };
 
-  const handleSaveTemplate = () => {
+  const handleSaveTemplate = async () => {
     if (!saveForm.name.trim()) {
       toast.error("Please enter a template name");
       return;
     }
-    const newTemplate = templateStore.create({
-      name: saveForm.name,
-      description: saveForm.description,
-      components: [...components],
-    });
-    setCurrentTemplateId(newTemplate.id);
-    setShowSaveDialog(false);
-    toast.success(`Template "${saveForm.name}" saved locally`);
+    try {
+      const saved = await createTemplate.mutateAsync({
+        name: saveForm.name.trim(),
+        description: saveForm.description.trim() || undefined,
+        components,
+      });
+      setCurrentTemplateId(saved.id);
+      setShowSaveDialog(false);
+      toast.success(`Template "${saved.name}" saved`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save the template");
+    }
   };
 
   const handleNewPage = () => leave(() => {
@@ -1337,7 +1346,7 @@ const BlogBuilder = () => {
                     </DropdownMenuItem>
                     <DropdownMenuItem className="min-h-11 lg:min-h-0" onSelect={handleSaveAsTemplate}>
                       <FileText className="h-4 w-4 mr-2" />
-                      Save as template (local)
+                      Save as template
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -1688,14 +1697,14 @@ const BlogBuilder = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Save Template Dialog (local) */}
+      {/* Save Template Dialog */}
       <Dialog open={showSaveDialog} onOpenChange={setShowSaveDialog}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto w-[calc(100vw-1rem)] sm:w-full">
           <DialogHeader>
             <DialogTitle>Save as template</DialogTitle>
             <DialogDescription>
-              Templates are saved in your browser only. Use Save / Publish to
-              persist a real page.
+              A template is a starting point for new pages. Saving one does not
+              change or publish any page.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
@@ -1728,7 +1737,7 @@ const BlogBuilder = () => {
             <Button variant="outline" className="h-11 lg:h-10" onClick={() => setShowSaveDialog(false)}>
               Cancel
             </Button>
-            <Button className="h-11 lg:h-10" onClick={handleSaveTemplate}>Save Template</Button>
+            <Button className="h-11 lg:h-10" onClick={handleSaveTemplate} disabled={createTemplate.isPending}>Save Template</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

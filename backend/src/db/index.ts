@@ -13,3 +13,4 @@ export * from "./schema/contactMessages";
 export * from "./schema/sharedBlocks";
 export * from "./schema/likes";
 export * from "./schema/commentLikes";
+export * from "./schema/savedTemplates";

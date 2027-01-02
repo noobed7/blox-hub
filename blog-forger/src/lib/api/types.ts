@@ -387,3 +387,12 @@ export interface ListSubscribersResponse {
   limit: number;
   totalPages: number;
 }
+
+/** A page layout saved to start further pages from. */
+export interface SavedTemplate {
+  id: string;
+  name: string;
+  description: string | null;
+  components: BlogComponent[];
+  updatedAt: string;
+}
