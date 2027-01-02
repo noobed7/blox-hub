@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { BlogComponent, Template } from "./types";
+import { cloneBlocks } from "./tree";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -67,25 +68,14 @@ export const TemplateSelector = ({ onSelect, onClose }: TemplateSelectorProps) =
     };
   }, []);
 
-  const handleSelect = (template: Template) => {
-    // Generate new IDs for components
-    const newComponents = template.components.map((c, index) => ({
-      ...c,
-      id: `${c.type}-${Date.now()}-${index}`,
-    }));
-    onSelect(newComponents);
+  const use = (components: BlogComponent[], templateId?: string) => {
+    const stamp = Date.now();
+    let n = 0;
+    onSelect(cloneBlocks(components, (type) => `${type}-${stamp}-${n++}`), templateId);
     onClose();
   };
-
-  const handleSelectSaved = (template: SavedTemplate) => {
-    // Generate new IDs for components
-    const newComponents = template.components.map((c, index) => ({
-      ...c,
-      id: `${c.type}-${Date.now()}-${index}`,
-    }));
-    onSelect(newComponents, template.id);
-    onClose();
-  };
+  const handleSelect = (template: Template) => use(template.components);
+  const handleSelectSaved = (template: SavedTemplate) => use(template.components, template.id);
 
   const handleDelete = (e: React.MouseEvent, id: string) => {
     e.stopPropagation();

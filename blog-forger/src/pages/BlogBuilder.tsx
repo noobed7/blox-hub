@@ -32,7 +32,10 @@ import {
   insertBlock,
   locate,
   moveBlock,
+  cloneBlocks,
   removeBlock,
+  replaceBlock,
+  restoreBlock,
   samePlace,
   type DropSpot,
   type Place,
@@ -192,6 +195,8 @@ const BlogBuilder = () => {
   const onScreen = useRef("");
   onScreen.current = snapshotOf(components, pageMeta);
   const loadedPageId = useRef<string | null>(null);
+  /** Counts the pages opened here, so that a late Undo knows it is out of date. */
+  const pageSession = useRef(0);
 
   // Where the dragged block would land. The drop uses exactly what the marker shows.
   const spotRef = useRef<DropSpot | null>(null);
@@ -467,6 +472,8 @@ const BlogBuilder = () => {
     };
     // The server already resolved linked blocks to their current shared version.
     rememberSharedBase(content, page.sharedVersions ?? {});
+    // A first save gives the page its id; it is still the same page.
+    if (loadedPageId.current && loadedPageId.current !== page.id) pageSession.current++;
     loadedPageId.current = page.id;
     setComponents(content);
     setPageMeta(meta);
@@ -630,13 +637,17 @@ const BlogBuilder = () => {
   });
 
   // Deep copy with fresh ids (including blocks nested in column layouts).
-  const cloneWithNewIds = (c: BlogComponent): BlogComponent => {
-    const props: Record<string, unknown> = { ...c.props };
-    if (c.type === "two-column-layout") {
-      props.leftContent = ((c.props.leftContent as BlogComponent[]) ?? []).map(cloneWithNewIds);
-      props.rightContent = ((c.props.rightContent as BlogComponent[]) ?? []).map(cloneWithNewIds);
-    }
-    return { ...c, id: newId(c.type), props: JSON.parse(JSON.stringify(props)) };
+  const cloneWithNewIds = (c: BlogComponent): BlogComponent => cloneBlocks([c], newId)[0];
+
+  /** An undo from before another page was opened must not touch that page. */
+  const undoFor = (change: (tree: BlogComponent[]) => BlogComponent[]) => {
+    const opened = pageSession.current;
+    return {
+      label: "Undo",
+      onClick: () => {
+        if (opened === pageSession.current) setComponents(change);
+      },
+    };
   };
 
   const scrollToBlock = (id: string) => {
@@ -715,10 +726,10 @@ const BlogBuilder = () => {
     // A pagination link to a list that isn't on this page falls back to automatic.
     const [copy] = mapTree([linkedCopy], (c) => {
       const binding = c.props.binding as { query?: { target?: string } } | undefined;
-      if (!binding?.query?.target || findInTree(components, binding.query.target)) return c;
+      const target = binding?.query?.target;
+      if (!target || findInTree([linkedCopy], target) || findInTree(components, target)) return c;
       return { ...c, props: { ...c.props, binding: { ...binding, query: { ...binding.query, target: undefined } } } };
     });
-    const before = components;
     let existing: BlogComponent | undefined;
     if (replace) walkTree(components, (c) => { if (!existing && c.type === copy.type) existing = c; });
     // Headers belong at the top, footers at the bottom, unless a column was chosen.
@@ -728,7 +739,7 @@ const BlogBuilder = () => {
       : placeFor(copy.type);
     const replaced = existing;
     setComponents((prev) =>
-      replaced ? mapTree(prev, (c) => (c.id === replaced.id ? { ...copy, order: c.order } : c))
+      replaced ? replaceBlock(prev, replaced.id, copy)
       : insertBlock(prev, copy, place, index)
     );
     finishAdd(copy.id);
@@ -738,7 +749,9 @@ const BlogBuilder = () => {
         : replace ? "Block replaced" : "Block copied",
       {
         duration: 8000,
-        action: { label: "Undo", onClick: () => setComponents(before) },
+        action: undoFor((tree) =>
+          replaced ? replaceBlock(tree, copy.id, replaced) : removeBlock(tree, copy.id)
+        ),
       }
     );
   };
@@ -858,10 +871,11 @@ const BlogBuilder = () => {
   };
 
   const handleDeleteComponent = (id: string) => {
-    const before = components;
+    const at = locate(components, id);
+    if (!at) return;
     toast("Block deleted", {
       duration: 8000,
-      action: { label: "Undo", onClick: () => setComponents(before) },
+      action: undoFor((tree) => restoreBlock(tree, at)),
     });
     const next = removeBlock(components, id);
     setComponents(next);
@@ -885,6 +899,7 @@ const BlogBuilder = () => {
     ) {
       return;
     }
+    pageSession.current++;
     setSelectedId(null);
     setAddTarget(null);
     // Templates saved in the browser may contain links to shared blocks.
@@ -1049,6 +1064,7 @@ const BlogBuilder = () => {
   };
 
   const handleNewPage = () => leave(() => {
+    pageSession.current++;
     setComponents([]);
     setSelectedId(null);
     setAddTarget(null);

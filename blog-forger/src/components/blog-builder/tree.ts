@@ -145,3 +145,45 @@ export const moveTargets = (tree: BlogComponent[], id: string) => {
   });
   return out;
 };
+
+/**
+ * Undoes a delete: the block goes back after the block it followed (else where it
+ * was), leaving every other change made since then in place.
+ */
+export const restoreBlock = (tree: BlogComponent[], at: Location): BlogComponent[] => {
+  if (findInTree(tree, at.block.id)) return tree;
+  const { place } = at;
+  // Its column was removed too: put it back on the page.
+  const parent = place ? findInTree(tree, place.parentId) : null;
+  const target = parent ? place : null;
+  const list = parent && place ? childrenOf(parent, place.zone) : tree;
+  const previous = at.siblings[at.index - 1];
+  const after = previous ? list.findIndex((c) => c.id === previous.id) : -1;
+  const index = after !== -1 ? after + 1 : previous ? at.index : 0;
+  return insertBlock(tree, at.block, target, index);
+};
+
+/** Puts `block` where the block `id` is. */
+export const replaceBlock = (tree: BlogComponent[], id: string, block: BlogComponent) =>
+  mapTree(tree, (c) => (c.id === id ? { ...block, order: c.order } : c));
+
+/**
+ * Copies blocks with ids from `newId`, columns included. A pagination control
+ * that pages a list copied with it pages the copy.
+ */
+export const cloneBlocks = (list: BlogComponent[], newId: (type: ComponentType) => string): BlogComponent[] => {
+  const ids = new Map<string, string>();
+  const copies: BlogComponent[] = mapTree(JSON.parse(JSON.stringify(list)) as BlogComponent[], (c) => {
+    const id = newId(c.type);
+    ids.set(c.id, id);
+    return { ...c, id };
+  });
+  return mapTree(copies, (c) => {
+    // A shared block has the same settings everywhere.
+    if (c.sharedId) return c;
+    const binding = c.props.binding as { query?: { target?: string } } | undefined;
+    const target = binding?.query?.target && ids.get(binding.query.target);
+    if (!target) return c;
+    return { ...c, props: { ...c.props, binding: { ...binding, query: { ...binding.query, target } } } };
+  });
+};
