@@ -4,6 +4,7 @@ import {
     varchar,
     text,
     timestamp,
+    boolean,
     pgEnum,
     index,
 } from "drizzle-orm/pg-core";
@@ -33,12 +34,15 @@ export const commentsTable = pgTable(
             onDelete: "cascade",
         }),
         author: varchar("author", { length: 255 }).notNull(),
+        // Empty when the visitor commented as a guest.
         email: varchar("email", { length: 255 }).notNull(),
         // Optional site the commenter gave; shown as a link on their name.
         website: varchar("website", { length: 255 }),
         content: text("content").notNull(),
         status: commentStatusEnum("status").notNull().default(COMMENT_STATUS.PENDING),
         parentId: uuid("parent_id"),
+        // A reply written from the admin.
+        isAdmin: boolean("is_admin").notNull().default(false),
         createdOn: timestamp("created_on").defaultNow().notNull(),
     },
     (table) => [

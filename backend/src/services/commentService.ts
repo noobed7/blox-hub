@@ -34,7 +34,8 @@ const resolveInitialCommentStatus = async (
     }
 
     if (requirePreviousApproval) {
-        const hasApproved = await commentRepository.hasApprovedCommentByEmail(email, clientGuid);
+        // Guests give no email, so nothing shows they were approved before.
+        const hasApproved = email !== "" && await commentRepository.hasApprovedCommentByEmail(email, clientGuid);
         return hasApproved ? COMMENT_STATUS.APPROVED : COMMENT_STATUS.PENDING;
     }
 
@@ -127,6 +128,7 @@ export const commentService = {
             entryId: parent.entryId,
             author: "Admin",
             email: "",
+            isAdmin: true,
             content: input.content,
             status: COMMENT_STATUS.APPROVED,
             parentId,

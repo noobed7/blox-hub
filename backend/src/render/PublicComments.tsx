@@ -187,7 +187,7 @@ export const PublicComments = ({ pageId, entryId, title, allowReplies = true, i1
         setError(null);
         setNotice(null);
 
-        if (!form.author.trim() || !form.email.trim() || !form.content.trim()) {
+        if (!form.author.trim() || !form.content.trim()) {
             setError(t(i18n, "fillAll"));
             return;
         }

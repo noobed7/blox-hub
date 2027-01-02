@@ -6,6 +6,7 @@ type CommentRow = {
     entryId?: string | null;
     author: string;
     email: string;
+    isAdmin: boolean;
     website?: string | null;
     content: string;
     status: string;
@@ -34,7 +35,7 @@ export const toCommentDetail = (
     content: row.content,
     status: row.status,
     parentId: row.parentId,
-    isAdmin: Boolean(row.parentId) && row.email === "",
+    isAdmin: row.isAdmin,
     helpful,
     date: row.createdOn.toISOString(),
     replies,

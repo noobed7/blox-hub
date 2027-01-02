@@ -5,7 +5,8 @@ export const createCommentSchema = z.object({
     pageId: z.uuid(),
     entryId: z.uuid().optional(),
     author: z.string().min(1).max(255),
-    email: z.email().max(255),
+    // Optional: visitors may comment as guests.
+    email: z.string().trim().max(255).pipe(z.union([z.literal(""), z.email()])).default(""),
     // Optional; a missing scheme is added (people type "example.com").
     website: z
         .string()

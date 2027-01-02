@@ -226,7 +226,7 @@ const Comments = () => {
                       <div className="min-w-0">
                         <p className="font-medium">{comment.author}</p>
                         <p className="text-sm text-muted-foreground break-words">
-                          {comment.email} • {formatDistanceToNow(new Date(comment.date), { addSuffix: true })}
+                          {comment.email || "No email"} • {formatDistanceToNow(new Date(comment.date), { addSuffix: true })}
                         </p>
                         <p className="text-sm text-muted-foreground">
                           On: <span className="text-foreground">{comment.postTitle}</span>
@@ -272,7 +272,7 @@ const Comments = () => {
                         </span>
                       </div>
                       {!reply.isAdmin && (
-                        <p className="text-sm text-muted-foreground break-words">{reply.email}</p>
+                        <p className="text-sm text-muted-foreground break-words">{reply.email || "No email"}</p>
                       )}
                       <p className="text-sm mt-1 break-words">{reply.content}</p>
                       {helpfulCount(reply)}

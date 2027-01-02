@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, isNotNull, isNull, ne, notInArray, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, isNull, notInArray, or, sql } from "drizzle-orm";
 import db, { DbOrTx } from "@/db";
 import { collectionEntriesTable, collectionsTable, commentsTable } from "@/db/index";
 import { CommentStatus, COMMENT_STATUS } from "../constants/commentStatus";
@@ -6,8 +6,8 @@ import { CommentStatus, COMMENT_STATUS } from "../constants/commentStatus";
 type CommentRow = typeof commentsTable.$inferSelect;
 type NewComment = typeof commentsTable.$inferInsert;
 
-/** Replies written from the admin carry no email address; visitors must give one. */
-const fromVisitor = or(isNull(commentsTable.parentId), ne(commentsTable.email, ""));
+/** Replies written from the admin need no moderation. */
+const fromVisitor = eq(commentsTable.isAdmin, false);
 
 export const commentRepository = {
     getById: async (
@@ -52,7 +52,7 @@ export const commentRepository = {
                                 eq(commentsTable.clientGuid, clientGuid),
                                 eq(commentsTable.status, status),
                                 isNotNull(commentsTable.parentId),
-                                ne(commentsTable.email, "")
+                                fromVisitor
                             ))
                     )
                 )

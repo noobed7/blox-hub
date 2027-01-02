@@ -82,7 +82,7 @@ Images: `--max-bytes 15728640`, `--concurrency 4`. Comments: `--wp-base <url>`.
   Unmatched posts are listed.
 - Inserted with `entry_id` = entry, `page_id` = the collection's
   `single_template_page_id`, `status = approved` (the public API only returns approved),
-  `email = ''` (never invented; same as admin replies), plain-text content (tags
+  `email = ''` (never invented; same as guest comments), plain-text content (tags
   stripped, `<br>`/`</p>` -> newlines, entities decoded), author from `author_name`
   (`Anonymous` if blank), `created_on` = `date_gmt` (UTC, like drizzle writes it).
 - One level of threading: replies to replies attach to the top-level ancestor

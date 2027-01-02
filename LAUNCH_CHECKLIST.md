@@ -27,7 +27,7 @@ Steps that need account access, secrets or a person. Do them in order.
 
 - [ ] Back up the production database if it already has data.
 - [ ] From `backend/`: `DATABASE_URL='<production>' npm run db:migrate`. It applies the SQL migrations
-      (0010 to 0018), then converts stored content to the current formats (recipes keep their originals in
+      (0010 to 0024), then converts stored content to the current formats (recipes keep their originals in
       the `recipe_data_backup` table). Run it together with deploying the new code, not before.
 - [ ] Create her account:
       `INSERT INTO tenant_metadata (admin_email) VALUES ('<her Google email>') RETURNING client_guid;`
@@ -60,7 +60,9 @@ Steps that need account access, secrets or a person. Do them in order.
 - [ ] In the builder, change a style and a size, press **Save draft** and confirm the live site is unchanged,
       then **Publish** and confirm it changed.
 - [ ] Find an old recipe with search and the status and category filters.
-- [ ] Post a comment, approve it, reply, and check it shows only on that recipe.
+- [ ] Post a comment without an email (guest), approve it, reply, and check it shows only on that recipe.
+- [ ] Edit your dashboard shortcuts, add a subcategory, and mark a comment as helpful.
+- [ ] In a two-column page, check a long column uses the space under the short one (computer) and stacks normally (phone).
 - [ ] Send the contact form and sign up to the newsletter; both appear in the admin.
 - [ ] Check the site and admin on a real phone. So far they were only checked in a 360px
       browser emulation with sample data (no real sign-in, photos or on-screen keyboard),
@@ -93,5 +95,7 @@ Steps that need account access, secrets or a person. Do them in order.
 - Photos served through a proxy such as `i0.wp.com`, or by relative address, are not moved by the photo script.
 - No email notification for new comments or messages.
 - Rate limits are per server instance.
-- Auto-approval of "previously approved" commenters trusts an unverified email.
+- Auto-approval of "previously approved" commenters trusts an unverified email; guests without one always wait.
+- The comment spam trap does not stop a bot that waits a few seconds before sending.
+- Renaming a saved dropdown option clears it from entries that used it.
 - Preview of a published recipe shows the last saved version.
