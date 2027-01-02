@@ -1,6 +1,8 @@
 import { BadRequestError, NotFoundError } from "../lib/errors";
 import { logger } from "../lib/logger";
 import { commentRepository } from "../repository/commentRepository";
+import { commentLikeRepository } from "../repository/commentLikeRepository";
+import { hashVoter } from "./likeService";
 import { entryRepository } from "../repository/entryRepository";
 import { ENTRY_STATUS } from "../constants/entryStatus";
 import { pageRepository } from "../repository/pageRepository";
@@ -162,12 +164,13 @@ export const commentService = {
             pageTitles.get(r.pageId) ??
             "Unknown";
 
+        const helpful = await commentLikeRepository.counts(clientGuid, [...rows, ...replies].map(r => r.id));
         const comments = rows.map(row => {
             const childReplies = replies
                 .filter(r => r.parentId === row.id)
-                .map(r => toCommentDetail(r, titleFor(r)));
+                .map(r => toCommentDetail(r, titleFor(r), [], helpful.get(r.id)));
 
-            return toCommentDetail(row, titleFor(row), childReplies);
+            return toCommentDetail(row, titleFor(row), childReplies, helpful.get(row.id));
         });
 
         const counts = await commentRepository.countByStatus(clientGuid);
@@ -226,7 +229,7 @@ export const commentService = {
         return deleted;
     },
 
-    listPublicComments: async (pageId: string, clientGuid: string, entryId?: string) => {
+    listPublicComments: async (pageId: string, clientGuid: string, entryId?: string, browserId?: string) => {
         const page = await pageRepository.getById(pageId, clientGuid);
         if (!page) {
             throw new NotFoundError("Page not found");
@@ -240,9 +243,37 @@ export const commentService = {
         }
 
         const rows = await commentRepository.listApprovedByPage(pageId, clientGuid, entryId);
-        const tree = buildPublicCommentTree(rows);
+        const ids = rows.map(r => r.id);
+        const [counts, mine] = await Promise.all([
+            commentLikeRepository.counts(clientGuid, ids),
+            browserId
+                ? commentLikeRepository.markedBy(clientGuid, ids, hashVoter(browserId, clientGuid))
+                : new Set<string>(),
+        ]);
+        const tree = buildPublicCommentTree(rows, { counts, mine });
 
         logger.info({ clientGuid, pageId, entryId, count: rows.length }, "Public comments listed");
         return tree;
+    },
+
+    /** Only comments visitors can actually see can be marked: approved, in an approved thread. */
+    setHelpful: async (commentId: string, clientGuid: string, browserId: string, helpful: boolean) => {
+        const comment = await commentRepository.getById(commentId, clientGuid);
+        const parent = comment?.parentId
+            ? await commentRepository.getById(comment.parentId, clientGuid)
+            : comment;
+        if (comment?.status !== COMMENT_STATUS.APPROVED || parent?.status !== COMMENT_STATUS.APPROVED) {
+            throw new NotFoundError("Comment not found");
+        }
+        if (comment.entryId) {
+            const entry = await entryRepository.getById(comment.entryId, clientGuid);
+            if (entry?.status !== ENTRY_STATUS.PUBLISHED) throw new NotFoundError("Comment not found");
+        }
+
+        const voter = hashVoter(browserId, clientGuid);
+        if (helpful) await commentLikeRepository.add(clientGuid, commentId, voter);
+        else await commentLikeRepository.remove(clientGuid, commentId, voter);
+        const counts = await commentLikeRepository.counts(clientGuid, [commentId]);
+        return { count: counts.get(commentId) ?? 0, helpful };
     },
 };

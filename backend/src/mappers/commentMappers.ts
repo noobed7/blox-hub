@@ -21,7 +21,8 @@ const safeWebsite = (value: string | null | undefined): string | null =>
 export const toCommentDetail = (
     row: CommentRow,
     postTitle: string,
-    replies: CommentDetail[] = []
+    replies: CommentDetail[] = [],
+    helpful = 0
 ): CommentDetail => ({
     id: row.id,
     pageId: row.pageId,
@@ -34,13 +35,19 @@ export const toCommentDetail = (
     status: row.status,
     parentId: row.parentId,
     isAdmin: Boolean(row.parentId) && row.email === "",
+    helpful,
     date: row.createdOn.toISOString(),
     replies,
 });
 
+export type HelpfulVotes = { counts: Map<string, number>; mine: Set<string> };
+
+const NO_VOTES: HelpfulVotes = { counts: new Map(), mine: new Set() };
+
 export const toPublicComment = (
     row: CommentRow,
-    replies: PublicCommentDetail[] = []
+    replies: PublicCommentDetail[] = [],
+    votes: HelpfulVotes = NO_VOTES
 ): PublicCommentDetail => ({
     id: row.id,
     author: row.author,
@@ -48,11 +55,14 @@ export const toPublicComment = (
     content: row.content,
     date: row.createdOn.toISOString(),
     parentId: row.parentId,
+    helpful: votes.counts.get(row.id) ?? 0,
+    helpfulByMe: votes.mine.has(row.id),
     replies,
 });
 
 export const buildPublicCommentTree = (
-    rows: CommentRow[]
+    rows: CommentRow[],
+    votes: HelpfulVotes = NO_VOTES
 ): PublicCommentDetail[] => {
     const topLevel = rows.filter(r => !r.parentId);
     const replies = rows.filter(r => r.parentId);
@@ -61,6 +71,7 @@ export const buildPublicCommentTree = (
         parent,
         replies
             .filter(r => r.parentId === parent.id)
-            .map(r => toPublicComment(r))
+            .map(r => toPublicComment(r, [], votes)),
+        votes
     ));
 };

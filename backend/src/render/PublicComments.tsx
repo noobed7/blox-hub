@@ -1,8 +1,9 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { User, Loader2 } from "lucide-react";
+import { User, Loader2, ThumbsUp } from "lucide-react";
 import { COMMENT_MIN_FILL_MS, COMMENT_TRAP_FIELD } from "@/constants/commentSpamTrap";
 import { Button, Input } from "./ui";
+import { cn } from "./cn";
 import { DEFAULT_I18N, formatDate, t, type PublicI18n } from "./i18n";
 
 interface PublicComment {
@@ -12,6 +13,8 @@ interface PublicComment {
     content: string;
     date: string;
     parentId: string | null;
+    helpful: number;
+    helpfulByMe: boolean;
     replies: PublicComment[];
 }
 
@@ -25,6 +28,53 @@ interface PublicCommentsProps {
     /** data-bf attributes of the block. */
     root: Record<string, string>;
 }
+
+/** One vote per browser; tapping again takes it back. */
+const HelpfulButton = ({ comment, i18n }: { comment: PublicComment; i18n: PublicI18n }) => {
+    const [state, setState] = useState({ count: comment.helpful ?? 0, helpful: comment.helpfulByMe ?? false });
+    const [busy, setBusy] = useState(false);
+    const [failed, setFailed] = useState(false);
+
+    const toggle = async () => {
+        const before = state;
+        setBusy(true);
+        setFailed(false);
+        setState({ count: before.count + (before.helpful ? -1 : 1), helpful: !before.helpful });
+        try {
+            const res = await fetch(`/api/public/comments/helpful?commentId=${encodeURIComponent(comment.id)}`, {
+                method: before.helpful ? "DELETE" : "POST",
+            });
+            if (!res.ok) throw new Error("vote failed");
+            const data = await res.json();
+            setState({ count: data.count, helpful: data.helpful });
+        } catch {
+            setState(before);
+            setFailed(true);
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <>
+            <button
+                type="button"
+                onClick={toggle}
+                disabled={busy}
+                aria-pressed={state.helpful}
+                className={cn(
+                    "inline-flex min-h-11 items-center gap-1.5 text-sm font-medium hover:underline disabled:opacity-60",
+                    state.helpful ? "text-primary" : "text-muted-foreground"
+                )}
+            >
+                <ThumbsUp className={cn("h-4 w-4", state.helpful && "fill-current")} aria-hidden="true" />
+                <span>{t(i18n, "helpful")}</span>
+                {state.count > 0 && <span className="tabular-nums">{state.count}</span>}
+            </button>
+            {failed && <p role="alert" className="w-full text-sm text-destructive">{t(i18n, "helpfulError")}</p>}
+        </>
+    );
+};
 
 const CommentItem = ({
     comment,
@@ -63,16 +113,19 @@ const CommentItem = ({
                     </span>
                 </div>
                 <p data-bf-part="text" className="text-sm text-muted-foreground mt-1 whitespace-pre-line break-words">{comment.content}</p>
-                {onReply && (
-                    <button
-                        type="button"
-                        onClick={() => onReply(comment.id)}
-                        aria-pressed={replying}
-                        className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline"
-                    >
-                        {replying ? t(i18n, "cancelReply") : t(i18n, "reply")}
-                    </button>
-                )}
+                <div className="mt-1 flex flex-wrap items-center gap-x-4">
+                    <HelpfulButton comment={comment} i18n={i18n} />
+                    {onReply && (
+                        <button
+                            type="button"
+                            onClick={() => onReply(comment.id)}
+                            aria-pressed={replying}
+                            className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline"
+                        >
+                            {replying ? t(i18n, "cancelReply") : t(i18n, "reply")}
+                        </button>
+                    )}
+                </div>
             </div>
         </div>
         {comment.replies?.length > 0 && (

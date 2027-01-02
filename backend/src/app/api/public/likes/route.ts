@@ -1,13 +1,11 @@
 import { publicTenantApiHandler, publicTenantCorsPreflight } from "@/lib/public-tenant-api-handler";
 import { BadRequestError } from "@/lib/errors";
 import { enforceFormRateLimit } from "@/lib/public-form";
+import { readOrCreateVoter, readVoter, rememberVoter } from "@/lib/voter-cookie";
 import { likeService } from "@/services/likeService";
 import { PublicTenantRouteContext } from "@/types/auth";
 import { isUuid } from "@/utils/helpers";
 import { NextRequest, NextResponse } from "next/server";
-import { randomUUID } from "node:crypto";
-
-const COOKIE = "bh_voter";
 
 /** Exactly one of pageId / entryId, both valid UUIDs. */
 const readIds = (params: URLSearchParams) => {
@@ -19,26 +17,12 @@ const readIds = (params: URLSearchParams) => {
     return { pageId, entryId };
 };
 
-const respond = (body: unknown, browserId: string, isNew: boolean) => {
-    const res = NextResponse.json(body, { headers: { "Cache-Control": "private, no-store" } });
-    if (isNew) {
-        res.cookies.set(COOKIE, browserId, {
-            httpOnly: true,
-            sameSite: "lax",
-            secure: process.env.NODE_ENV === "production",
-            path: "/",
-            maxAge: 60 * 60 * 24 * 365,
-        });
-    }
-    return res;
-};
-
 /** Like count and whether this browser already liked. */
 export const GET = publicTenantApiHandler(async (
     req: NextRequest,
     { clientGuid }: PublicTenantRouteContext
 ): Promise<NextResponse> => {
-    const state = await likeService.get(clientGuid, readIds(new URL(req.url).searchParams), req.cookies.get(COOKIE)?.value);
+    const state = await likeService.get(clientGuid, readIds(new URL(req.url).searchParams), readVoter(req));
     return NextResponse.json(state, { headers: { "Cache-Control": "private, no-store" } });
 });
 
@@ -47,10 +31,11 @@ const write = (liked: boolean) => publicTenantApiHandler(async (
     { clientGuid }: PublicTenantRouteContext
 ): Promise<NextResponse> => {
     enforceFormRateLimit(req, "like", clientGuid, 20, 3000);
-    const existing = req.cookies.get(COOKIE)?.value;
-    const browserId = existing && isUuid(existing) ? existing : randomUUID();
+    const { browserId, isNew } = readOrCreateVoter(req);
     const state = await likeService.set(clientGuid, readIds(new URL(req.url).searchParams), browserId, liked);
-    return respond(state, browserId, browserId !== existing);
+    const res = NextResponse.json(state, { headers: { "Cache-Control": "private, no-store" } });
+    if (isNew) rememberVoter(res, browserId);
+    return res;
 });
 
 /** Like (one per browser; repeating it changes nothing). */

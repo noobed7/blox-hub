@@ -24,7 +24,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Check, X, Reply, CornerDownRight, Trash2, Loader2 } from "lucide-react";
+import { Check, X, Reply, CornerDownRight, Trash2, Loader2, ThumbsUp } from "lucide-react";
 import {
   useCommentThreads,
   useDeleteComment,
@@ -162,6 +162,14 @@ const Comments = () => {
     </>
   );
 
+  const helpfulCount = (comment: CommentRecord) =>
+    comment.helpful > 0 && (
+      <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+        <ThumbsUp className="h-4 w-4" aria-hidden="true" />
+        {comment.helpful} found this helpful
+      </p>
+    );
+
   return (
     <AdminLayout title="Comments" subtitle="Manage and moderate user comments">
       <div className="space-y-6">
@@ -227,6 +235,7 @@ const Comments = () => {
                       {getStatusBadge(comment.status)}
                     </div>
                     <p className="text-sm break-words">{comment.content}</p>
+                    {helpfulCount(comment)}
                     <div className="flex flex-wrap gap-2 pt-2">
                       <Button variant="outline" size="sm" onClick={() => handleReply(comment)}>
                         <Reply className="mr-2 h-4 w-4" />
@@ -266,6 +275,7 @@ const Comments = () => {
                         <p className="text-sm text-muted-foreground break-words">{reply.email}</p>
                       )}
                       <p className="text-sm mt-1 break-words">{reply.content}</p>
+                      {helpfulCount(reply)}
                       <div className="flex flex-wrap gap-2 pt-2">
                         {!reply.isAdmin && reply.status === "pending" && moderationButtons(reply)}
                         <Button

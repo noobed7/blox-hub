@@ -4,6 +4,7 @@ import { isRateLimited } from "@/lib/rate-limit";
 import { env } from "@/lib/config";
 import { isSuspectedBot, signCommentFormToken } from "@/lib/comment-spam-trap";
 import { getRequestLogger } from "@/lib/logger";
+import { readVoter } from "@/lib/voter-cookie";
 import { commentService } from "@/services/commentService";
 import { PublicTenantRouteContext } from "@/types/auth";
 import { createCommentSchema } from "@/types/comment";
@@ -36,11 +37,11 @@ export const GET = publicTenantApiHandler(async (
     }
 
     requestLogger.info({ pageId, entryId }, 'Listing public comments');
-    const comments = await commentService.listPublicComments(pageId, clientGuid, entryId);
+    const comments = await commentService.listPublicComments(pageId, clientGuid, entryId, readVoter(req));
 
     const formToken = signCommentFormToken(clientGuid, env.AUTH_SECRET);
 
-    return NextResponse.json({ comments, formToken });
+    return NextResponse.json({ comments, formToken }, { headers: { "Cache-Control": "private, no-store" } });
 });
 
 export const POST = publicTenantApiHandler(async (

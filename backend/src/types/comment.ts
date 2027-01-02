@@ -43,6 +43,8 @@ export type CommentDetail = {
     parentId: string | null;
     /** A reply written from the admin, which needs no moderation. */
     isAdmin: boolean;
+    /** How many visitors found it helpful. */
+    helpful: number;
     date: string;
     replies: CommentDetail[];
 };
@@ -54,5 +56,8 @@ export type PublicCommentDetail = {
     content: string;
     date: string;
     parentId: string | null;
+    helpful: number;
+    /** Whether this browser is one of them. */
+    helpfulByMe: boolean;
     replies: PublicCommentDetail[];
 };
