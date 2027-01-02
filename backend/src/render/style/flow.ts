@@ -37,10 +37,7 @@ export const FLOW_CSS = [
     `${LONG} [data-bf-wrap=cards]>[data-bf-beside]{margin-left:var(--bf-flow-side);margin-right:var(--bf-flow-side)}`,
 ].join("\n");
 
-/**
- * Keeps one `[data-bf-columns]` element laid out. Returns a function that undoes
- * it. Self-contained, because the public page inlines its source.
- */
+/** Keeps one `[data-bf-columns]` element laid out. Returns a function that undoes it. */
 export function flowColumns(layout: HTMLElement | null): () => void {
     if (!layout || typeof ResizeObserver === "undefined") return () => {};
     const cols = Array.from(layout.children).filter((c) => c.hasAttribute("data-bf-col")) as HTMLElement[];
@@ -144,9 +141,3 @@ export function flowColumns(layout: HTMLElement | null): () => void {
         layout.style.minHeight = "";
     };
 }
-
-/**
- * For an inline <script> right after the layout element. Some compilers wrap
- * functions in a `__name` helper that their source then refers to.
- */
-export const flowScript = `(function(){var __name=function(f){return f};(${flowColumns.toString()})(document.currentScript.previousElementSibling)})()`;

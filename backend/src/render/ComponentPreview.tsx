@@ -64,7 +64,8 @@ const MaybeLink = ({
     ) : (
         <span className={className}>{children}</span>
     );
-import { blockAttrs, LAYOUT, FLOW_CSS, flowScript } from "./style";
+import { blockAttrs, LAYOUT } from "./style";
+import { FlowColumns } from "./FlowColumns";
 import { PublicComments } from "./PublicComments";
 import { NewsletterForm } from "./NewsletterForm";
 import { ContactForm } from "./ContactForm";
@@ -799,10 +800,11 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
 
                 const flow = (props.flowUnderShorter as boolean) !== false;
 
-                const layout = (
-                    // The script may have marked the element before React takes over.
-                    <div {...root} data-bf-columns="" suppressHydrationWarning className={cn("flex gap-y-6 lg:gap-y-0", columnDirection)} style={{ columnGap: `${gap}px` }}>
-                        <div data-bf-col="left" suppressHydrationWarning style={{ flex: `0 1 ${leftBasis}` }} className="w-full min-w-0 lg:w-auto">
+                const Columns = flow ? FlowColumns : "div";
+
+                return (
+                    <Columns {...root} data-bf-columns="" className={cn("flex gap-y-6 lg:gap-y-0", columnDirection)} style={{ columnGap: `${gap}px` }}>
+                        <div data-bf-col="left" style={{ flex: `0 1 ${leftBasis}` }} className="w-full min-w-0 lg:w-auto">
                             {leftContent.length > 0 && (
                                 <div className="space-y-2">
                                     {leftContent.map((nested) => (
@@ -811,7 +813,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                 </div>
                             )}
                         </div>
-                        <div data-bf-col="right" suppressHydrationWarning style={{ flex: `0 1 ${rightBasis}` }} className="w-full min-w-0 lg:w-auto">
+                        <div data-bf-col="right" style={{ flex: `0 1 ${rightBasis}` }} className="w-full min-w-0 lg:w-auto">
                             {rightContent.length > 0 && (
                                 <div className="space-y-2">
                                     {rightContent.map((nested) => (
@@ -820,16 +822,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                 </div>
                             )}
                         </div>
-                    </div>
-                );
-                if (!flow) return layout;
-                // Inline, so that the layout is settled before the first paint.
-                return (
-                    <>
-                        <style dangerouslySetInnerHTML={{ __html: FLOW_CSS }} />
-                        {layout}
-                        <script dangerouslySetInnerHTML={{ __html: flowScript }} />
-                    </>
+                    </Columns>
                 );
             }
 
