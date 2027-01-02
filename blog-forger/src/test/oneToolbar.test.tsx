@@ -30,5 +30,8 @@ describe("block actions", () => {
     fireEvent.mouseOver(ui.block("l"));
     expect(owners()).toEqual(["a"]);
     expect(bars()[0].getAttribute("aria-label")).toBe("Text Block actions");
+    // The bar floats from an anchor without height, so the page never shifts.
+    expect(bars()[0].className).toContain("absolute");
+    expect(bars()[0].parentElement!.className).toContain("h-0");
   });
 });

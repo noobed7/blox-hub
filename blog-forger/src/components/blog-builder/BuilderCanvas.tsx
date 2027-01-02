@@ -146,6 +146,8 @@ const SortableItem = ({ component, place, canMoveUp, canMoveDown }: SortableItem
     const bar = barRef.current;
     const canvas = bar?.closest("[data-bf-canvas]");
     if (!bar || !canvas) return;
+    // How far below the top of the screen the anchor sticks, so the bar above it stays in view.
+    bar.parentElement?.style.setProperty("--bf-bar-h", `${bar.offsetHeight + 4}px`);
     bar.style.marginLeft = "";
     const over = bar.getBoundingClientRect().right - canvas.getBoundingClientRect().right + 4;
     if (over > 0) bar.style.marginLeft = `${-over}px`;
@@ -184,25 +186,34 @@ const SortableItem = ({ component, place, canMoveUp, canMoveDown }: SortableItem
     >
       {/* One action bar at a time, so that it is always clear which block it
           belongs to: above the selected block, else over the top edge of the
-          innermost block under the mouse. */}
+          innermost block under the mouse. It floats: its anchor has no height,
+          so showing it never moves or rearranges anything. */}
       {showBar && (
         <div
-          ref={barRef}
-          role="toolbar"
-          aria-label={`${label} actions`}
+          data-bf-bar-anchor=""
           className={cn(
-            "flex flex-wrap items-center gap-0.5 z-20 rounded-md bg-card border p-1 lg:flex-nowrap lg:w-max lg:min-w-full",
+            "z-30 h-0",
             isSelected
-              ? "mb-1 sticky top-[4.25rem] lg:top-0 border-border shadow-sm"
-              : "absolute inset-x-0 top-0 z-30 border-primary shadow-lg"
+              ? "sticky top-[calc(4.25rem+var(--bf-bar-h,0px))] lg:top-[var(--bf-bar-h,0px)]"
+              : "relative"
           )}
-          onClick={(e) => e.stopPropagation()}
         >
-          {dragHandle("inline-flex min-h-11 min-w-10 items-center justify-center lg:min-h-0 lg:min-w-0")}
-          <span className="basis-[calc(100%-3rem)] lg:basis-0 lg:flex-1 min-w-0 lg:min-w-16 truncate px-2 text-xs font-medium text-muted-foreground">
-            {label}
-          </span>
-          <BlockActions id={component.id} canMoveUp={canMoveUp} canMoveDown={canMoveDown} iconClass="h-5 w-5 lg:h-4 lg:w-4" withEdit />
+          <div
+            ref={barRef}
+            role="toolbar"
+            aria-label={`${label} actions`}
+            className={cn(
+              "absolute inset-x-0 flex flex-wrap items-center gap-0.5 rounded-md bg-card border p-1 lg:flex-nowrap lg:right-auto lg:w-max lg:min-w-full",
+              isSelected ? "bottom-1 border-border shadow-md" : "top-0 border-primary shadow-lg"
+            )}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {dragHandle("inline-flex min-h-11 min-w-10 items-center justify-center lg:min-h-0 lg:min-w-0")}
+            <span className="basis-[calc(100%-3rem)] lg:basis-0 lg:flex-1 min-w-0 lg:min-w-16 truncate px-2 text-xs font-medium text-muted-foreground">
+              {label}
+            </span>
+            <BlockActions id={component.id} canMoveUp={canMoveUp} canMoveDown={canMoveDown} iconClass="h-5 w-5 lg:h-4 lg:w-4" withEdit />
+          </div>
         </div>
       )}
 
