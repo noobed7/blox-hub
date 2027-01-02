@@ -50,10 +50,10 @@ test("hero: search placeholder and button are configurable", () => {
 });
 
 for (const [type, key] of cards) {
-    test(`${type}: square image is opt-in`, () => {
-        const props = { [key]: [item] };
-        assert.doesNotMatch(render(type, props), /aspect-square/);
-        assert.match(render(type, { ...props, imageShape: "square" }), /aspect-square/);
+    test(`${type}: picture shape and size come from variables with the block's default`, () => {
+        const html = render(type, { [key]: [item] });
+        assert.match(html, /\[aspect-ratio:var\(--bf-ratio,4\/3\)\]/);
+        assert.match(html, /h-\[var\(--bf-h,auto\)\]/);
     });
 }
 
@@ -114,15 +114,14 @@ test("popular list: titles only without thumbnails", () => {
 });
 
 test("author box: circular photo by default, other shapes selectable", () => {
-    assert.match(render("author-bio", { image: "/a.jpg" }), /rounded-full/);
-    assert.doesNotMatch(render("author-bio", { image: "/a.jpg", imageShape: "square" }), /rounded-full/);
+    assert.match(render("author-bio", { image: "/a.jpg" }), /rounded-\[var\(--bf-round,9999px\)\]/);
 });
 
 test("image block: cover can be full width on phones without rounded corners", () => {
     const base = render("image-block", { src: "/c.jpg" });
     assert.match(base, /rounded-lg/);
     assert.doesNotMatch(base, /max-sm:/);
-    const full = render("image-block", { src: "/c.jpg", fullWidthOnMobile: true, size: "full" });
+    const full = render("image-block", { src: "/c.jpg", fullWidthOnMobile: true });
     assert.match(full, /max-sm:px-0/);
     assert.match(full, /max-sm:max-w-none/);
     assert.match(full, /sm:rounded-lg/);

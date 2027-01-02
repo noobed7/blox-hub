@@ -13,11 +13,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Trash2, Plus, ImageIcon, ChevronUp, ChevronDown, Link2 } from "lucide-react";
+import { Trash2, Plus, Minus, ImageIcon, ChevronUp, ChevronDown, Link2 } from "lucide-react";
 import { pagesLabel, type SharedInfo } from "./sharedBlocks";
 import { RichTextEditor } from "./RichTextEditor";
 import { blockParts, type BlockStyle } from "@style";
 import { StyleEditor, type StyleEditorProps } from "@/components/design/StyleEditor";
+import { SizePanel } from "@/components/design/SizePanel";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { MediaPicker } from "@/components/media/MediaPicker";
@@ -193,6 +194,12 @@ export const PropertyPanel = ({
 
       case "slider": {
         const num = typeof value === "number" ? value : field.min ?? 0;
+        const min = field.min ?? 0;
+        const max = field.max ?? 100;
+        const step = field.step ?? 1;
+        const set = (n: number) => {
+          if (Number.isFinite(n)) setPath(path, Math.min(max, Math.max(min, Math.round(n * 100) / 100)));
+        };
         return (
           <div className="space-y-2" key={path}>
             <div className="flex items-center justify-between">
@@ -202,13 +209,26 @@ export const PropertyPanel = ({
                 {field.unit ?? ""}
               </span>
             </div>
-            <Slider
-              value={[num]}
-              min={field.min ?? 0}
-              max={field.max ?? 100}
-              step={field.step ?? 1}
-              onValueChange={(v) => setPath(path, v[0])}
-            />
+            <Slider value={[num]} min={min} max={max} step={step} onValueChange={(v) => set(v[0])} className="py-4" />
+            <div className="flex items-center justify-center gap-2">
+              <Button type="button" variant="outline" className="h-11 w-11 p-0" aria-label={`Decrease ${field.label}`} onClick={() => set(num - step)}>
+                <Minus className="h-4 w-4" />
+              </Button>
+              <Input
+                type="number"
+                inputMode="decimal"
+                aria-label={`${field.label}, exact value`}
+                className="h-11 w-24 text-center"
+                min={min}
+                max={max}
+                step={step}
+                value={num}
+                onChange={(e) => e.target.value !== "" && set(Number(e.target.value))}
+              />
+              <Button type="button" variant="outline" className="h-11 w-11 p-0" aria-label={`Increase ${field.label}`} onClick={() => set(num + step)}>
+                <Plus className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
         );
       }
@@ -881,6 +901,19 @@ export const PropertyPanel = ({
             />
           ) : (
           <>
+          {styling && (
+            <SizePanel
+              key={component.id}
+              {...styling}
+              block={{
+                id: component.id,
+                type: component.type,
+                label: schema?.label ?? component.type,
+                styles: component.props.styles as BlockStyle | undefined,
+              }}
+              onBlockStyles={(styles) => setPath("styles", styles)}
+            />
+          )}
           {renderBindingControls()}
           {groups.map((group) => {
             const fields = allFields.filter((f) => (f.group ?? "Content") === group);

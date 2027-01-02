@@ -54,8 +54,52 @@ const SHADOWS: Record<string, string> = {
     lg: "0 12px 28px rgb(0 0 0 / 0.2)",
 };
 
-const declarations = (name: PartName, allowed: StyleProp[], raw: unknown): string => {
-    if (!isRecord(raw)) return "";
+/** CSS for every screen, and for phones or computers only. */
+interface Declarations {
+    all: string;
+    phone: string;
+    computer: string;
+}
+
+const ROUNDS: Record<string, string> = { circle: "9999px", rounded: "0.5rem", sharp: "0px" };
+
+/**
+ * Sizes of blocks and pictures for one screen size. Most become --bf-*
+ * variables that the renderers' classes read (see layout.ts).
+ */
+const sizeDeclarations = (v: StyleValues, screen: "" | "Phone"): string => {
+    const out: string[] = [];
+    const add = (property: string, value: string | number) => out.push(`${property}:${value}`);
+    const imageWidth = v[`imageWidth${screen}`];
+    const itemWidth = v[`itemWidth${screen}`];
+    const imageHeight = v[`imageHeight${screen}`];
+    const gap = v[`gap${screen}`];
+    const perRow = v[`perRow${screen}`];
+    const blockWidth = v[`blockWidth${screen}`];
+    if (imageWidth !== undefined) {
+        add("--bf-img-w", `${imageWidth}%`);
+        // A share of the block must not be cut short by the default size limit.
+        add("--bf-item", "4000px");
+    }
+    if (itemWidth !== undefined) add("--bf-item", `${itemWidth}px`);
+    if (imageHeight !== undefined) {
+        add("--bf-h", `${imageHeight}px`);
+        add("--bf-ratio", "auto");
+    }
+    if (gap !== undefined) add("--bf-gap", `${gap}px`);
+    if (perRow !== undefined) add("--bf-row", perRow);
+    if (blockWidth !== undefined) {
+        add("width", `${blockWidth}%`);
+        if (!v.boxAlign) {
+            add("margin-left", "auto");
+            add("margin-right", "auto");
+        }
+    }
+    return out.join(";");
+};
+
+const declarations = (name: PartName, allowed: StyleProp[], raw: unknown): Declarations => {
+    if (!isRecord(raw)) return { all: "", phone: "", computer: "" };
     const values = Object.fromEntries(
         Object.entries(raw).filter(([k, v]) => (allowed as string[]).includes(k) && isValidValue(k, v))
     ) as StyleValues;
@@ -111,7 +155,9 @@ const declarations = (name: PartName, allowed: StyleProp[], raw: unknown): strin
         add("height", `${v.size}px`);
         add("flex-shrink", 0);
     }
-    return out.join(";");
+    if (v.ratio !== undefined) add("--bf-ratio", v.ratio);
+    if (v.photoShape) add("--bf-round", ROUNDS[v.photoShape]);
+    return { all: out.join(";"), phone: sizeDeclarations(v, "Phone"), computer: sizeDeclarations(v, "") };
 };
 
 type Level = "blog" | "type" | "block";
@@ -146,6 +192,7 @@ export const compileStyles = (
 ): string => {
     const base: string[] = [];
     const wide: string[] = [];
+    const phone: string[] = [];
     const emit = (level: Level, key: string, parts: BlockPart[], styles: unknown) => {
         if (!isRecord(styles)) return;
         for (const part of parts) {
@@ -157,7 +204,8 @@ export const compileStyles = (
             const nested = NESTING_PARTS.includes(part.name)
                 ? selectorsFor(level, key, part).map((sel) => `${sel} *:not([data-bf-part])`).join(",")
                 : "";
-            for (const [css, out] of [[b, base], [w, wide]] as const) {
+            const both = [w.all, w.computer].filter(Boolean).join(";");
+            for (const [css, out] of [[b.all, base], [b.phone, phone], [b.computer, wide], [both, wide]] as const) {
                 if (!css) continue;
                 out.push(`${selector}{${css}}`);
                 const inherited = nested && nestedDeclarations(css);
@@ -176,10 +224,11 @@ export const compileStyles = (
         if (SAFE_ID.test(b.id)) emit("block", b.id, blockParts(b.type), b.styles);
     }
 
-    // Wide rules follow all base rules; a higher level still wins through specificity.
-    if (mode === "phone" || wide.length === 0) return base.join("\n");
+    // Screen rules follow all base rules; a higher level still wins through specificity.
+    if (mode === "phone") return [...base, ...phone].join("\n");
     if (mode === "wide") return [...base, ...wide].join("\n");
-    return [...base, `@media (min-width:${WIDE_MIN_PX}px){${wide.join("\n")}}`].join("\n");
+    const media = (query: string, css: string[]) => (css.length ? [`@media (${query}){${css.join("\n")}}`] : []);
+    return [...base, ...media(`max-width:${WIDE_MIN_PX - 0.02}px`, phone), ...media(`min-width:${WIDE_MIN_PX}px`, wide)].join("\n");
 };
 
 /** Every block of a page with its own styles, including those in columns. */

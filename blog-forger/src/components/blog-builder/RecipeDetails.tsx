@@ -1,5 +1,6 @@
 import { Clock, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { LAYOUT } from "@style";
 import { parseLinks, type Recipe } from "@/lib/recipe";
 import { SAMPLE_RECIPE } from "@/lib/sampleData";
 import { useSiteStrings, type SiteStrings } from "./siteStrings";
@@ -92,7 +93,7 @@ const Steps = ({ groups, title }: { groups: Recipe["stepGroups"]; title: string 
                                     </span>
                                     <div className="min-w-0 flex-1 pt-1">
                                         {s.text && <p data-bf-part="text" className="m-0 whitespace-pre-line leading-relaxed text-foreground/85"><RecipeText text={s.text} /></p>}
-                                        {img && <img data-bf-part="image" src={img} alt="" loading="lazy" className="mt-3 h-auto w-full rounded-lg" />}
+                                        {img && <img data-bf-part="image" src={img} alt="" loading="lazy" className={cn("mt-3", LAYOUT.recipeStepImage)} />}
                                     </div>
                                 </li>
                             );
@@ -108,9 +109,9 @@ const Photos = ({ urls }: { urls: string[] }) => {
     const safe = urls.filter(Boolean);
     if (!safe.length) return null;
     return (
-        <section className={cn("mb-8 grid gap-3", safe.length > 1 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1")}>
+        <section className={cn("mb-8", safe.length > 1 ? LAYOUT.recipePhotos : LAYOUT.recipePhoto)}>
             {safe.map((src, i) => (
-                <img data-bf-part="image" key={i} src={src} alt="" loading="lazy" className="h-auto w-full rounded-lg" />
+                <img data-bf-part="image" key={i} src={src} alt="" loading="lazy" className={LAYOUT.recipePhotoImage} />
             ))}
         </section>
     );

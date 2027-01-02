@@ -45,7 +45,6 @@ export interface BlogComponent {
 
 export interface HeaderProps {
   logo: string;
-  logoSize: 'sm' | 'md' | 'lg' | 'xl';
   title: string;
   titleSize: 'sm' | 'base' | 'lg' | 'xl' | '2xl' | '3xl';
   titleFont: 'heading' | 'body' | 'mono';
@@ -83,19 +82,16 @@ export interface ImageBlockProps {
   src: string;
   alt: string;
   caption: string;
-  size: 'small' | 'medium' | 'large' | 'full';
   alignment: 'left' | 'center' | 'right';
 }
 
 export interface ImageGalleryProps {
   images: { src: string; alt: string; category: string }[];
-  columns: 2 | 3 | 4;
   showOverlay: boolean;
 }
 
 export interface CategoryCardsProps {
   categories: { name: string; image: string; link: string }[];
-  columns: 2 | 3 | 4;
 }
 
 export interface SidebarProps {
@@ -134,8 +130,6 @@ export interface AuthorBioProps {
   image: string;
   showSocialLinks: boolean;
   layout: 'horizontal' | 'vertical' | 'responsive';
-  imageSize: 'sm' | 'md' | 'lg' | 'xl';
-  imageShape: 'circle' | 'rounded' | 'square';
   alignment: 'left' | 'center' | 'right';
   backgroundColor: string;
   nameSize: 'sm' | 'base' | 'lg' | 'xl' | '2xl';
@@ -178,7 +172,6 @@ export interface Recipe {
 
 export interface RecipeGridProps {
   recipes: Recipe[];
-  columns: 2 | 3 | 4;
   showCategory: boolean;
   showExcerpt: boolean;
   showMeta: boolean;

@@ -7,6 +7,7 @@ import { blockDefaultTexts } from "./default-texts";
 import { removedSettings } from "./removed-settings";
 import { removedBlocks } from "./removed-blocks";
 import { blockStyles } from "./block-styles";
+import { blockSizes } from "./block-sizes";
 
 /**
  * Every stored component tree: page content (drafts and published, including
@@ -22,7 +23,7 @@ export interface StoredBlock {
 /** Returns the new type and props, or null when the block needs no change. */
 export type BlockTransform = (block: StoredBlock) => StoredBlock | null;
 
-const TRANSFORMS: BlockTransform[] = [blockVariants, blockDefaultTexts, removedSettings, removedBlocks, blockStyles];
+const TRANSFORMS: BlockTransform[] = [blockVariants, blockDefaultTexts, removedSettings, removedBlocks, blockStyles, blockSizes];
 const CHILD_PROPS = ["leftContent", "rightContent"];
 
 const isRecord = (v: unknown): v is Props => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -67,9 +68,15 @@ export const migrateStoredBlocks = async (tx: DbOrTx) => {
     }
     for (const row of await tx.select().from(sharedBlocksTable)) {
         const next = transformBlock({ type: row.type, props: row.props });
-        if (!next) continue;
+        // Unpublished changes are the same block in the same format.
+        const draft = row.draftProps ? transformBlock({ type: row.type, props: row.draftProps }) : null;
+        if (!next && !draft) continue;
         await tx.update(sharedBlocksTable)
-            .set({ type: next.type, props: next.props, updatedAt: new Date() })
+            .set({
+                ...(next && { type: next.type, props: next.props }),
+                ...(draft && { draftProps: draft.props }),
+                updatedAt: new Date(),
+            })
             .where(eq(sharedBlocksTable.id, row.id));
         done.sharedBlocks++;
     }

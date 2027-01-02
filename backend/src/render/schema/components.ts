@@ -12,7 +12,6 @@ export const COMPONENT_DEFAULTS: Record<ComponentType, Record<string, unknown>> 
         titleLink: "/",
         titleWrap: false,
         titleAlign: "left",
-        logoSize: "md",
         showMenu: true,
         showSearch: true,
         sticky: false,
@@ -46,9 +45,8 @@ export const COMPONENT_DEFAULTS: Record<ComponentType, Record<string, unknown>> 
     "text-block": {
         content: "<p>Start writing your content here...</p>",
     },
-    "image-block": { src: "", alt: "", caption: "", size: "medium", alignment: "left", fullWidthOnMobile: false },
+    "image-block": { src: "", alt: "", caption: "", alignment: "left", fullWidthOnMobile: false },
     "image-gallery": {
-        columns: 4,
         showOverlay: true,
         images: [
             { src: "https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?w=400", alt: "Food 1", category: "Healthy" },
@@ -58,7 +56,7 @@ export const COMPONENT_DEFAULTS: Record<ComponentType, Record<string, unknown>> 
         ],
     },
     "category-cards": {
-        columns: 3,
+        labelStyle: "center",
         categories: [
             { name: "Breakfast", image: "https://images.unsplash.com/photo-1533089860892-a7c6f0a88666?w=400", link: "#", description: "" },
             { name: "Lunch", image: "https://images.unsplash.com/photo-1547592180-85f173990554?w=400", link: "#", description: "" },
@@ -66,14 +64,12 @@ export const COMPONENT_DEFAULTS: Record<ComponentType, Record<string, unknown>> 
         ],
     },
     "recipe-grid": {
-        columns: 3,
         showImage: true,
         showCategory: true,
         showExcerpt: true,
         showMeta: false,
         showByline: false,
         showDate: false,
-        imageShape: "default",
         fullExcerpt: false,
         recipes: [
             { title: "Recipe One", excerpt: "Delicious and easy to make.", image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400", category: "Desserts", prepTime: "10 min", servings: "2" },
@@ -125,8 +121,6 @@ export const COMPONENT_DEFAULTS: Record<ComponentType, Record<string, unknown>> 
         bio: "A passionate food blogger sharing delicious recipes and culinary adventures.",
         image: "",
         layout: "responsive",
-        imageSize: "md",
-        imageShape: "circle",
         alignment: "left",
         socialLinks: [],
     },
@@ -188,7 +182,6 @@ export const COMPONENT_DEFAULTS: Record<ComponentType, Record<string, unknown>> 
         showByline: false,
         showMeta: false,
         imagePosition: "left",
-        imageShape: "default",
         recipes: [
             { title: "Delicious Recipe", excerpt: "This is a wonderful recipe that everyone will love.", image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400", category: "Main Dishes", date: "2026-01-18" },
             { title: "Quick & Easy Meal", excerpt: "A fast and simple recipe for busy weeknights.", image: "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=400", category: "Quick Meals", date: "2026-01-17" },

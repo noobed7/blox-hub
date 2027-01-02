@@ -27,7 +27,7 @@ const templates: Template[] = [
   starter("home", "Home", "Header, hero with search, latest posts and newsletter sign-up", [
     header,
     ["hero", { showSearch: true }],
-    ["recipe-grid", { columns: 2, showCategory: true, showExcerpt: true, recipes: [], binding: { mode: "query", query: { limit: 10, paginate: true } } }],
+    ["recipe-grid", { styles: { root: { base: { perRow: 2 } } }, showCategory: true, showExcerpt: true, recipes: [], binding: { mode: "query", query: { limit: 10, paginate: true } } }],
     ["pagination", { variant: "numbers", binding: { mode: "query", query: {} } }],
     ["newsletter", {}],
     footer,

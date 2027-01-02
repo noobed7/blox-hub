@@ -18,11 +18,6 @@ const ALIGN: SelectOption[] = [
   { label: "Center", value: "center" },
   { label: "Right", value: "right" },
 ];
-const COLUMNS_2_4: SelectOption[] = [
-  { label: "2 columns", value: 2 },
-  { label: "3 columns", value: 3 },
-  { label: "4 columns", value: 4 },
-];
 const SOCIAL_PLATFORMS: SelectOption[] = [
   { label: "Facebook", value: "Facebook" },
   { label: "Instagram", value: "Instagram" },
@@ -33,11 +28,6 @@ const SOCIAL_PLATFORMS: SelectOption[] = [
   { label: "TikTok", value: "TikTok" },
   { label: "Email", value: "Mail" },
   { label: "Website", value: "Website" },
-];
-
-const CARD_IMAGE_SHAPE: SelectOption[] = [
-  { label: "Standard", value: "default" },
-  { label: "Square", value: "square" },
 ];
 
 const DEFAULT_TEXT = "Empty = default in the site language";
@@ -63,7 +53,6 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       titleLink: "/",
       titleWrap: false,
       titleAlign: "left",
-      logoSize: "md",
       showMenu: true,
       showSearch: true,
       sticky: false,
@@ -80,9 +69,6 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       { key: "titleLink", label: "Logo and name link to", control: "text", placeholder: "/ or https://..." },
       { key: "titleWrap", label: "Let a long name wrap onto more lines", control: "switch" },
       { key: "titleAlign", label: "Name position", control: "select", options: ALIGN },
-      { key: "logoSize", label: "Logo size", control: "select", options: [
-        { label: "Small", value: "sm" }, { label: "Medium", value: "md" }, { label: "Large", value: "lg" }, { label: "XL", value: "xl" },
-      ] },
       { key: "showMenu", label: "Show menu button", control: "switch", group: "Layout" },
       { key: "showSearch", label: "Show search", control: "switch", group: "Layout" },
       { key: "sticky", label: "Keep header visible when scrolling", control: "switch", group: "Layout" },
@@ -166,14 +152,11 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
   "image-block": {
     label: "Image",
     group: "Content",
-    defaults: { src: "", alt: "", caption: "", size: "medium", alignment: "left", fullWidthOnMobile: false },
+    defaults: { src: "", alt: "", caption: "", alignment: "left", fullWidthOnMobile: false },
     fields: [
       { key: "src", label: "Image", control: "image" },
       { key: "alt", label: "Image description", control: "text", help: "Read aloud for people who cannot see the photo" },
       { key: "caption", label: "Caption", control: "text" },
-      { key: "size", label: "Size", control: "select", options: [
-        { label: "Small", value: "small" }, { label: "Medium", value: "medium" }, { label: "Large", value: "large" }, { label: "Full", value: "full" },
-      ] },
       { key: "alignment", label: "Alignment", control: "select", options: ALIGN },
       { key: "fullWidthOnMobile", label: "Full width on phones", control: "switch" },
     ],
@@ -183,7 +166,6 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
     label: "Image Gallery",
     group: "Content",
     defaults: {
-      columns: 4,
       showOverlay: true,
       images: [
         { src: "https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?w=400", alt: "Food 1", category: "Healthy" },
@@ -193,7 +175,6 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       ],
     },
     fields: [
-      { key: "columns", label: "Columns", control: "select", options: COLUMNS_2_4 },
       { key: "showOverlay", label: "Show labels on photos", control: "switch" },
       {
         key: "images", label: "Images", control: "list", addLabel: "Add image",
@@ -212,7 +193,7 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
     label: "Category Cards",
     group: "Content",
     defaults: {
-      columns: 3,
+      labelStyle: "center",
       categories: [
         { name: "Breakfast", image: "https://images.unsplash.com/photo-1533089860892-a7c6f0a88666?w=400", link: "#", description: "" },
         { name: "Lunch", image: "https://images.unsplash.com/photo-1547592180-85f173990554?w=400", link: "#", description: "" },
@@ -220,7 +201,9 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       ],
     },
     fields: [
-      { key: "columns", label: "Columns", control: "select", options: [{ label: "1 column", value: 1 }, ...COLUMNS_2_4] },
+      { key: "labelStyle", label: "Category name", control: "select", options: [
+        { label: "In the middle", value: "center" }, { label: "In the bottom corner", value: "corner" },
+      ] },
       {
         key: "categories", label: "Categories", control: "list", addLabel: "Add category",
         newItem: () => ({ name: "New category", image: "", link: "#", description: "" }),
@@ -239,14 +222,12 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
     label: "Recipe Grid",
     group: "Content",
     defaults: {
-      columns: 3,
       showImage: true,
       showCategory: true,
       showExcerpt: true,
       showMeta: false,
       showByline: false,
       showDate: false,
-      imageShape: "default",
       fullExcerpt: false,
       recipes: [
         { title: "Recipe One", excerpt: "Delicious and easy to make.", image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400", category: "Desserts", prepTime: "10 min", servings: "2" },
@@ -255,14 +236,12 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       ],
     },
     fields: [
-      { key: "columns", label: "Columns", control: "select", options: [{ label: "1 column", value: 1 }, ...COLUMNS_2_4] },
       { key: "showImage", label: "Show image", control: "switch" },
       { key: "showCategory", label: "Show category", control: "switch" },
       { key: "showExcerpt", label: "Show excerpt", control: "switch" },
       { key: "showMeta", label: "Show meta", control: "switch" },
       { key: "showByline", label: "Show \"Written by\" and date", control: "switch" },
       { key: "showDate", label: "Show date", control: "switch" },
-      { key: "imageShape", label: "Image shape", control: "select", options: CARD_IMAGE_SHAPE },
       { key: "fullExcerpt", label: "Show the whole excerpt", control: "switch" },
       {
         key: "recipes", label: "Recipes", control: "list", addLabel: "Add recipe",
@@ -391,8 +370,6 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       bio: "A passionate food blogger sharing delicious recipes and culinary adventures.",
       image: "",
       layout: "responsive",
-      imageSize: "md",
-      imageShape: "circle",
       alignment: "left",
       socialLinks: [],
     },
@@ -402,12 +379,6 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       { key: "image", label: "Image", control: "image" },
       { key: "layout", label: "Photo position", control: "select", options: [
         { label: "Beside the text", value: "horizontal" }, { label: "Above the text", value: "vertical" }, { label: "Automatic (above on phones)", value: "responsive" },
-      ] },
-      { key: "imageSize", label: "Image size", control: "select", options: [
-        { label: "Small", value: "sm" }, { label: "Medium", value: "md" }, { label: "Large", value: "lg" }, { label: "XL", value: "xl" },
-      ] },
-      { key: "imageShape", label: "Image shape", control: "select", options: [
-        { label: "Circle", value: "circle" }, { label: "Rounded", value: "rounded" }, { label: "Square", value: "square" },
       ] },
       { key: "alignment", label: "Alignment", control: "select", options: ALIGN },
       {
@@ -598,7 +569,6 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       showByline: false,
       showMeta: false,
       imagePosition: "left",
-      imageShape: "default",
       recipes: [
         { title: "Delicious Recipe", excerpt: "This is a wonderful recipe that everyone will love.", image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400", category: "Main Dishes", date: "2026-01-18" },
         { title: "Quick & Easy Meal", excerpt: "A fast and simple recipe for busy weeknights.", image: "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=400", category: "Quick Meals", date: "2026-01-17" },
@@ -614,7 +584,6 @@ export const COMPONENT_SCHEMA: Record<ComponentType, ComponentSchemaEntry> = {
       { key: "showDate", label: "Show date", control: "switch" },
       { key: "showByline", label: "Show \"Written by\"", control: "switch" },
       { key: "showMeta", label: "Show times and servings", control: "switch" },
-      { key: "imageShape", label: "Image shape", control: "select", options: CARD_IMAGE_SHAPE },
       {
         key: "recipes", label: "Recipes", control: "list", addLabel: "Add recipe",
         newItem: () => ({ title: "New recipe", excerpt: "", image: "", category: "", prepTime: "", cookTime: "", servings: "", date: "", link: "" }),

@@ -64,7 +64,7 @@ const MaybeLink = ({
     ) : (
         <span className={className}>{children}</span>
     );
-import { blockAttrs } from "./style";
+import { blockAttrs, LAYOUT } from "./style";
 import { PublicComments } from "./PublicComments";
 import { NewsletterForm } from "./NewsletterForm";
 import { ContactForm } from "./ContactForm";
@@ -177,7 +177,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 return (
                     <div
                         {...root}
-                        className={cn("relative py-12 px-4 md:py-16 bg-background bg-gradient-to-b from-primary/10 to-background", heroAlignClass)}
+                        className={cn("relative py-12 px-4 md:py-16 bg-background bg-gradient-to-b from-primary/10 to-background", LAYOUT.hero, heroAlignClass)}
                     >
                         {!!props.backgroundImage && (
                             <>
@@ -236,7 +236,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 
                 return (
                     <div {...root} className="p-4">
-                        <div data-bf-part="text" className="prose bf-prose max-w-none">
+                        <div data-bf-part="text" className={cn("prose bf-prose max-w-none", LAYOUT.textImages)}>
                             <div dangerouslySetInnerHTML={{ __html: sanitizeContent((props.content as string) || '<p>Start writing your content here...</p>') }} />
                         </div>
                     </div>
@@ -257,12 +257,9 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                             src={props.src as string}
                             alt={(props.alt as string) || (props.caption as string) || ''}
                             className={cn(
-                                "h-auto inline-block w-full",
-                                (props.fullWidthOnMobile as boolean) === true ? "sm:rounded-lg" : "rounded-lg",
-                                (props.size === 'small') && "max-w-xs",
-                                (!props.size || props.size === 'medium') && "max-w-md",
-                                props.size === 'large' && "max-w-2xl",
-                                (props.fullWidthOnMobile as boolean) === true && "max-sm:max-w-none"
+                                "inline-block",
+                                LAYOUT.imageBlock,
+                                (props.fullWidthOnMobile as boolean) === true ? "sm:rounded-lg max-sm:w-full max-sm:max-w-none" : "rounded-lg"
                             )}
                         />
                         {!!props.caption && (
@@ -275,16 +272,10 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
 
             case 'image-gallery': {
                 const galleryImages = (props.images as { src: string; alt: string; category: string }[]) || [];
-                const columns = (props.columns as number) || 4;
                 return (
-                    <div {...root} className={cn(
-                        "grid gap-4 p-4",
-                        columns === 2 && "grid-cols-2",
-                        columns === 3 && "grid-cols-2 md:grid-cols-3",
-                        columns === 4 && "grid-cols-2 md:grid-cols-4"
-                    )}>
+                    <div {...root} className={LAYOUT.gallery}>
                         {galleryImages.filter((img) => !!img.src).map((img, i) => (
-                            <div key={i} data-bf-part="image" className="relative group overflow-hidden rounded-lg aspect-square">
+                            <div key={i} data-bf-part="image" className={cn("relative group overflow-hidden rounded-lg", LAYOUT.galleryTile)}>
                                 <img src={img.src} alt={img.alt || img.category || ''} loading="lazy" className="w-full h-full object-cover transition-transform group-hover:scale-105" />
                                 {(props.showOverlay as boolean) !== false && !!img.category && (
                                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex items-end p-4">
@@ -299,23 +290,17 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
 
             case 'category-cards': {
                 const categories = (props.categories as { name: string; image: string; link: string; description?: string }[]) || [];
-                const catColumns = (props.columns as number) || 3;
-                const stacked = catColumns === 1;
+                const stacked = props.labelStyle === 'corner';
                 return (
-                    <div {...root} className={cn(
-                        stacked ? "flex flex-col gap-3 p-4" : "grid gap-3 sm:gap-4 p-4",
-                        catColumns === 2 && "grid-cols-2",
-                        catColumns === 3 && "grid-cols-2 md:grid-cols-3",
-                        catColumns === 4 && "grid-cols-2 md:grid-cols-4"
-                    )}>
+                    <div {...root} className={LAYOUT.categoryGrid}>
                         {stacked && categories.map((cat, i) => (
-                            <a key={i} data-bf-part="card" href={cat.link} className="relative group overflow-hidden rounded-lg aspect-square">
+                            <a key={i} data-bf-part="card" href={cat.link} className={cn("relative group overflow-hidden rounded-lg", LAYOUT.galleryTile)}>
                                 <SafeImage src={cat.image} alt={cat.name} className="w-full h-full object-cover transition-transform group-hover:scale-105" />
                                 <span data-bf-part="title" className="absolute left-4 bottom-4 text-white text-sm font-medium font-ui uppercase tracking-[0.16em] break-words max-w-[85%]">{cat.name}</span>
                             </a>
                         ))}
                         {!stacked && categories.map((cat, i) => (
-                            <a key={i} data-bf-part="card" href={cat.link} className="relative group overflow-hidden rounded-lg aspect-[4/3]">
+                            <a key={i} data-bf-part="card" href={cat.link} className={cn("relative group overflow-hidden rounded-lg", LAYOUT.categoryTile)}>
                                 <SafeImage src={cat.image} alt={cat.name} className="w-full h-full object-cover transition-transform group-hover:scale-105" />
                                 <div className="absolute inset-0 bg-black/40 flex flex-col items-center justify-center text-center p-3">
                                     <span data-bf-part="title" className="text-white text-base sm:text-lg font-medium uppercase tracking-wider break-words max-w-full">{cat.name}</span>
@@ -348,7 +333,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                         </div>
                         {showAbout && (
                             <div className="text-center">
-                                <div data-bf-part="image" className="w-24 h-24 rounded-full bg-muted mx-auto mb-3 overflow-hidden">
+                                <div data-bf-part="image" className={cn("bg-muted mx-auto mb-3 overflow-hidden", LAYOUT.sidebarPhoto)}>
                                     {props.aboutImage ? (
                                         <img src={props.aboutImage as string} alt={(props.aboutTitle as string) || 'About'} className="w-full h-full object-cover" />
                                     ) : (
@@ -371,7 +356,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                     <div {...root} className="p-6 sm:p-8 md:p-12 text-center bg-primary text-primary-foreground">
                         <div className="max-w-xl mx-auto">
                             {(props.showImage as boolean) && props.image ? (
-                                <img data-bf-part="image" src={props.image as string} alt="" className="w-full max-w-xs aspect-[4/3] object-cover rounded-lg mx-auto mb-4" />
+                                <img data-bf-part="image" src={props.image as string} alt="" className={cn("object-cover rounded-lg mx-auto mb-4", LAYOUT.newsletterImage)} />
                             ) : null}
                             <h3 data-bf-part="title" className={cn("text-2xl sm:text-3xl font-light font-heading", (props.showSubtitle as boolean) !== false ? "mb-2" : "mb-6")}>
                                 {(props.title as string) || t(dataContext?.i18n, 'newsletterTitle')}
@@ -411,8 +396,6 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
 
             case 'author-bio': {
                 const authorLayout = (props.layout as string) || 'responsive';
-                const authorImageSize = (props.imageSize as string) || 'md';
-                const authorImageShape = (props.imageShape as string) || 'circle';
                 const authorAlignment = (props.alignment as string) || 'left';
                 
                 
@@ -424,11 +407,6 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 
                 const authorSocialLinks = (props.socialLinks as { platform: string; url: string }[]) || [];
 
-                const imageSizeClasses: Record<string, string> = { 'sm': 'w-16 h-16', 'md': 'w-20 h-20', 'lg': 'w-28 h-28', 'xl': 'w-36 h-36' };
-                const imageShapeClasses: Record<string, string> = { 'circle': 'rounded-full', 'rounded': 'rounded-lg', 'square': 'rounded-none' };
-                
-                
-                
                 const alignmentClasses: Record<string, string> = {
                     'left': 'text-left items-start',
                     'center': 'text-center items-center',
@@ -446,8 +424,7 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                         className={cn('flex gap-4 rounded-lg p-6 bg-muted', layoutClasses[authorLayout], alignmentClasses[authorAlignment])}
                     >
                         <div data-bf-part="image" className={cn(
-                            imageSizeClasses[authorImageSize],
-                            imageShapeClasses[authorImageShape],
+                            LAYOUT.authorPhoto,
                             'bg-card overflow-hidden flex-shrink-0',
                             authorLayout === 'vertical' && authorAlignment === 'center' && 'mx-auto',
                             authorLayout === 'vertical' && authorAlignment === 'right' && 'ml-auto',
@@ -547,22 +524,14 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
 
             case 'recipe-grid': {
                 const recipes = (props.recipes as RecipeItem[]) || [];
-                const recipeColumns = (props.columns as number) || 3;
-                const gridSquare = props.imageShape === 'square';
                 const gridFullExcerpt = (props.fullExcerpt as boolean) === true;
                 return (
-                    <div {...root} className={cn(
-                        "grid gap-4 sm:gap-6 p-4",
-                        recipeColumns === 1 && "grid-cols-1 max-w-sm",
-                        recipeColumns === 2 && "grid-cols-1 sm:grid-cols-2",
-                        recipeColumns === 3 && "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
-                        recipeColumns === 4 && "grid-cols-2 md:grid-cols-4"
-                    )}>
+                    <div {...root} className={LAYOUT.recipeGrid}>
                         {recipes.map((rec, i) => (
                             <article key={i} data-bf-part="card" className="rounded-lg overflow-hidden bg-card border border-border">
                                 {(props.showImage as boolean) !== false && (
                                     <MaybeLink href={rec.link} className="block">
-                                        <SafeImage src={rec.image} alt={rec.title} className={cn("w-full object-cover", gridSquare ? "aspect-square" : "aspect-[4/3]")} />
+                                        <SafeImage src={rec.image} alt={rec.title} className={LAYOUT.recipeImage} />
                                     </MaybeLink>
                                 )}
                                 <div className="p-3 sm:p-4 space-y-2">
@@ -595,12 +564,12 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                         <h4 data-bf-part="title" className="font-semibold text-foreground uppercase tracking-wide text-sm mb-4">
                             {(props.title as string) || 'Popular Recipes'}
                         </h4>
-                        <ul className="space-y-3">
+                        <ul className={LAYOUT.popularList}>
                             {popularRecipes.slice(0, maxItems).map((rec, i) => (
                                 <li key={i}>
                                     <MaybeLink href={rec.link} className="flex items-center gap-3 group py-1 min-h-[48px]">
                                         {showThumbnails && (
-                                            <span data-bf-part="image" className="block w-12 h-12 rounded overflow-hidden flex-shrink-0"><SafeImage src={rec.image} alt={rec.title} className="w-full h-full object-cover" /></span>
+                                            <span data-bf-part="image" className={LAYOUT.thumbnail}><SafeImage src={rec.image} alt={rec.title} className="w-full h-full object-cover" /></span>
                                         )}
                                         <span data-bf-part="link" className="text-sm text-muted-foreground group-hover:text-foreground transition-colors break-words min-w-0">{rec.title}</span>
                                     </MaybeLink>
@@ -699,10 +668,9 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                 const showRecipeCategory = (props.showCategory as boolean) !== false;
                 const showRecipeDate = (props.showDate as boolean) === true;
                 const imagePos = (props.imagePosition as string) || 'left';
-                const listSquare = props.imageShape === 'square';
 
                 return (
-                    <div {...root} className="space-y-8 p-4">
+                    <div {...root} className={LAYOUT.list}>
                         {recipeListRecipes.map((recipe, i) => (
                             <article
                                 key={i}
@@ -715,8 +683,8 @@ export const ComponentPreview = ({ component, pageId, entryId, dataContext }: Co
                                 {showRecipeImage && (
                                     <div data-bf-part="image" className={cn(
                                         "flex-shrink-0 overflow-hidden rounded-lg",
-                                        imagePos === 'left' && (listSquare ? "w-full aspect-square sm:w-48 sm:h-48" : "w-full h-56 sm:w-48 sm:h-48"),
-                                        imagePos === 'top' && (listSquare ? "w-full aspect-square" : "w-full aspect-[4/3]")
+                                        imagePos === 'left' && LAYOUT.listImageLeft,
+                                        imagePos === 'top' && LAYOUT.listImageTop
                                     )}>
                                         <MaybeLink href={recipe.link} className="block w-full h-full">
                                             <SafeImage src={recipe.image} alt={recipe.title} className="w-full h-full object-cover hover:scale-105 transition-transform duration-300" />

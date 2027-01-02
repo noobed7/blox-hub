@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Menu, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { safeHref } from "@/lib/links";
+import { LAYOUT } from "@style";
 
 /**
  * Builder copy of backend/src/render/PublicHeader.tsx: same markup and classes,
@@ -20,7 +21,6 @@ export const HeaderPreview = ({ props, root }: { props: Record<string, unknown>;
   const navItems = (props.navItems as { label: string; link: string }[]) || [];
   const hasMenu = showMenu && navItems.length > 0;
   const reserveSides = titleAlign === "center";
-  const logoSizes: Record<string, string> = { sm: "h-6", md: "h-8", lg: "h-10", xl: "h-12" };
   const alignClasses: Record<string, string> = { left: "justify-start", center: "justify-center", right: "justify-end" };
   const scope = { "data-bf-type": root["data-bf-type"], "data-bf-id": root["data-bf-id"], className: "contents" };
 
@@ -43,7 +43,7 @@ export const HeaderPreview = ({ props, root }: { props: Record<string, unknown>;
         <div className={`flex flex-1 items-center gap-3 min-w-0 px-2 ${alignClasses[titleAlign]}`}>
           {!!props.logo && (
             <a href={titleLink} onClick={(e) => e.preventDefault()} className="flex flex-shrink-0 items-center" aria-label={(props.title as string) || "Logo"}>
-              <img src={props.logo as string} alt={(props.title as string) || "Logo"} className={`${logoSizes[(props.logoSize as string) || "md"]} w-auto object-contain flex-shrink-0`} />
+              <img src={props.logo as string} alt={(props.title as string) || "Logo"} className={cn(LAYOUT.logo, "w-auto object-contain flex-shrink-0")} />
             </a>
           )}
           {!!props.title && (

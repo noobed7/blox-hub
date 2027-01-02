@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Minus, Plus, RotateCcw } from "lucide-react";
 import {
   COLOR_TOKENS, ENUM_PROPS, NUMBER_PROPS, themeCssVars,
@@ -11,16 +12,31 @@ export const PROP_LABELS: Record<StyleProp, string> = {
   textDecoration: "Underline", color: "Text colour", background: "Background", borderColor: "Border colour",
   borderWidth: "Border thickness", borderStyle: "Border line", radius: "Round corners", shadow: "Shadow",
   paddingX: "Inner space, sides", paddingY: "Inner space, top and bottom", marginY: "Space above and below",
-  maxWidth: "Widest it gets", boxAlign: "Position", size: "Size",
+  maxWidth: "Widest it gets", boxAlign: "Position", size: "Size", photoShape: "Photo shape",
+  blockWidth: "Block width", blockWidthPhone: "Block width", itemWidth: "Picture or card width", itemWidthPhone: "Picture or card width",
+  imageWidth: "Picture width", imageWidthPhone: "Picture width", imageHeight: "Picture height", imageHeightPhone: "Picture height",
+  gap: "Space between", gapPhone: "Space between", perRow: "Per row", perRowPhone: "Per row", ratio: "Picture shape (width to height)",
 };
 
 export const PROP_GROUPS: { label: string; props: StyleProp[] }[] = [
   { label: "Text", props: ["fontSize", "fontFamily", "fontWeight", "textAlign", "lineHeight", "letterSpacing", "textTransform", "fontStyle", "textDecoration"] },
   { label: "Colour", props: ["color", "background", "borderColor"] },
-  { label: "Box", props: ["size", "paddingY", "paddingX", "marginY", "maxWidth", "boxAlign", "radius", "borderWidth", "borderStyle", "shadow"] },
+  { label: "Box", props: ["size", "paddingY", "paddingX", "marginY", "boxAlign", "radius", "borderWidth", "borderStyle", "shadow"] },
 ];
 
+const PERCENT: [number, string][] = [[50, "Half"], [75, "3/4"], [100, "Full"]];
+const HEIGHTS: [number, string][] = [[160, "S"], [240, "M"], [360, "L"], [480, "XL"]];
+const GAPS: [number, string][] = [[0, "None"], [8, "S"], [16, "M"], [32, "L"]];
+const PER_ROW: [number, string][] = [[1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"], [6, "6"]];
+const ITEM: [number, string][] = [[160, "S"], [280, "M"], [420, "L"], [640, "XL"]];
+
 const PRESETS: Record<NumberProp, [number, string][]> = {
+  blockWidth: [[50, "Narrow"], [70, "Normal"], [85, "Wide"], [100, "Full"]],
+  blockWidthPhone: [[60, "Narrow"], [80, "Normal"], [90, "Wide"], [100, "Full"]],
+  itemWidth: ITEM, itemWidthPhone: ITEM, imageWidth: PERCENT, imageWidthPhone: PERCENT,
+  imageHeight: HEIGHTS, imageHeightPhone: HEIGHTS, gap: GAPS, gapPhone: GAPS,
+  perRow: PER_ROW, perRowPhone: PER_ROW.slice(0, 3),
+  ratio: [[1.78, "Wide"], [1.33, "Landscape"], [1, "Square"], [0.75, "Tall"]],
   fontSize: [[14, "S"], [16, "M"], [18, "L"], [22, "XL"], [28, "2XL"], [36, "3XL"]],
   fontWeight: [[300, "Light"], [400, "Normal"], [600, "Semi"], [700, "Bold"]],
   lineHeight: [[1.2, "Tight"], [1.5, "Normal"], [1.8, "Airy"]],
@@ -36,6 +52,8 @@ const PRESETS: Record<NumberProp, [number, string][]> = {
 
 /** Where the stepper starts when nothing is set and the canvas cannot tell. */
 const START: Record<NumberProp, number> = {
+  blockWidth: 100, blockWidthPhone: 100, itemWidth: 280, itemWidthPhone: 200, imageWidth: 100, imageWidthPhone: 100,
+  imageHeight: 240, imageHeightPhone: 200, gap: 16, gapPhone: 12, perRow: 3, perRowPhone: 2, ratio: 1.35,
   fontSize: 16, fontWeight: 400, lineHeight: 1.5, letterSpacing: 0, paddingX: 16, paddingY: 16,
   marginY: 0, borderWidth: 0, radius: 8, maxWidth: 960, size: 20,
 };
@@ -52,7 +70,7 @@ const TOKEN_LABELS: Record<string, string> = {
   card: "Card", border: "Border", transparent: "Clear",
 };
 
-const chip = (active: boolean) =>
+export const chip = (active: boolean) =>
   cn(
     "min-h-11 min-w-11 rounded-md border px-3 text-sm",
     active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground"
@@ -69,25 +87,73 @@ interface StyleControlProps {
   note?: string;
 }
 
-const NumberControl = ({ prop, value, onChange, current }: StyleControlProps & { prop: NumberProp }) => {
+/** A number typed by hand; it is kept within the allowed range when done. */
+const TypedNumber = ({ label, value, unit, onCommit }: { label: string; value: number | undefined; unit: string; onCommit: (n: number | undefined) => void }) => {
+  const [typed, setTyped] = useState<string | null>(null);
+  const commit = () => {
+    if (typed === null) return;
+    const n = Number(typed.replace(",", "."));
+    setTyped(null);
+    if (typed.trim() === "") onCommit(undefined);
+    else if (Number.isFinite(n)) onCommit(n);
+  };
+  return (
+    <label className="flex shrink-0 items-center gap-1 text-sm">
+      <input
+        type="text"
+        inputMode="decimal"
+        aria-label={`${label}, exact value`}
+        className="h-11 w-20 rounded-md border border-input bg-background px-2 text-center text-base tabular-nums"
+        placeholder="Default"
+        value={typed ?? (value === undefined ? "" : String(value))}
+        onChange={(e) => setTyped(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === "Enter" && commit()}
+      />
+      <span className="w-5 text-muted-foreground">{unit}</span>
+    </label>
+  );
+};
+
+/** Preset buttons, a slider, minus and plus, and a field for the exact value. */
+export const NumberControl = ({ prop, value, onChange, current, label, presets }: {
+  prop: NumberProp;
+  value: unknown;
+  onChange: (value: unknown) => void;
+  current?: () => number | undefined;
+  label?: string;
+  presets?: [number, string][];
+}) => {
   const { min, max, step, unit } = NUMBER_PROPS[prop];
+  const name = label ?? PROP_LABELS[prop];
   const set = (n: number) => onChange(Math.min(max, Math.max(min, Math.round(n * 100) / 100)));
-  const nudge = (direction: 1 | -1) => set((typeof value === "number" ? value : current?.() ?? START[prop]) + direction * step);
+  const number = typeof value === "number" ? value : undefined;
+  const nudge = (direction: 1 | -1) => set((number ?? current?.() ?? START[prop]) + direction * step);
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-1.5">
-        {PRESETS[prop].map(([n, label]) => (
+        {(presets ?? PRESETS[prop]).map(([n, text]) => (
           <button key={n} type="button" className={chip(value === n)} aria-pressed={value === n} onClick={() => set(n)}>
-            {label}
+            {text}
           </button>
         ))}
       </div>
-      <div className="flex items-center gap-2">
-        <button type="button" className={chip(false)} aria-label={`Decrease ${PROP_LABELS[prop]}`} onClick={() => nudge(-1)}>
+      <input
+        type="range"
+        aria-label={name}
+        className="h-11 w-full cursor-pointer accent-primary"
+        min={min}
+        max={max}
+        step={step}
+        value={number ?? START[prop]}
+        onChange={(e) => set(Number(e.target.value))}
+      />
+      <div className="flex items-center justify-center gap-2">
+        <button type="button" className={chip(false)} aria-label={`Decrease ${name}`} onClick={() => nudge(-1)}>
           <Minus className="mx-auto h-4 w-4" />
         </button>
-        <span className="min-w-16 text-center text-sm tabular-nums">{typeof value === "number" ? `${value}${unit}` : "Default"}</span>
-        <button type="button" className={chip(false)} aria-label={`Increase ${PROP_LABELS[prop]}`} onClick={() => nudge(1)}>
+        <TypedNumber label={name} value={number} unit={unit} onCommit={(n) => (n === undefined ? onChange(undefined) : set(n))} />
+        <button type="button" className={chip(false)} aria-label={`Increase ${name}`} onClick={() => nudge(1)}>
           <Plus className="mx-auto h-4 w-4" />
         </button>
       </div>

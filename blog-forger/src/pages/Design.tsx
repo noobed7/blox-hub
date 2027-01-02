@@ -3,7 +3,7 @@ import { Check, Loader2, RotateCcw, Save } from "lucide-react";
 import { toast } from "sonner";
 import {
   BASE_COLOR_KEYS, BODY_WEIGHTS, BLOG_PARTS, EXTRA_COLOR_KEYS, FONT_OPTIONS, blockParts,
-  compileStyles, hexToHsl, hslToHex, pageStyle, resolveTheme, themeCssVars, themes,
+  collectStyledBlocks, compileStyles, hexToHsl, hslToHex, pageStyle, resolveTheme, themeCssVars, themes,
   type ColorKey, type Design, type PartName,
 } from "@style";
 import { AdminLayout } from "@/components/layout/AdminLayout";
@@ -34,7 +34,7 @@ const SAMPLE_IMAGE =
 const SAMPLES: [BlogComponent["type"], Record<string, unknown>][] = [
   ["page-header", { title: "Page title", description: "A line of introduction under the title." }],
   ["category-tags", { tags: [{ label: "First tag", link: "#" }, { label: "Second tag", link: "#" }] }],
-  ["recipe-grid", { columns: 2, showDate: true, recipes: [
+  ["recipe-grid", { styles: { root: { base: { perRow: 2 } } }, showDate: true, recipes: [
     { title: "A post title", excerpt: "A short summary of the post.", category: "Category", date: "1 January", image: SAMPLE_IMAGE },
     { title: "Another post title", excerpt: "A short summary of the post.", category: "Category", date: "2 January", image: SAMPLE_IMAGE },
   ] }],
@@ -308,7 +308,7 @@ const Design = () => {
           <div className="space-y-2 xl:sticky xl:top-4 xl:self-start">
             <h2 className="text-sm font-semibold">Example</h2>
             <div className="pointer-events-none overflow-hidden rounded-lg border border-border" style={pageStyle(design)}>
-              <style>{compileStyles(design, [], screen === "wide" ? "wide" : "phone")}</style>
+              <style>{compileStyles(design, collectStyledBlocks(samples), screen === "wide" ? "wide" : "phone")}</style>
               {samples.map((component) => (
                 <ComponentPreview key={component.id} component={component} isSelected={false} />
               ))}

@@ -6,6 +6,7 @@ import { cn } from "./cn";
 import { SearchResults, useSiteSearch } from "./useSiteSearch";
 import { t, type PublicI18n } from "./i18n";
 import { safeHref } from "./links";
+import { LAYOUT } from "./style/layout";
 
 interface PublicHeaderProps {
     props: Record<string, unknown>;
@@ -46,7 +47,6 @@ export const PublicHeader = ({ props, i18n, root }: PublicHeaderProps) => {
     const titleWrap = (props.titleWrap as boolean) === true;
     // Where the logo and title link to; unset or unsafe values mean the home page.
     const titleLink = safeHref(props.titleLink);
-    const logoSize = (props.logoSize as string) || 'md';
     const showMenu = (props.showMenu as boolean) ?? true;
     const showSearch = (props.showSearch as boolean) ?? true;
     const sticky = (props.sticky as boolean) ?? false;
@@ -54,13 +54,6 @@ export const PublicHeader = ({ props, i18n, root }: PublicHeaderProps) => {
     const hasMenu = showMenu && navItems.length > 0;
     // Keep equal-width side slots when the title is centred so it stays centred.
     const reserveSides = titleAlign === 'center';
-
-    const logoSizes: Record<string, string> = {
-        'sm': 'h-6',
-        'md': 'h-8',
-        'lg': 'h-10',
-        'xl': 'h-12',
-    };
 
     const alignClasses: Record<string, string> = {
         'left': 'justify-start',
@@ -99,7 +92,7 @@ export const PublicHeader = ({ props, i18n, root }: PublicHeaderProps) => {
                             <img
                                 src={props.logo as string}
                                 alt={(props.title as string) || 'Logo'}
-                                className={`${logoSizes[logoSize]} w-auto object-contain flex-shrink-0`}
+                                className={cn(LAYOUT.logo, "w-auto object-contain flex-shrink-0")}
                             />
                         </a>
                     )}

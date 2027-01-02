@@ -197,7 +197,7 @@ export const archiveLayout = (siteTitle: string, styled?: StyledBlocks): BlogCom
                     "grid",
                     "recipe-grid",
                     {
-                        columns: 2,
+                        styles: { root: { base: { perRow: 2 } } },
                         showCategory: true,
                         showExcerpt: true,
                         showMeta: false,
@@ -261,7 +261,7 @@ export const entryLayout = (siteTitle: string, styled?: StyledBlocks): BlogCompo
                     {
                         src: "",
                         alt: "",
-                        size: "large",
+                        styles: { root: { base: { itemWidth: 672 } } },
                         alignment: "center",
                         binding: { mode: "field", fields: { src: "image" } },
                     },
@@ -324,7 +324,6 @@ export const homeLayout = (siteTitle: string): BlogComponent[] =>
             "grid",
             "recipe-grid",
             {
-                columns: 3,
                 showCategory: true,
                 showExcerpt: true,
                 showMeta: false,

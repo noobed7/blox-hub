@@ -4,6 +4,7 @@ import type { Recipe } from "@/types/recipe";
 import { formatMinutes, resolveVideo, safeImageUrl, safeLinkUrl, totalMinutes } from "@/lib/recipe-format";
 import { t, type PublicI18n, type StringKey } from "./i18n";
 import { cn } from "./cn";
+import { LAYOUT } from "./style/layout";
 import { RecipeText } from "./RecipeText";
 
 interface Props {
@@ -78,7 +79,7 @@ const Steps = ({ groups, title }: { groups: Recipe["stepGroups"]; title: string 
                                     </span>
                                     <div className="min-w-0 flex-1 pt-1">
                                         {s.text && <p data-bf-part="text" className="m-0 whitespace-pre-line leading-relaxed text-foreground/85"><RecipeText text={s.text} /></p>}
-                                        {img && <img data-bf-part="image" src={img} alt="" loading="lazy" className="mt-3 h-auto w-full rounded-lg" />}
+                                        {img && <img data-bf-part="image" src={img} alt="" loading="lazy" className={cn("mt-3", LAYOUT.recipeStepImage)} />}
                                     </div>
                                 </li>
                             );
@@ -94,9 +95,9 @@ const Photos = ({ urls }: { urls: string[] }) => {
     const safe = urls.map(safeImageUrl).filter(Boolean);
     if (!safe.length) return null;
     return (
-        <section className={cn("mb-8 grid gap-3", safe.length > 1 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1")}>
+        <section className={cn("mb-8", safe.length > 1 ? LAYOUT.recipePhotos : LAYOUT.recipePhoto)}>
             {safe.map((src, i) => (
-                <img data-bf-part="image" key={i} src={src} alt="" loading="lazy" className="h-auto w-full rounded-lg" />
+                <img data-bf-part="image" key={i} src={src} alt="" loading="lazy" className={LAYOUT.recipePhotoImage} />
             ))}
         </section>
     );
@@ -169,7 +170,7 @@ export const RecipeDetails = ({
                 <section className="mb-8">
                     <Heading>{t(i18n, "recipeVideo")}</Heading>
                     {video.kind === "embed" ? (
-                        <div className="relative w-full overflow-hidden rounded-lg" style={{ aspectRatio: "16 / 9" }}>
+                        <div className={cn("relative overflow-hidden rounded-lg", LAYOUT.recipeVideo)}style={{ aspectRatio: "16 / 9" }}>
                             <iframe
                                 src={video.src}
                                 title={t(i18n, "recipeVideo")}

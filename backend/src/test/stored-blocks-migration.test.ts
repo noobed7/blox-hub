@@ -101,11 +101,11 @@ test("blog posts and recipe card blocks become lists and grids without losing co
     const columns = out[1].props as { leftContent: ReturnType<typeof c>[]; rightContent: ReturnType<typeof c>[] };
     assert.equal(columns.leftContent[0].type, "recipe-grid");
     assert.deepEqual(columns.leftContent[0].props, {
-        showImage: false, fullExcerpt: true, binding: { mode: "query", query: { limit: 3 } }, showDate: true, columns: 2,
+        showImage: false, fullExcerpt: true, binding: { mode: "query", query: { limit: 3 } }, showDate: true, styles: { root: { base: { perRow: 2 } } },
     });
-    const card = columns.rightContent[0].props as { recipes: Record<string, string>[]; binding: unknown; columns: number; showMeta: boolean };
+    const card = columns.rightContent[0].props as { recipes: Record<string, string>[]; binding: unknown; styles: unknown; showMeta: boolean };
     assert.equal(columns.rightContent[0].type, "recipe-grid");
-    assert.equal(card.columns, 1);
+    assert.deepEqual(card.styles, { root: { base: { perRow: 1, itemWidth: 352 } } });
     assert.equal(card.showMeta, false);
     assert.equal(card.recipes.length, 1);
     assert.equal(card.recipes[0].title, "Soup");

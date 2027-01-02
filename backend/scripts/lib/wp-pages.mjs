@@ -119,7 +119,7 @@ export const buildPageComponents = ({ kind, page, media, frame = [] }) => {
 
   if (kind === "about") {
     if (media?.src) {
-      push("cover", "image-block", { src: media.src, alt: media.alt || title, caption: "", size: "large", alignment: "center" });
+      push("cover", "image-block", { src: media.src, alt: media.alt || title, caption: "", styles: { root: { base: { itemWidth: 672 } } }, alignment: "center" });
     }
     if (hasVisibleText(page.html)) push("text", "text-block", { content: page.html });
   }
@@ -159,7 +159,7 @@ const escapeHtml = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace
 export const buildRecipesIntro = ({ page, media }) => {
   const out = [];
   if (media?.src) {
-    out.push({ id: RECIPES_COVER_ID, type: "image-block", order: 0, props: { src: media.src, alt: media.alt || page.title, caption: "", size: "large", alignment: "center", hideOnCategory: true } });
+    out.push({ id: RECIPES_COVER_ID, type: "image-block", order: 0, props: { src: media.src, alt: media.alt || page.title, caption: "", styles: { root: { base: { itemWidth: 672 } } }, alignment: "center", hideOnCategory: true } });
   }
   if (hasVisibleText(page.html)) {
     const heading = page.title ? `<h2>${escapeHtml(page.title)}</h2>` : "";
