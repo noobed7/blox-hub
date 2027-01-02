@@ -36,6 +36,11 @@ import { pagesLabel } from "./sharedBlocks";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 
+/** What is being dragged out of the palette: a new block, or a shared one. */
+export type PaletteDragData =
+  | { isNew: true; type: ComponentType; shared?: undefined }
+  | { isNew: true; type: ComponentType; shared: BlogComponent };
+
 interface ComponentItemProps {
   type: ComponentType;
   label: string;
@@ -43,18 +48,23 @@ interface ComponentItemProps {
   description: string;
 }
 
-const DraggableComponent = ({
-  type,
-  label,
-  icon,
-  description,
+/** A palette entry: tap to add, or (on computers) drag onto the page or a column. */
+const PaletteItem = ({
+  dragId,
+  data,
   onAdd,
   canDrag,
-}: ComponentItemProps & { onAdd?: (type: ComponentType) => void; canDrag: boolean }) => {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
-    id: `palette-${type}`,
-    data: { type, isNew: true },
-  });
+  className,
+  children,
+}: {
+  dragId: string;
+  data: PaletteDragData;
+  onAdd: () => void;
+  canDrag: boolean;
+  className: string;
+  children: React.ReactNode;
+}) => {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: dragId, data });
 
   // Note: we intentionally do NOT apply the drag transform to the source item.
   // The moving preview is rendered via <DragOverlay> in BlogBuilder, which keeps
@@ -68,27 +78,22 @@ const DraggableComponent = ({
       {...(canDrag ? listeners : {})}
       {...attributes}
       role="button"
-      onClick={() => onAdd?.(type)}
+      onClick={onAdd}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          onAdd?.(type);
+          onAdd();
         }
       }}
       className={cn(
-        "flex items-center gap-3 p-3 min-h-14 rounded-lg border border-border/50 bg-card",
-        "hover:border-primary/50 hover:bg-accent/50 active:bg-accent transition-colors",
+        "flex items-center gap-3 p-3 min-h-14 rounded-lg border bg-card",
+        "hover:bg-accent/50 active:bg-accent transition-colors",
         canDrag ? "cursor-grab" : "cursor-pointer",
-        isDragging && "opacity-40"
+        isDragging && "opacity-40",
+        className
       )}
     >
-      <div className="p-2 rounded-md bg-primary/10 text-primary">
-        {icon}
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-foreground truncate">{label}</p>
-        <p className="text-xs text-muted-foreground truncate">{description}</p>
-      </div>
+      {children}
     </div>
   );
 };
@@ -172,24 +177,19 @@ export const ComponentPalette = ({ searchQuery, onAdd, onAddShared }: ComponentP
             <Link2 className="h-4 w-4" /> Shared blocks
           </p>
           <p className="px-1 text-xs text-violet-900/80 dark:text-violet-100/80">
-            Tap to add a linked copy. Editing it later changes every page that uses it.
+            {canDrag ? "Click or drag" : "Tap"} to add a linked copy. Editing it later changes every page that uses it.
           </p>
           {sharedMatches.map((b) => {
             const meta = componentMetaByType.get(b.type);
+            const block: BlogComponent = { id: `shared-${b.id}`, type: b.type, props: b.props, order: 0, sharedId: b.id };
             return (
-              <button
+              <PaletteItem
                 key={b.id}
-                type="button"
-                onClick={() =>
-                  onAddShared?.({
-                    id: `shared-${b.id}`,
-                    type: b.type,
-                    props: b.props,
-                    order: 0,
-                    sharedId: b.id,
-                  })
-                }
-                className="flex min-h-14 w-full items-center gap-3 rounded-lg border border-violet-500 bg-card p-3 text-left hover:bg-accent/50 active:bg-accent"
+                dragId={`palette-shared-${b.id}`}
+                data={{ isNew: true, type: b.type, shared: block }}
+                onAdd={() => onAddShared?.(block)}
+                canDrag={canDrag}
+                className="border-violet-500"
               >
                 <span className="rounded-md bg-violet-600 p-2 text-white">
                   <Link2 className="h-4 w-4" />
@@ -200,13 +200,26 @@ export const ComponentPalette = ({ searchQuery, onAdd, onAddShared }: ComponentP
                     {meta?.label ?? b.type} · on {pagesLabel(b.pages.length)}
                   </span>
                 </span>
-              </button>
+              </PaletteItem>
             );
           })}
         </div>
       )}
-      {filteredComponents.map((component) => (
-        <DraggableComponent key={component.type} {...component} onAdd={onAdd} canDrag={canDrag} />
+      {filteredComponents.map(({ type, label, icon, description }) => (
+        <PaletteItem
+          key={type}
+          dragId={`palette-${type}`}
+          data={{ isNew: true, type }}
+          onAdd={() => onAdd?.(type)}
+          canDrag={canDrag}
+          className="border-border/50 hover:border-primary/50"
+        >
+          <div className="p-2 rounded-md bg-primary/10 text-primary">{icon}</div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-medium text-foreground truncate">{label}</p>
+            <p className="text-xs text-muted-foreground truncate">{description}</p>
+          </div>
+        </PaletteItem>
       ))}
       {filteredComponents.length === 0 && sharedMatches.length === 0 && (
         <p className="text-sm text-muted-foreground text-center py-4">

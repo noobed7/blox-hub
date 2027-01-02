@@ -13,7 +13,7 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { AdminLayout } from "@/components/layout/AdminLayout";
-import { ComponentPalette, getComponentMeta } from "@/components/blog-builder/ComponentPalette";
+import { ComponentPalette, getComponentMeta, type PaletteDragData } from "@/components/blog-builder/ComponentPalette";
 import {
   SharedInfoContext,
   findInTree,
@@ -696,7 +696,9 @@ const BlogBuilder = () => {
           propsJson: stableStringify(entry.props),
         };
       }
-      return { ...c, type: entry.type, props: JSON.parse(JSON.stringify(entry.props)) };
+      // An instance already on the page may carry edits that are not saved yet.
+      const onPage = sharedInstances(components).get(entry.id);
+      return { ...c, type: entry.type, props: JSON.parse(JSON.stringify((onPage ?? entry).props)) };
     })[0];
   };
 
@@ -763,11 +765,11 @@ const BlogBuilder = () => {
   };
 
   const handleDragStart = (event: DragStartEvent) => {
-    const data = event.active.data.current;
+    const data = event.active.data.current as PaletteDragData | undefined;
     if (data?.isNew) {
-      const meta = getComponentMeta(data.type as ComponentType);
+      const meta = getComponentMeta(data.type);
       setActiveDrag({
-        label: meta?.label ?? "Component",
+        label: (data.shared && sharedInfoFor(data.shared.sharedId!)?.name) || meta?.label || "Component",
         icon: meta?.icon ?? <GripVertical className="h-4 w-4" />,
       });
       return;
@@ -807,11 +809,11 @@ const BlogBuilder = () => {
     const place = column ?? overBlock?.place ?? null;
 
     if (activeData?.isNew) {
-      const added = makeComponent(activeData.type as ComponentType);
+      const { type, shared } = activeData as PaletteDragData;
+      const added = shared ? linkToLibrary(cloneWithNewIds(shared)) : makeComponent(type);
       const index = overBlock ? overBlock.index + (dropIsAfter ? 1 : 0) : undefined;
       setComponents((prev) => insertBlock(prev, added, place, index));
-      setSelectedId(added.id);
-      setAddTarget(null);
+      finishAdd(added.id);
       return;
     }
 
