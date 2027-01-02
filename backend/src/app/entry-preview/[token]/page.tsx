@@ -6,6 +6,7 @@ import { env } from "@/lib/config";
 import { verifyPreviewToken } from "@/lib/preview-token";
 import { resolveHostClient } from "@/lib/public-page-loader";
 import { buildDataContext, loadTemplatePage } from "@/lib/public-collection-loader";
+import { settingsService } from "@/services/settingsService";
 import { collectionRepository } from "@/repository/collectionRepository";
 import { entryRepository } from "@/repository/entryRepository";
 
@@ -43,7 +44,8 @@ export default async function EntryPreviewPage({ params }: Params) {
     const { token } = await params;
     const preview = await loadPreview(token);
     if (!preview) notFound();
-    const { entry, collection } = preview;
+    const { entry, collection, clientGuid } = preview;
+    const { designDraft } = await settingsService.getSettings(clientGuid);
 
     const template = await loadTemplatePage(collection.singleTemplatePageId, true);
     if (!template) notFound();
@@ -78,7 +80,7 @@ export default async function EntryPreviewPage({ params }: Params) {
                     : " of an unpublished draft. Only you can see this. Comments are disabled."}
             </div>
             {/* No pageId/entryId: comment blocks render nothing, so commenting is off. */}
-            <PublicPage components={components} dataContext={dataContext} />
+            <PublicPage components={components} dataContext={dataContext} design={designDraft} />
         </>
     );
 }

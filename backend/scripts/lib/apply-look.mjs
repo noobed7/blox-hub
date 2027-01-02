@@ -257,6 +257,15 @@ export const buildBackup = (clientGuid, plan, now = new Date()) => ({
 export const applyPlan = async (client, clientGuid, plan) => {
   await client.query("begin");
   try {
+    // Publishing unpublished builder changes later would overwrite what is written here.
+    const pending = await client.query(
+      `select 1 from shared_blocks where client_guid = $1 and draft_props is not null
+       union all select 1 from settings where client_guid = $1 and design_draft is not null`,
+      [clientGuid]
+    );
+    if (pending.rows.length) {
+      throw new Error("This blog has unpublished style changes. Publish or discard them in the builder, then run again.");
+    }
     for (const p of plan.pages) {
       await client.query(
         "update pages set content = $3::jsonb, edited_on = now() where id = $1 and client_guid = $2",

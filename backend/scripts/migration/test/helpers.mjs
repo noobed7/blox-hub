@@ -49,6 +49,8 @@ export const makeFakeStore = ({ entries = [], categories = [], pages = [], comme
     updateCategoryDescription: replace("categories", "description"),
     updateSiteIcon: replace("settings", "siteIcon"),
     updateDesign: replace("settings", "design"),
+    updateSharedBlockDraft: replace("sharedBlocks", "draftProps"),
+    updateDesignDraft: replace("settings", "designDraft"),
     listComments: async (_t, entryId) => clone(s.comments.filter((c) => c.entryId === entryId)),
     setCommentWebsite: async (_t, id, website) => {
       const c = s.comments.find((x) => x.id === id);

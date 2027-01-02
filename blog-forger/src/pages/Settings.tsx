@@ -59,7 +59,9 @@ const Settings = () => {
   const handleSave = async () => {
     if (!form) return;
     try {
-      await updateSettings.mutateAsync(form);
+      // The look belongs to the Design screen; sending it from here could overwrite it.
+      const { design: _design, designDraft: _designDraft, ...changes } = form;
+      await updateSettings.mutateAsync(changes);
       setHasChanges(false);
       toast.success("Settings saved successfully!");
     } catch (err) {

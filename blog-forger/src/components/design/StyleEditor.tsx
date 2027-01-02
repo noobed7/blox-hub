@@ -127,7 +127,7 @@ export const StyleEditor = ({ block, onBlockStyles, design, onDesignChange, scre
       {scope !== "block" && (
         <p className="rounded-md border border-amber-500/60 bg-amber-50 p-2 text-xs text-amber-950">
           {scope === "type" ? `Changes every ${block.label} block` : `Changes "${blogPart!.label.toLowerCase()}" everywhere`} on
-          every page, as soon as you save.
+          every page, once you publish.
         </p>
       )}
 

@@ -24,6 +24,7 @@ type SettingsRow = {
     metaDescription: string | null;
     keywords: string | null;
     design?: Design | null;
+    designDraft?: Design | null;
 };
 
 /** Stored values reach CSS, so anything that no longer validates is dropped rather than rendered. */
@@ -55,6 +56,7 @@ export const toSettingsResponse = (settings: SettingsRow): SettingsResponse => (
     metaDescription: settings.metaDescription,
     keywords: settings.keywords,
     design: safeDesign(settings.design),
+    designDraft: safeDesign(settings.designDraft),
 });
 
 export const toPublicSettingsResponse = (settings: SettingsRow): PublicSettingsResponse => ({

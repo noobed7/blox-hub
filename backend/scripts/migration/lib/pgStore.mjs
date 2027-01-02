@@ -51,9 +51,9 @@ export const createPgStore = (client) => {
       ]),
     listCategories: (tenant) =>
       q(`select id, image, description from categories where client_guid = $1 order by id`, [tenant]),
-    listSharedBlocks: (tenant) => q(`select id, props from shared_blocks where client_guid = $1 order by id`, [tenant]),
+    listSharedBlocks: (tenant) => q(`select id, props, draft_props as "draftProps" from shared_blocks where client_guid = $1 order by id`, [tenant]),
     listSettings: (tenant) =>
-      q(`select id, site_icon as "siteIcon", theme_overrides as design from settings where client_guid = $1`, [tenant]),
+      q(`select id, site_icon as "siteIcon", theme_overrides as design, design_draft as "designDraft" from settings where client_guid = $1`, [tenant]),
     listPages: (tenant) => q(`select id, content from pages where client_guid = $1 order by id`, [tenant]),
     findMedia: async (tenant, objectKey) => {
       const [r] = await q(`select id, url from media where client_guid = $1 and object_key = $2`, [tenant, objectKey]);
@@ -70,6 +70,8 @@ export const createPgStore = (client) => {
     updatePageContent: replace("pages", "content", "jsonb"),
     updateSharedBlockProps: replace("shared_blocks", "props", "jsonb"),
     updateDesign: replace("settings", "theme_overrides", "jsonb"),
+    updateSharedBlockDraft: replace("shared_blocks", "draft_props", "jsonb"),
+    updateDesignDraft: replace("settings", "design_draft", "jsonb"),
     updateCategoryImage: replace("categories", "image", "text"),
     updateCategoryDescription: replace("categories", "description", "text"),
     updateSiteIcon: replace("settings", "site_icon", "text"),

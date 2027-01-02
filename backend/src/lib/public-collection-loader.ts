@@ -203,8 +203,12 @@ export const buildDataContext = async (
     return ctx;
 };
 
-const withSharedBlocks = async <T extends { content: unknown }>(page: T | null | undefined, clientGuid: string) =>
-    page ? { ...page, content: await sharedBlockService.resolveContent(page.content as never, clientGuid) } : null;
+const withSharedBlocks = async <T extends { content: unknown }>(
+    page: T | null | undefined, clientGuid: string, pending = false
+) =>
+    page
+        ? { ...page, content: await sharedBlockService.resolveContent(page.content as never, clientGuid, undefined, pending) }
+        : null;
 
 /** A page by id, for static pages (the route already resolved the published row). */
 export const loadPageById = cache(async (pageId: string) => {
@@ -213,10 +217,10 @@ export const loadPageById = cache(async (pageId: string) => {
     return withSharedBlocks(await pageRepository.getById(pageId, clientGuid), clientGuid);
 });
 
-/** An assigned collection template: published for visitors, draft for previews. */
+/** An assigned collection template: published for visitors; previews get the draft and unpublished changes. */
 export const loadTemplatePage = cache(async (pageId: string | null, preview: boolean = false) => {
     if (!pageId) return null;
     const { clientGuid } = await resolveHostClient();
     if (!clientGuid) return null;
-    return withSharedBlocks(await findTemplateVersion(pageId, clientGuid, preview), clientGuid);
+    return withSharedBlocks(await findTemplateVersion(pageId, clientGuid, preview), clientGuid, preview);
 });

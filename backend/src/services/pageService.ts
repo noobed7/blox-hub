@@ -7,6 +7,7 @@ import { PAGE_STATUS } from "@/constants/pageStatus";
 import { isUuid, slugify } from "../utils/helpers";
 import { withTransaction } from "../db";
 import { sharedBlockService } from "./sharedBlockService";
+import { settingsService } from "./settingsService";
 import { toPublicPageDetail, toPublicPageSummaryList } from "../mappers/pageMappers";
 
 export const pageService = {
@@ -19,7 +20,12 @@ export const pageService = {
         }
 
         const pair = await withTransaction(async (tx) => {
-            const { content, sharedVersions } = await sharedBlockService.prepareContentForSave(page.content, undefined, clientGuid, tx);
+            const publish = page.status === PAGE_STATUS.PUBLISHED;
+            await settingsService.savePageDesign(
+                { update: page.designUpdate, publish, seen: page.publishPending?.design }, clientGuid, tx);
+            const { content, publishedContent, sharedVersions } = await sharedBlockService.prepareContentForSave(
+                page.content, page.sharedUpdates, clientGuid, tx,
+                publish ? { seen: page.publishPending?.shared } : undefined);
             const baseFields = {
                 title: page.title,
                 description: page.description ?? null,
@@ -45,6 +51,7 @@ export const pageService = {
 
             const published = await pageRepository.savePublished({
                 ...baseFields,
+                content: publishedContent,
                 publishedOn: now,
             }, tx);
 
@@ -85,11 +92,15 @@ export const pageService = {
                 throw new InternalServerError('Page is in an inconsistent state: draft record missing');
             }
 
-            const { content, sharedVersions } = await sharedBlockService.prepareContentForSave(
+            const publish = data.status === PAGE_STATUS.PUBLISHED;
+            await settingsService.savePageDesign(
+                { update: data.designUpdate, publish, seen: data.publishPending?.design }, clientGuid, tx);
+            const { content, publishedContent, sharedVersions } = await sharedBlockService.prepareContentForSave(
                 data.content,
                 data.sharedUpdates,
                 clientGuid,
-                tx
+                tx,
+                publish ? { seen: data.publishPending?.shared } : undefined
             );
 
             const sharedFields = {
@@ -105,6 +116,7 @@ export const pageService = {
                     pageRepository.updateDraft(slug, clientGuid, sharedFields, tx),
                     pageRepository.savePublished({
                         ...sharedFields,
+                        content: publishedContent,
                         slug,
                         clientGuid,
                         publishedOn: existing.published?.publishedOn ?? now,

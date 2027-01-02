@@ -31,7 +31,8 @@ import { BuilderCanvas } from "@/components/blog-builder/BuilderCanvas";
 import { PropertyPanel } from "@/components/blog-builder/PropertyPanel";
 import { TemplateSelector } from "@/components/blog-builder/TemplateSelector";
 import { collectStyledBlocks, compileStyles, pageStyle, type Design } from "@style";
-import { useSettings, useUpdateSettings } from "@/hooks/useSettings";
+import { useSettings, SETTINGS_QUERY_KEYS } from "@/hooks/useSettings";
+import { PendingBanner, PendingList, type PendingItems } from "@/components/blog-builder/PendingChanges";
 import { ComponentPreview } from "@/components/blog-builder/ComponentPreview";
 import { BlogComponent, ComponentType } from "@/components/blog-builder/types";
 import { makeDefaultProps, getBinding } from "@/components/blog-builder/schema";
@@ -94,9 +95,10 @@ import {
   usePage,
   useUpdatePage,
 } from "@/hooks/usePages";
+import { usePagesList, PAGES_QUERY_KEYS } from "@/hooks/usePages";
 import { useCreateSharedBlock, useSharedBlocks, SHARED_BLOCKS_QUERY_KEY } from "@/hooks/useSharedBlocks";
-import { sharedBlocksApi } from "@/lib/api";
-import type { SharedBlockRecord, SharedUpdate, PageStatus } from "@/lib/api/types";
+import { sharedBlocksApi, settingsApi } from "@/lib/api";
+import type { SharedBlockRecord, SharedUpdate, PageStatus, UpdatePageInput } from "@/lib/api/types";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCollectionsList } from "@/hooks/useCollections";
 import { useEntriesList } from "@/hooks/useEntries";
@@ -136,10 +138,15 @@ const BlogBuilder = () => {
   // The blog-wide look. Edits made here (all blocks of a type, whole blog) are
   // kept as a draft and saved with the page.
   const blogSettings = useSettings().data;
-  const savedDesign = blogSettings?.design;
-  const updateSettings = useUpdateSettings();
-  const [designDraft, setDesignDraft] = useState<Design | null>(null);
-  const design = useMemo<Design>(() => designDraft ?? savedDesign ?? {}, [designDraft, savedDesign]);
+  // What the builder shows: changes saved as a draft, else the live design.
+  const savedDesign = useMemo<Design>(
+    () => blogSettings?.designDraft ?? blogSettings?.design ?? {},
+    [blogSettings]
+  );
+  // An unsaved design change, with the design it was made on (to detect edits from elsewhere).
+  const [designEdit, setDesignEdit] = useState<{ design: Design; base: Design } | null>(null);
+  const design = designEdit?.design ?? savedDesign;
+  const setDesign = (next: Design) => setDesignEdit((prev) => ({ design: next, base: prev?.base ?? savedDesign }));
   const [showPreview, setShowPreview] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
   const [showCopy, setShowCopy] = useState(false);
@@ -150,12 +157,11 @@ const BlogBuilder = () => {
   const [pageMeta, setPageMeta] = useState<PageMeta>(EMPTY_META);
   const [saveForm, setSaveForm] = useState({ name: "", description: "" });
   const [pendingPublishAfterMeta, setPendingPublishAfterMeta] = useState(false);
-  // "Make shared" name prompt, and the "this goes live on other pages" confirmation.
+  // "Make shared" name prompt, and the "publishing also changes other pages" confirmation.
   const [shareTarget, setShareTarget] = useState<{ id: string; name: string } | null>(null);
-  const [sharedConfirm, setSharedConfirm] = useState<{
-    status: PageStatus;
-    updates: SharedUpdate[];
-    blocks: { id: string; name: string; pages: SharedBlockRecord["pages"] }[];
+  const [publishConfirm, setPublishConfirm] = useState<{
+    items: PendingItems;
+    seen: NonNullable<UpdatePageInput["publishPending"]>;
   } | null>(null);
   // What each linked block looked like when it was loaded/last saved. Used to tell
   // whether the user really changed it (stale copies must never overwrite newer versions).
@@ -483,9 +489,51 @@ const BlogBuilder = () => {
 
   const isDirty = useMemo(
     () =>
-      designDraft !== null || JSON.stringify({ components, meta: pageMeta }) !== savedSnapshot,
-    [components, pageMeta, designDraft, savedSnapshot]
+      designEdit !== null || JSON.stringify({ components, meta: pageMeta }) !== savedSnapshot,
+    [components, pageMeta, designEdit, savedSnapshot]
   );
+  const pagesQuery = usePagesList({ page: 1, limit: 100 });
+  const publishedPages = useMemo(
+    () => new Set((pagesQuery.data?.pages ?? []).filter((p) => p.status === "published").map((p) => p.slug)).size,
+    [pagesQuery.data]
+  );
+
+  /** Blog-wide changes, unsaved or saved as a draft, that publishing this page applies. */
+  const pendingItems = (library: SharedBlockRecord[]): PendingItems => {
+    const changed = new Set(changedShared().map((u) => u.id));
+    return {
+      design: designEdit !== null || blogSettings?.designDraft ? { publishedPages } : null,
+      blocks: [...sharedInstances(components).keys()].flatMap((id) => {
+        const b = library.find((x) => x.id === id);
+        if (!changed.has(id) && !b?.pending) return [];
+        return [{
+          id,
+          name: b?.name ?? "Shared block",
+          pages: (b?.pages ?? []).filter((p) => p.id !== currentPageId && p.slug !== currentSlug),
+        }];
+      }),
+    };
+  };
+
+  const refreshPending = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: SETTINGS_QUERY_KEYS.all }),
+      qc.invalidateQueries({ queryKey: SHARED_BLOCKS_QUERY_KEY }),
+    ]);
+
+  const handleDiscardPending = async () => {
+    const items = pendingItems(sharedQuery.data ?? []);
+    if (!confirm("Discard the changes that are not live yet? This applies to every page that uses them.")) return;
+    try {
+      if (items.design) await settingsApi.discardDesignDraft();
+      for (const b of items.blocks) await sharedBlocksApi.discardDraft(b.id);
+      toast.success("Discarded. The builder now shows what is live.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not discard the changes");
+    }
+    await Promise.all([refreshPending(), qc.invalidateQueries({ queryKey: PAGES_QUERY_KEYS.all })]);
+  };
+
   const isDirtyRef = useRef(false);
   isDirtyRef.current = isDirty;
 
@@ -958,7 +1006,11 @@ const BlogBuilder = () => {
 
   // ----- Save / Publish to backend -------------------------------------------------
 
-  const persistPage = async (status: PageStatus, confirmedShared = false) => {
+  const persistPage = async (
+    status: PageStatus,
+    /** Set once the user confirmed: the unpublished changes they were shown. */
+    confirmed?: NonNullable<UpdatePageInput["publishPending"]>
+  ) => {
     if (components.length === 0) {
       toast.error("Add some components before saving");
       return;
@@ -970,40 +1022,42 @@ const BlogBuilder = () => {
       return;
     }
 
-    // A changed shared block goes live on every page using it, so other pages
-    // affected must be shown and confirmed before anything is sent.
+    // Publishing also applies pending design and shared block changes, so what
+    // else it reaches must be shown and confirmed before anything is sent.
     const updates = changedShared();
-    if (updates.length > 0 && !confirmedShared) {
+    const onPage = [...sharedInstances(components).keys()];
+    // Taken now: the server refuses if these are no longer the pending values.
+    const seen = confirmed ?? {
+      ...(blogSettings ? { design: savedDesign } : {}),
+      shared: Object.fromEntries(
+        onPage.flatMap((id) => (sharedBase.current[id] ? [[id, sharedBase.current[id].updatedAt]] : []))
+      ),
+    };
+    if (status === "published" && !confirmed) {
       try {
-        const fresh = await qc.fetchQuery({
-          queryKey: SHARED_BLOCKS_QUERY_KEY,
-          queryFn: () => sharedBlocksApi.list(),
-          staleTime: 0,
-        });
-        const blocks = updates
-          .map((u) => {
-            const b = fresh.find((x) => x.id === u.id);
-            return {
-              id: u.id,
-              name: b?.name ?? "Shared block",
-              pages: (b?.pages ?? []).filter(
-                (p) => p.id !== currentPageId && p.slug !== currentSlug
-              ),
-            };
-          })
-          .filter((b) => b.pages.length > 0);
-        if (blocks.length > 0) {
-          setSharedConfirm({ status, updates, blocks });
+        const library = onPage.length
+          ? await qc.fetchQuery({
+              queryKey: SHARED_BLOCKS_QUERY_KEY,
+              queryFn: () => sharedBlocksApi.list(),
+              staleTime: 0,
+            })
+          : [];
+        const found = pendingItems(library);
+        const items = { ...found, blocks: found.blocks.filter((b) => b.pages.length > 0) };
+        if (items.design || items.blocks.length > 0) {
+          setPublishConfirm({ items, seen });
           return;
         }
       } catch {
-        toast.error("Could not check which pages use the shared block you changed. Nothing was saved.");
+        toast.error("Could not check which pages use your shared blocks. Nothing was saved.");
         return;
       }
     }
 
     const payload = {
       ...(updates.length > 0 ? { sharedUpdates: updates } : {}),
+      ...(designEdit ? { designUpdate: designEdit } : {}),
+      ...(status === "published" ? { publishPending: seen } : {}),
       title: pageMeta.title.trim(),
       description: pageMeta.description.trim() || undefined,
       // "" (not undefined) on update so a cleared category is actually cleared.
@@ -1018,20 +1072,17 @@ const BlogBuilder = () => {
     });
 
     try {
-      if (designDraft) {
-        await updateSettings.mutateAsync({ design: designDraft });
-        setDesignDraft(null);
-      }
       if (currentPageId) {
         const result = await updatePage.mutateAsync({
           id: currentPageId,
           input: payload,
         });
         toast.success(
-          status === "published" ? "Page published" : "Draft saved"
+          status === "published" ? "Page published" : "Draft saved. Your site is unchanged until you publish."
         );
         rememberSharedBase(result.draft.content ?? [], result.draft.sharedVersions ?? {});
-        qc.invalidateQueries({ queryKey: SHARED_BLOCKS_QUERY_KEY });
+        await refreshPending();
+        setDesignEdit(null);
         // Keep editing the draft id (stable across saves)
         setCurrentPageId(result.draft.id);
         setSavedSnapshot(snapshotAtSave);
@@ -1042,7 +1093,8 @@ const BlogBuilder = () => {
           status === "published" ? "Page created and published" : "Draft created"
         );
         rememberSharedBase(result.draft.content ?? [], result.draft.sharedVersions ?? {});
-        qc.invalidateQueries({ queryKey: SHARED_BLOCKS_QUERY_KEY });
+        await refreshPending();
+        setDesignEdit(null);
         setCurrentPageId(result.draft.id);
         setSavedSnapshot(snapshotAtSave);
         setSearchParams({ id: result.draft.id }, { replace: true });
@@ -1053,6 +1105,8 @@ const BlogBuilder = () => {
           ? err.message
           : "Failed to save page";
       toast.error(message);
+      // After a conflict, show what is pending now.
+      void refreshPending();
     }
   };
 
@@ -1120,6 +1174,7 @@ const BlogBuilder = () => {
     setSelectedId(null);
     setCurrentPageId(null);
     setCurrentTemplateId(null);
+    setDesignEdit(null);
     setPageMeta(EMPTY_META);
     setSavedSnapshot(
       JSON.stringify({ components: [], meta: EMPTY_META })
@@ -1177,7 +1232,7 @@ const BlogBuilder = () => {
       onDelete={handleDeleteComponent}
       bindingContext={panelBindingContext}
       onDone={() => setMobilePropsOpen(false)}
-      styling={{ design, onDesignChange: setDesignDraft, screen: editScreen, onScreenChange: setEditScreen }}
+      styling={{ design, onDesignChange: setDesign, screen: editScreen, onScreenChange: setEditScreen }}
       shared={
         selectedComponent?.sharedId
           ? { info: sharedInfoFor(selectedComponent.sharedId)!, changed: selectedChanged }
@@ -1345,6 +1400,12 @@ const BlogBuilder = () => {
                 </div>
               </div>
             </div>
+
+            <PendingBanner
+              items={pendingItems(sharedQuery.data ?? [])}
+              onDiscard={handleDiscardPending}
+              discardDisabled={isDirty}
+            />
 
             {templateCollection && (
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2.5">
@@ -1563,50 +1624,32 @@ const BlogBuilder = () => {
         </DialogContent>
       </Dialog>
 
-      {/* A changed shared block goes live on other pages: list them and confirm */}
-      <Dialog open={Boolean(sharedConfirm)} onOpenChange={(o) => !o && setSharedConfirm(null)}>
+      {/* Publishing reaches beyond this page: list what and confirm */}
+      <Dialog open={Boolean(publishConfirm)} onOpenChange={(o) => !o && setPublishConfirm(null)}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto w-[calc(100vw-1rem)] sm:w-full border-2 border-violet-500">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Link2 className="h-5 w-5 text-violet-600" /> This changes other pages too
+              <Link2 className="h-5 w-5 text-violet-600" /> Publishing changes other pages too
             </DialogTitle>
             <DialogDescription>
-              You changed a shared block. The change goes live on all of the pages below
-              right now, even if you only save a draft of this page.
+              These changes are not live yet. Publishing applies them everywhere they are used.
+              Save a draft instead to keep them private.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
-            {sharedConfirm?.blocks.map((b) => (
-              <div key={b.id} className="space-y-1.5">
-                <p className="text-sm font-semibold">
-                  {b.name} <span className="font-normal text-muted-foreground">- also used on {pagesLabel(b.pages.length)}</span>
-                </p>
-                <ul className="space-y-1">
-                  {b.pages.map((p) => (
-                    <li key={p.id} className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm">
-                      <span className="truncate">{p.title}</span>
-                      <Badge variant={p.published ? "default" : "outline"} className="shrink-0 font-normal">
-                        {p.published ? "Live now" : "Draft, not published"}
-                      </Badge>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
+          {publishConfirm && <PendingList items={publishConfirm.items} />}
           <DialogFooter className="gap-2">
-            <Button variant="outline" className="h-11 lg:h-10" onClick={() => setSharedConfirm(null)}>
+            <Button variant="outline" className="h-11 lg:h-10" onClick={() => setPublishConfirm(null)}>
               Cancel
             </Button>
             <Button
               className="h-11 lg:h-10 bg-violet-600 text-white hover:bg-violet-700"
               onClick={() => {
-                const pending = sharedConfirm;
-                setSharedConfirm(null);
-                if (pending) void persistPage(pending.status, true);
+                const pending = publishConfirm;
+                setPublishConfirm(null);
+                if (pending) void persistPage("published", pending.seen);
               }}
             >
-              {sharedConfirm?.status === "published" ? "Update all pages and publish" : "Update all pages and save"}
+              Publish everything
             </Button>
           </DialogFooter>
         </DialogContent>

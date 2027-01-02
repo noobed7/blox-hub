@@ -41,7 +41,7 @@ export const sharedBlockRepository = {
     update: async (
         id: string,
         clientGuid: string,
-        data: { name?: string; props?: Record<string, unknown> },
+        data: { name?: string; props?: Record<string, unknown>; draftProps?: Record<string, unknown> | null },
         baseUpdatedAt: Date | undefined,
         tx?: DbOrTx
     ): Promise<SharedRow | null> => {

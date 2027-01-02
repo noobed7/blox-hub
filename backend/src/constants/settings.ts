@@ -23,4 +23,5 @@ export const DEFAULT_SETTINGS: SettingsResponse = {
     metaDescription: null,
     keywords: null,
     design: null,
+    designDraft: null,
 };

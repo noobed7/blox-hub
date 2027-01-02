@@ -15,7 +15,9 @@ import { COMPONENT_SCHEMA, mergeWithDefaults } from "@/components/blog-builder/s
 import type { BlogComponent } from "@/components/blog-builder/types";
 import { StyleControl } from "@/components/design/StyleControls";
 import { readStyle, setStyle, withDesignStyles, type Screen } from "@/components/design/styleModel";
-import { useSettings, useUpdateSettings } from "@/hooks/useSettings";
+import { useSettings, useUpdateSettings, SETTINGS_QUERY_KEYS } from "@/hooks/useSettings";
+import { useQueryClient } from "@tanstack/react-query";
+import { settingsApi } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 const COLOR_LABELS: Record<ColorKey, string> = {
@@ -45,8 +47,14 @@ const pill = (active: boolean) =>
 const Design = () => {
   const settings = useSettings();
   const update = useUpdateSettings();
-  const saved = settings.data?.design;
-  const [draft, setDraft] = useState<Design | null>(null);
+  const qc = useQueryClient();
+  // Changes saved as a draft in the builder are shown here too, so saving cannot drop them unseen.
+  const pending = Boolean(settings.data?.designDraft);
+  const saved = settings.data?.designDraft ?? settings.data?.design;
+  const [edit, setEdit] = useState<{ design: Design; base: Design } | null>(null);
+  const draft = edit?.design ?? null;
+  const setDraft = (next: Design | null) =>
+    setEdit((prev) => (next ? { design: next, base: prev?.base ?? saved ?? {} } : null));
   const [screen, setScreen] = useState<Screen>("base");
   const design = useMemo<Design>(() => draft ?? saved ?? {}, [draft, saved]);
   const theme = resolveTheme(design);
@@ -83,11 +91,21 @@ const Design = () => {
 
   const save = async () => {
     try {
-      await update.mutateAsync({ design });
+      await update.mutateAsync({ design, designBase: edit?.base ?? saved ?? {} });
       setDraft(null);
-      toast.success("Design saved");
+      toast.success("Design saved. It is live now.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not save the design");
+    }
+  };
+
+  const discardPending = async () => {
+    if (!confirm("Discard the design changes that were saved as a draft in the builder?")) return;
+    try {
+      qc.setQueryData(SETTINGS_QUERY_KEYS.detail(), await settingsApi.discardDesignDraft());
+      setDraft(null);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not discard the changes");
     }
   };
 
@@ -125,8 +143,20 @@ const Design = () => {
         <div className="grid gap-6 pb-24 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div className="space-y-6">
             <p className="text-sm text-muted-foreground">
-              This applies to every page. To change one block differently, open it in the Blog Builder and use its Style tab.
+              This applies to every page, and saving here makes it live at once. To change one block differently, open it in the
+              Blog Builder and use its Style tab.
             </p>
+            {pending && (
+              <div role="status" className="rounded-lg border-2 border-amber-500 bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950/30 dark:text-amber-100">
+                <p className="mb-2">
+                  Style changes saved as a draft in the Blog Builder are shown here and are not live yet. "Save and make live"
+                  publishes them together with your changes.
+                </p>
+                <Button variant="outline" className="h-11 bg-background text-foreground" onClick={discardPending}>
+                  Discard the draft changes
+                </Button>
+              </div>
+            )}
 
             <Card>
               <CardHeader><CardTitle>Starting point</CardTitle></CardHeader>
@@ -289,9 +319,9 @@ const Design = () => {
             <Button variant="outline" className="h-11" disabled={!draft} onClick={() => setDraft(null)}>
               Undo changes
             </Button>
-            <Button className="h-11" disabled={!draft || update.isPending} onClick={save}>
+            <Button className="h-11" disabled={(!draft && !pending) || update.isPending} onClick={save}>
               {update.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-              Save design
+              Save and make live
             </Button>
           </div>
         </div>

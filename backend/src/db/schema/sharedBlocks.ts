@@ -15,6 +15,8 @@ export const sharedBlocksTable = pgTable(
         name: varchar("name", { length: 255 }).notNull(),
         type: varchar("type", { length: 64 }).notNull(),
         props: jsonb("props").$type<Record<string, unknown>>().notNull(),
+        // Changes saved from the builder but not published yet; null when there are none.
+        draftProps: jsonb("draft_props").$type<Record<string, unknown>>(),
         createdAt: timestamp("created_at").defaultNow().notNull(),
         updatedAt: timestamp("updated_at").defaultNow().notNull(),
     },

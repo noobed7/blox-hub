@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { DbOrTx } from "../db";
 import { BadRequestError, ConflictError, NotFoundError } from "../lib/errors";
 import { logger } from "../lib/logger";
+import { sameJson } from "../lib/same-json";
 import { applySharedBlocks, collectSharedIds, type SharedBlockContent } from "../lib/shared-blocks";
 import { sharedBlockRepository } from "../repository/sharedBlockRepository";
 import { blockParts, stylesError } from "../render/style";
@@ -35,8 +36,16 @@ const parseBase = (raw: string): Date => {
 const STALE_MESSAGE =
     "This shared block was changed somewhere else after you opened it. Reload the page to see the latest version, then redo your change.";
 
-const toContentMap = (rows: SharedRow[]): Map<string, SharedBlockContent> =>
-    new Map(rows.map((r) => [r.id, { type: r.type as Component["type"], props: r.props, updatedAt: r.updatedAt }]));
+/** What the editor and previews see: the unpublished changes if there are any. */
+const pendingProps = (r: SharedRow) => r.draftProps ?? r.props;
+
+/** `pending` is false for anything visitors see. */
+const toContentMap = (rows: SharedRow[], pending = false): Map<string, SharedBlockContent> =>
+    new Map(rows.map((r) => [r.id, {
+        type: r.type as Component["type"],
+        props: pending ? pendingProps(r) : r.props,
+        updatedAt: r.updatedAt,
+    }]));
 
 const versionsOf = (map: Map<string, SharedBlockContent>): Record<string, string> =>
     Object.fromEntries([...map].map(([id, c]) => [id, (c.updatedAt ?? new Date(0)).toISOString()]));
@@ -71,7 +80,8 @@ export const sharedBlockService = {
             id: b.id,
             name: b.name,
             type: b.type,
-            props: b.props,
+            props: pendingProps(b),
+            pending: b.draftProps !== null,
             createdAt: b.createdAt,
             updatedAt: b.updatedAt,
             pages: [...(usage.get(b.id)?.values() ?? [])].sort((a, z2) => a.title.localeCompare(z2.title)),
@@ -85,7 +95,7 @@ export const sharedBlockService = {
         checkStyles(input.type, input.props);
         const row = await sharedBlockRepository.insert({ clientGuid, ...input });
         logger.info({ clientGuid, sharedId: row.id }, "Shared block created");
-        return { ...row, pages: [] };
+        return { ...row, pending: false, pages: [] };
     },
 
     update: async (
@@ -95,9 +105,14 @@ export const sharedBlockService = {
         tx?: DbOrTx
     ) => {
         const base = input.baseUpdatedAt ? parseBase(input.baseUpdatedAt) : undefined;
-        if (input.props?.styles) {
+        if (input.props) {
             const [current] = await sharedBlockRepository.getByIds([id], clientGuid, tx);
-            if (current) checkStyles(current.type, input.props);
+            if (current?.draftProps) {
+                throw new ConflictError(
+                    "This shared block has unpublished changes from the builder. Publish or discard them first."
+                );
+            }
+            if (current && input.props.styles) checkStyles(current.type, input.props);
         }
         const row = await sharedBlockRepository.update(
             id,
@@ -115,40 +130,62 @@ export const sharedBlockService = {
         return row;
     },
 
+    /** Stores a builder edit as unpublished changes (optimistically locked). */
+    stage: async (u: SharedUpdateInput, clientGuid: string, tx: DbOrTx) => {
+        const base = parseBase(u.baseUpdatedAt);
+        const [current] = await sharedBlockRepository.getByIds([u.id], clientGuid, tx);
+        if (!current) throw new NotFoundError("Shared block not found");
+        checkStyles(current.type, u.props);
+        const draftProps = sameJson(u.props, current.props) ? null : u.props;
+        const row = await sharedBlockRepository.update(u.id, clientGuid, { draftProps }, base, tx);
+        if (!row) throw new ConflictError(STALE_MESSAGE);
+    },
+
+    discardDraft: async (id: string, clientGuid: string) => {
+        const row = await sharedBlockRepository.update(id, clientGuid, { draftProps: null }, undefined);
+        if (!row) throw new NotFoundError("Shared block not found");
+        logger.info({ clientGuid, sharedId: id }, "Shared block changes discarded");
+    },
+
     /** Current content of the shared blocks referenced by `content` (tenant-scoped, one query). */
     loadContentMap: async (
         content: Component[] | null | undefined,
         clientGuid: string,
-        tx?: DbOrTx
+        tx?: DbOrTx,
+        pending = false
     ): Promise<Map<string, SharedBlockContent>> => {
         const ids = collectSharedIds(content);
         if (!ids.length) return new Map();
-        return toContentMap(await sharedBlockRepository.getByIds(ids, clientGuid, tx));
+        return toContentMap(await sharedBlockRepository.getByIds(ids, clientGuid, tx), pending);
     },
 
-    /** Public/preview rendering: swaps linked blocks for their current shared version. */
+    /** Public rendering (previews pass `pending`): swaps linked blocks for their current shared version. */
     resolveContent: async <T extends Component>(
         content: T[] | null | undefined,
         clientGuid: string,
-        tx?: DbOrTx
+        tx?: DbOrTx,
+        pending = false
     ): Promise<T[] | null> => {
         if (!content) return null;
-        const map = await sharedBlockService.loadContentMap(content, clientGuid, tx);
+        const map = await sharedBlockService.loadContentMap(content, clientGuid, tx, pending);
         return map.size ? applySharedBlocks(content, map) : content;
     },
 
     /**
      * Called inside a page save transaction. Validates that every referenced
-     * sharedId belongs to the tenant, applies the shared edits the user actually
-     * made (optimistically locked), then refreshes every snapshot from the
-     * database so a stale copy can never overwrite or outlive a newer version.
+     * sharedId belongs to the tenant, stores the shared edits the user made as
+     * unpublished changes (optimistically locked) and, when publishing, makes
+     * live the changes the user has made or seen. Snapshots are refreshed from
+     * the database so a stale copy can never overwrite or outlive a newer version.
+     * Returns the content for the draft row and for the published row.
      */
     prepareContentForSave: async (
         content: Component[],
         sharedUpdates: SharedUpdateInput[] | undefined,
         clientGuid: string,
-        tx: DbOrTx
-    ): Promise<{ content: Component[]; sharedVersions: Record<string, string> }> => {
+        tx: DbOrTx,
+        publish?: { seen?: Record<string, string> }
+    ): Promise<{ content: Component[]; publishedContent: Component[]; sharedVersions: Record<string, string> }> => {
         const ids = collectSharedIds(content);
         if (ids.length) {
             const found = await sharedBlockRepository.getByIds(ids, clientGuid, tx);
@@ -160,11 +197,32 @@ export const sharedBlockService = {
             if (!ids.includes(u.id)) {
                 throw new BadRequestError("Shared update for a block that is not on this page");
             }
-            await sharedBlockService.update(u.id, { props: u.props, baseUpdatedAt: u.baseUpdatedAt }, clientGuid, tx);
+            await sharedBlockService.stage(u, clientGuid, tx);
         }
-        if (!ids.length) return { content, sharedVersions: {} };
-        const map = await sharedBlockService.loadContentMap(content, clientGuid, tx);
-        return { content: applySharedBlocks(content, map), sharedVersions: versionsOf(map) };
+        if (!ids.length) return { content, publishedContent: content, sharedVersions: {} };
+
+        let rows = await sharedBlockRepository.getByIds(ids, clientGuid, tx);
+        if (publish) {
+            const own = new Set(sharedUpdates?.map((u) => u.id));
+            for (const row of rows) {
+                if (!row.draftProps) continue;
+                if (!own.has(row.id)) {
+                    const seen = publish.seen?.[row.id];
+                    if (!seen) continue;
+                    if (parseBase(seen).getTime() !== row.updatedAt.getTime()) throw new ConflictError(STALE_MESSAGE);
+                }
+                const live = await sharedBlockRepository.update(
+                    row.id, clientGuid, { props: row.draftProps, draftProps: null }, row.updatedAt, tx);
+                if (!live) throw new ConflictError(STALE_MESSAGE);
+            }
+            rows = await sharedBlockRepository.getByIds(ids, clientGuid, tx);
+        }
+        const draftMap = toContentMap(rows, true);
+        return {
+            content: applySharedBlocks(content, draftMap),
+            publishedContent: applySharedBlocks(content, toContentMap(rows)),
+            sharedVersions: versionsOf(draftMap),
+        };
     },
 
     /**
@@ -177,7 +235,7 @@ export const sharedBlockService = {
         clientGuid: string
     ): Promise<{ content: T[] | null; sharedVersions: Record<string, string> }> => {
         if (!content) return { content: null, sharedVersions: {} };
-        const map = await sharedBlockService.loadContentMap(content, clientGuid);
+        const map = await sharedBlockService.loadContentMap(content, clientGuid, undefined, true);
         return { content: map.size ? applySharedBlocks(content, map) : content, sharedVersions: versionsOf(map) };
     },
 
@@ -188,7 +246,7 @@ export const sharedBlockService = {
     ): Promise<R[]> => {
         const ids = new Set(rows.flatMap((r) => collectSharedIds(r.content)));
         if (!ids.size) return rows;
-        const map = toContentMap(await sharedBlockRepository.getByIds([...ids], clientGuid));
+        const map = toContentMap(await sharedBlockRepository.getByIds([...ids], clientGuid), true);
         return rows.map((r) => (r.content ? { ...r, content: applySharedBlocks(r.content, map) } : r));
     },
 };

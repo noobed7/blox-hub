@@ -1,6 +1,7 @@
 import z from "zod";
 import { PAGE_STATUS } from "@/constants/pageStatus";
 import { SAFE_ID, blockParts, stylesError } from "@/render/style";
+import { designSchema } from "@/types/settings";
 
 const componentTypeValues = [
     'header', 'hero', 'navigation', 'text-block', 'image-block', 'image-gallery', 'category-cards',
@@ -66,12 +67,26 @@ export const sharedUpdateSchema = z.object({
 });
 export type SharedUpdateInput = z.infer<typeof sharedUpdateSchema>;
 
+/** Blog-wide changes travelling with a page save: private until published. */
+const pendingFields = {
+    /** Shared blocks the user changed. */
+    sharedUpdates: z.array(sharedUpdateSchema).max(50).optional(),
+    /** The user's change to the blog design, and the design it was made on. */
+    designUpdate: z.object({ design: designSchema, base: designSchema }).optional(),
+    /** On publish: the unpublished changes the user saw (design, shared block versions), to be made live too. */
+    publishPending: z.object({
+        design: designSchema.optional(),
+        shared: z.record(z.string(), z.string().min(1)).optional(),
+    }).optional(),
+};
+
 export const createPageSchema = z.object({
     title: z.string().min(1).max(255),
     description: z.string().max(1024).optional(),
     category: z.string().max(255).optional(),
     content: z.array(componentSchema),
     status: z.enum([PAGE_STATUS.DRAFT, PAGE_STATUS.PUBLISHED]).default(PAGE_STATUS.DRAFT),
+    ...pendingFields,
 });
 
 export const updatePageSchema = z.object({
@@ -80,7 +95,7 @@ export const updatePageSchema = z.object({
     category: z.string().max(255).optional(),
     content: z.array(componentSchema),
     status: z.enum([PAGE_STATUS.DRAFT, PAGE_STATUS.PUBLISHED]),
-    sharedUpdates: z.array(sharedUpdateSchema).max(50).optional(),
+    ...pendingFields,
 });
 
 export type CreatePageInput = z.infer<typeof createPageSchema>;

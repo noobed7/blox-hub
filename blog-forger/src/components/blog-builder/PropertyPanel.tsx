@@ -849,7 +849,7 @@ export const PropertyPanel = ({
               <p>
                 <span className="font-medium">{shared.info.name}</span> is one block used on{" "}
                 {pagesLabel(shared.info.pageCount)}. What you change here changes on{" "}
-                {shared.info.pageCount === 1 ? "this page" : "all of them"} when you save
+                {shared.info.pageCount === 1 ? "this page" : "all of them"} when you publish
                 {shared.changed ? " (you have unsaved changes to it)" : ""}.
               </p>
               {onMakeIndependent && (

@@ -7,4 +7,6 @@ export const sharedBlocksApi = {
 
   create: (input: { name: string; type: ComponentType; props: Record<string, unknown> }) =>
     api.post<SharedBlockRecord>("/api/shared-blocks", input),
+
+  discardDraft: (id: string) => api.delete(`/api/shared-blocks/${id}/draft`),
 };

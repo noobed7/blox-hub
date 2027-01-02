@@ -155,3 +155,12 @@ test("a design-only look creates the settings row when the tenant has none", asy
   const row = (await client.query("select theme_overrides from settings where client_guid = $1", [tenant])).rows[0];
   assert.deepEqual(row.theme_overrides, { fonts: { heading: "playfair" } });
 });
+
+test("applyPlan refuses while the blog has unpublished builder changes", async () => {
+  const tenant = await makeTenant("look-pending@example.com");
+  await client.query("insert into settings (client_guid, design_draft) values ($1, '{}'::jsonb)", [tenant]);
+  const plan = planLook(validateLook({ design: { fonts: { heading: "playfair" } } }), await loadState(client, tenant));
+  await assert.rejects(applyPlan(client, tenant, plan), /unpublished style changes/);
+  const row = (await client.query("select theme_overrides from settings where client_guid = $1", [tenant])).rows[0];
+  assert.equal(row.theme_overrides, null);
+});

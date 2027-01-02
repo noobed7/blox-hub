@@ -148,3 +148,16 @@ test("image urls inside data.recipe (steps, photos, nested) are migrated too", a
   assert.ok(rec.intro.startsWith("see https://cdn.example.test/"));
   assert.equal(rec.videoUrl, "https://youtu.be/x");
 });
+
+test("unpublished builder changes are rewritten too", async () => {
+  const url = `https://${HOSTS[0]}/wp-content/uploads/pending.jpg`;
+  const store = makeFakeStore({
+    sharedBlocks: [{ id: "s1", props: {}, draftProps: { src: url } }],
+    settings: [{ id: "set", design: null, designDraft: null }],
+  });
+  await migrateMedia({
+    store, storage: makeFakeStorage(), download: async () => ({ body: JPEG, contentType: "image/jpeg" }),
+    tenant: TENANT, apply: true, publicDomain: PUBLIC, hosts: HOSTS,
+  });
+  assert.ok(store.sharedBlocks[0].draftProps.src.startsWith(PUBLIC));
+});

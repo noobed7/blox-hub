@@ -55,6 +55,8 @@ export interface SharedBlockRecord {
   createdAt: string;
   updatedAt: string;
   pages: SharedBlockPageUse[];
+  /** True when `props` are changes saved as a draft that visitors do not see yet. */
+  pending?: boolean;
 }
 
 export interface SharedUpdate {
@@ -62,6 +64,16 @@ export interface SharedUpdate {
   props: Record<string, unknown>;
   /** updatedAt of the shared block as the editor loaded it. */
   baseUpdatedAt: string;
+}
+
+/** Blog-wide changes travelling with a page save: private until published. */
+export interface PendingFields {
+  /** Shared blocks the user actually changed in this editing session. */
+  sharedUpdates?: SharedUpdate[];
+  /** The user's change to the blog design, and the design it was made on. */
+  designUpdate?: { design: Design; base: Design };
+  /** On publish: the unpublished changes the user was shown, to be made live too. */
+  publishPending?: { design?: Design; shared?: Record<string, string> };
 }
 
 export interface PagePair {
@@ -77,7 +89,7 @@ export interface ListPagesResponse {
   totalPages: number;
 }
 
-export interface CreatePageInput {
+export interface CreatePageInput extends PendingFields {
   title: string;
   description?: string;
   category?: string;
@@ -85,14 +97,12 @@ export interface CreatePageInput {
   status?: PageStatus;
 }
 
-export interface UpdatePageInput {
+export interface UpdatePageInput extends PendingFields {
   title: string;
   description?: string;
   category?: string;
   content: BlogComponent[];
   status: PageStatus;
-  /** Shared blocks the user actually changed in this editing session. */
-  sharedUpdates?: SharedUpdate[];
 }
 
 export interface MediaRecord {
@@ -206,9 +216,14 @@ export interface SettingsResponse {
   metaDescription: string | null;
   keywords: string | null;
   design: Design | null;
+  /** Style changes saved as a draft in the builder; null when there are none. */
+  designDraft?: Design | null;
 }
 
-export type UpdateSettingsInput = Partial<SettingsResponse>;
+export type UpdateSettingsInput = Partial<Omit<SettingsResponse, "designDraft">> & {
+  /** With `design`: the design the editor was showing, so newer changes are not overwritten. */
+  designBase?: Design;
+};
 
 // --- Collections / Entries / Categories ---
 

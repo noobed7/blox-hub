@@ -12,7 +12,7 @@ import { collectUrls, extOf, filenameOf, normalizeSourceUrl, objectKeyFor, rewri
  *   findMedia(tenant, objectKey) -> { id, url } | null
  *   insertMedia({ tenant, objectKey, url, filename, mimeType, size }) -> void (no-op on conflict)
  *   updateEntryData / updatePageContent / updateSharedBlockProps / updateCategoryImage /
- *   updateCategoryDescription / updateSiteIcon / updateDesign
+ *   updateCategoryDescription / updateSiteIcon / updateDesign / updateSharedBlockDraft / updateDesignDraft
  *     (tenant, id, oldValue, newValue) -> boolean
  * Storage interface: head(key) -> { exists, size, contentType }; put(key, body, contentType).
  * download(url) -> { body, contentType }.
@@ -71,8 +71,16 @@ export const migrateMedia = async ({
       column: "props",
       update: store.updateSharedBlockProps,
     },
+    // Unpublished builder changes, so publishing them does not bring the old URLs back.
+    {
+      name: "sharedBlocks",
+      rows: await store.listSharedBlocks(tenant),
+      column: "draftProps",
+      update: store.updateSharedBlockDraft,
+    },
     { name: "settings", rows: settings, column: "siteIcon", update: store.updateSiteIcon },
     { name: "settings", rows: settings, column: "design", update: store.updateDesign },
+    { name: "settings", rows: settings, column: "designDraft", update: store.updateDesignDraft },
   ];
 
   const urls = new Set();

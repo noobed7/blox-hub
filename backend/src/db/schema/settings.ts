@@ -45,6 +45,8 @@ export const settingsTable = pgTable(
         keywords: varchar("keywords", { length: 512 }),
         // The blog's look: preset, colours, fonts and part styles. The column keeps its first name.
         design: jsonb("theme_overrides").$type<Design>(),
+        // Style changes saved from the builder but not published yet; null when there are none.
+        designDraft: jsonb("design_draft").$type<Design>(),
     },
     (table) => [
         uniqueIndex("settings_client_guid_unique_idx").on(table.clientGuid),

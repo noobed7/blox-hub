@@ -70,6 +70,8 @@ export const updateSettingsSchema = z.object({
     metaDescription: z.string().max(1024).nullable().optional(),
     keywords: z.string().max(512).nullable().optional(),
     design: designSchema.nullable().optional(),
+    /** The design the editor started from (pending if any, else live). Not stored. */
+    designBase: designSchema.nullable().optional(),
 }).partial();
 
 export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;
@@ -97,6 +99,8 @@ export type SettingsResponse = {
     metaDescription: string | null;
     keywords: string | null;
     design: Design | null;
+    /** Unpublished style changes from the builder; null when there are none. Admin only. */
+    designDraft: Design | null;
 };
 
 export type PublicSettingsResponse = {
