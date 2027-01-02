@@ -91,9 +91,7 @@ export const flatten = (components: BlogComponent[]): BlogComponent[] => {
 const NO_CATEGORY = "00000000-0000-0000-0000-000000000000";
 
 const resolveCategoryId = async (slug: string, clientGuid: string, collectionId: string) => {
-    const category =
-        (await categoryRepository.getBySlug(slug, clientGuid, collectionId)) ??
-        (await categoryRepository.getBySlug(slug, clientGuid, null));
+    const category = await categoryRepository.getUsableBySlug(slug, clientGuid, collectionId);
     return category?.id ?? NO_CATEGORY;
 };
 

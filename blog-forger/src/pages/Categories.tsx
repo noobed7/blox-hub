@@ -41,13 +41,15 @@ import { ApiError } from "@/lib/api";
 import type { CategoryRecord } from "@/lib/api/types";
 
 const GLOBAL = "__global__";
+const ALL = "__all__";
 
 const Categories = () => {
   const collectionsQuery = useCollectionsList();
   const collections = collectionsQuery.data ?? [];
 
-  const [collectionFilter, setCollectionFilter] = useState<string>(GLOBAL);
-  const filterId = collectionFilter === GLOBAL ? undefined : collectionFilter;
+  const [collectionFilter, setCollectionFilter] = useState<string>(ALL);
+  const filterId =
+    collectionFilter === ALL || collectionFilter === GLOBAL ? undefined : collectionFilter;
 
   const { data: categories, isLoading, error } = useCategoriesList(filterId);
   const createCategory = useCreateCategory();
@@ -67,7 +69,9 @@ const Categories = () => {
   const [pendingDelete, setPendingDelete] = useState<CategoryRecord | null>(null);
 
   const filtered = useMemo(() => {
-    const list = categories ?? [];
+    const list = (categories ?? []).filter(
+      (c) => collectionFilter !== GLOBAL || !c.collectionId
+    );
     if (!searchQuery) return list;
     const q = searchQuery.toLowerCase();
     return list.filter(
@@ -76,10 +80,10 @@ const Categories = () => {
         c.slug.toLowerCase().includes(q) ||
         (c.description ?? "").toLowerCase().includes(q)
     );
-  }, [categories, searchQuery]);
+  }, [categories, searchQuery, collectionFilter]);
 
   const collectionName = (id: string | null) =>
-    id ? collections.find((c) => c.id === id)?.namePlural ?? "—" : "Global";
+    id ? collections.find((c) => c.id === id)?.namePlural ?? "—" : "All collections";
 
   const openCreate = () => {
     setEditing(null);
@@ -87,7 +91,10 @@ const Categories = () => {
       name: "",
       description: "",
       image: "",
-      collectionId: filterId ?? GLOBAL,
+      // With one collection, that is what a new category is for.
+      collectionId:
+        filterId ??
+        (collectionFilter === ALL && collections.length === 1 ? collections[0].id : GLOBAL),
     });
     setShowDialog(true);
   };
@@ -160,7 +167,8 @@ const Categories = () => {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={GLOBAL}>Global</SelectItem>
+                  <SelectItem value={ALL}>Every category</SelectItem>
+                  <SelectItem value={GLOBAL}>Shared by all collections</SelectItem>
                   {collections.map((c) => (
                     <SelectItem key={c.id} value={c.id}>
                       {c.namePlural}
@@ -331,7 +339,7 @@ const Categories = () => {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={GLOBAL}>Global</SelectItem>
+                  <SelectItem value={GLOBAL}>All collections</SelectItem>
                   {collections.map((c) => (
                     <SelectItem key={c.id} value={c.id}>
                       {c.namePlural}

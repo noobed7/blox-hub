@@ -157,7 +157,7 @@ export const collectionService = {
         }
 
         const categories = await categoryRepository.list(clientGuid, id);
-        if (categories.length > 0) {
+        if (categories.some((c) => c.collectionId === id)) {
             throw new ConflictError(
                 "Delete this collection's categories before deleting the collection"
             );

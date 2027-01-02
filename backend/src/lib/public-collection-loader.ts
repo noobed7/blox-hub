@@ -117,7 +117,7 @@ export const resolvePublicRoute = cache(
             segments[1] === collection.categoryBasePath
         ) {
             const category = await firstMatch(rawSegments[2], (slug) =>
-                categoryRepository.getBySlug(slug, clientGuid, collection.id)
+                categoryRepository.getUsableBySlug(slug, clientGuid, collection.id)
             );
             if (!category) return { kind: "notfound" };
             return {

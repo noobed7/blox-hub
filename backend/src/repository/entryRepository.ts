@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, ilike, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, ilike, or, sql, ne } from "drizzle-orm";
 import { collectionsTable } from "@/db/index";
 import db, { DbOrTx } from "@/db";
 import { collectionEntriesTable, entryCategoriesTable } from "@/db/index";
@@ -260,6 +260,25 @@ export const entryRepository = {
     },
 
     // --- category links (many-to-many) ---
+
+    /** Whether an entry outside the collection is filed under the category. */
+    hasCategoryOutside: async (
+        categoryId: string,
+        collectionId: string,
+        clientGuid: string
+    ): Promise<boolean> => {
+        const [row] = await db
+            .select({ id: collectionEntriesTable.id })
+            .from(entryCategoriesTable)
+            .innerJoin(collectionEntriesTable, eq(entryCategoriesTable.entryId, collectionEntriesTable.id))
+            .where(and(
+                eq(entryCategoriesTable.categoryId, categoryId),
+                eq(collectionEntriesTable.clientGuid, clientGuid),
+                ne(collectionEntriesTable.collectionId, collectionId)
+            ))
+            .limit(1);
+        return Boolean(row);
+    },
 
     getCategoryIds: async (entryId: string): Promise<string[]> => {
         const rows = await db

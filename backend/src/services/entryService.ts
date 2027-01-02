@@ -229,7 +229,7 @@ export const entryService = {
 
         let categoryId: string | undefined;
         if (params.categorySlug) {
-            const category = await categoryRepository.getBySlug(
+            const category = await categoryRepository.getUsableBySlug(
                 params.categorySlug,
                 clientGuid,
                 collection.id

@@ -1,5 +1,6 @@
 import { categoryRepository } from "@/repository/categoryRepository";
 import { collectionRepository } from "@/repository/collectionRepository";
+import { entryRepository } from "@/repository/entryRepository";
 import { toCategoryResponse } from "@/mappers/collectionMappers";
 import { CreateCategoryInput, UpdateCategoryInput } from "@/types/collection";
 import { BadRequestError, ConflictError, NotFoundError } from "@/lib/errors";
@@ -76,23 +77,36 @@ export const categoryService = {
         if (input.description !== undefined) patch.description = input.description;
         if (input.image !== undefined) patch.image = input.image;
 
+        const collectionId =
+            input.collectionId !== undefined ? input.collectionId : existing.collectionId;
+        const moved = collectionId !== existing.collectionId;
+        if (moved && collectionId) {
+            if (!(await collectionRepository.getById(collectionId, clientGuid))) {
+                throw new BadRequestError("Collection not found");
+            }
+            // Saving such an entry later would be refused, so don't strand it.
+            if (await entryRepository.hasCategoryOutside(id, collectionId, clientGuid)) {
+                throw new ConflictError(
+                    "Entries of another collection use this category. Remove it from them first."
+                );
+            }
+        }
+        if (moved) patch.collectionId = collectionId;
+
+        let slug = existing.slug;
         if (input.name !== undefined) {
-            const slug = slugify(input.name);
+            slug = slugify(input.name);
             if (!slug) {
                 throw new BadRequestError("Category name does not produce a valid slug");
             }
-            if (slug !== existing.slug) {
-                const taken = await categoryRepository.getBySlug(
-                    slug,
-                    clientGuid,
-                    existing.collectionId
-                );
-                if (taken) {
-                    throw new ConflictError("A category with this name already exists");
-                }
-            }
             patch.name = input.name;
             patch.slug = slug;
+        }
+        if (moved || slug !== existing.slug) {
+            const taken = await categoryRepository.getBySlug(slug, clientGuid, collectionId);
+            if (taken) {
+                throw new ConflictError("A category with this name already exists");
+            }
         }
 
         const updated = await categoryRepository.update(id, clientGuid, patch);
