@@ -13,7 +13,7 @@ import type { PageRecord } from "@/lib/api/types";
 import { ComponentPreview } from "./ComponentPreview";
 import { getComponentMeta } from "./ComponentPalette";
 import type { BlogComponent } from "./types";
-import { pagesLabel } from "./sharedBlocks";
+import { findInTree, pagesLabel, walkTree } from "./sharedBlocks";
 
 interface CopyBlocksDialogProps {
   open: boolean;
@@ -50,6 +50,16 @@ export const CopyBlocksDialog = ({
     (p) => p.status === "draft" && p.id !== currentPageId && p.content?.length,
   );
 
+  const typesOnPage = new Set<string>();
+  walkTree(components, (c) => typesOnPage.add(c.type));
+
+  // Every block of the chosen page, those inside columns listed after their layout.
+  const sourceBlocks: { block: BlogComponent; inColumns: boolean }[] = [];
+  const top = [...(source?.content ?? [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  walkTree(top, (block) =>
+    sourceBlocks.push({ block, inColumns: !top.some((c) => c.id === block.id) && Boolean(findInTree(top, block.id)) }),
+  );
+
   const close = (next: boolean) => {
     if (!next) setSource(null);
     onOpenChange(next);
@@ -63,7 +73,7 @@ export const CopyBlocksDialog = ({
   /** Buttons for one block. Shared blocks are added linked by default, with an independent option. */
   const actions = (block: BlogComponent, label: string) => {
     const canReplace =
-      SINGLE_BLOCKS.has(block.type) && components.some((c) => c.type === block.type);
+      SINGLE_BLOCKS.has(block.type) && typesOnPage.has(block.type);
     const isShared = Boolean(block.sharedId);
     const lower = label.toLowerCase();
     return (
@@ -176,15 +186,14 @@ export const CopyBlocksDialog = ({
             <Button variant="ghost" size="sm" className="h-11" onClick={() => setSource(null)}>
               <ArrowLeft className="mr-2 h-4 w-4" /> All pages
             </Button>
-            {[...(source.content ?? [])]
-              .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
-              .map((block) => {
+            {sourceBlocks.map(({ block, inColumns }) => {
                 const label = getComponentMeta(block.type)?.label ?? block.type;
                 return (
                   <div key={block.id} className={`rounded-lg border overflow-hidden ${block.sharedId ? "border-2 border-violet-500" : ""}`}>
                     <p className={`px-3 py-2 text-sm font-medium ${block.sharedId ? "flex items-center gap-2 bg-violet-600 text-white" : "bg-muted/50"}`}>
                       {block.sharedId && <Link2 className="h-4 w-4 shrink-0" />}
                       {block.sharedId ? `Shared block${sharedName(block.sharedId) ? `: ${sharedName(block.sharedId)}` : ""} · ${label}` : label}
+                      {inColumns && " (inside columns)"}
                     </p>
                     {/* Looks like the original; taps go to the buttons below. */}
                     <div className="max-h-40 overflow-hidden pointer-events-none" aria-hidden>

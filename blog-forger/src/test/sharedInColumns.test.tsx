@@ -139,3 +139,28 @@ describe("dragging on a computer", () => {
     restore();
   });
 });
+
+describe("Copy block", () => {
+  const home = {
+    id: "home",
+    slug: "home",
+    title: "Home",
+    status: "draft",
+    content: [columns([], [text("bio", "Nested on home")], "home-cols")],
+  };
+
+  it("offers blocks that sit inside columns and adds one into the chosen column", async () => {
+    const ui = await renderBuilder({ content: [columns([text("a", "Alpha")])], otherPages: [home] });
+    ui.select("a");
+    fireEvent.click(screen.getByRole("button", { name: "Copy block" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.click(await dialog.findByText("Home"));
+    expect(dialog.getByText("Text Block (inside columns)")).toBeTruthy();
+    // The layout itself is listed first, then the block in it.
+    fireEvent.click(dialog.getAllByRole("button", { name: "Add to my page" })[1]);
+
+    const left = column((await ui.save()).content, 0, "leftContent");
+    expect(left.map((c) => c.props.content)).toEqual(["Alpha", "Nested on home"]);
+    expect(left[1].id).not.toBe("bio");
+  });
+});
