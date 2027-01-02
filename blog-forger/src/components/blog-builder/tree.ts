@@ -89,6 +89,38 @@ export const moveBlock = (tree: BlogComponent[], id: string, place: Place, index
   return insertBlock(removeBlock(tree, id), from.block, place, index);
 };
 
+/** Where a dragged block lands: `index` among the list without the dragged block. */
+export interface DropSpot {
+  place: Place;
+  index: number;
+  /** The block it lands before, else the one it lands after; neither in an empty list. */
+  beforeId: string | null;
+  afterId: string | null;
+}
+
+/**
+ * The spot in the list at `place` that the pointer is at: before the first block
+ * whose middle is below the pointer, else at the end.
+ */
+export const dropSpot = (
+  tree: BlogComponent[],
+  place: Place,
+  activeId: string,
+  pointerY: number,
+  rectOf: (id: string) => { top: number; height: number } | undefined
+): DropSpot => {
+  const parent = place ? findInTree(tree, place.parentId) : null;
+  const list = place ? (parent ? childrenOf(parent, place.zone) : []) : tree;
+  const rest = list.filter((c) => c.id !== activeId);
+  const found = rest.findIndex((c) => {
+    const rect = rectOf(c.id);
+    return rect !== undefined && pointerY < rect.top + rect.height / 2;
+  });
+  const index = found === -1 ? rest.length : found;
+  const beforeId = rest[index]?.id ?? null;
+  return { place, index, beforeId, afterId: beforeId ? null : (rest[index - 1]?.id ?? null) };
+};
+
 /** Where a block can be moved to besides up and down in its own list. */
 export const moveTargets = (tree: BlogComponent[], id: string) => {
   const from = locate(tree, id);

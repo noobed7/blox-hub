@@ -7,7 +7,6 @@ import {
   DragStartEvent,
   CollisionDetection,
   pointerWithin,
-  rectIntersection,
   PointerSensor,
   useSensor,
   useSensors,
@@ -29,11 +28,13 @@ import {
 import {
   ZONE_NAMES,
   canGoIn,
+  dropSpot,
   insertBlock,
   locate,
   moveBlock,
   removeBlock,
   samePlace,
+  type DropSpot,
   type Place,
 } from "@/components/blog-builder/tree";
 import { CopyBlocksDialog } from "@/components/blog-builder/CopyBlocksDialog";
@@ -189,6 +190,18 @@ const BlogBuilder = () => {
   const onScreen = useRef("");
   onScreen.current = snapshotOf(components, pageMeta);
   const loadedPageId = useRef<string | null>(null);
+
+  // Where the dragged block would land. The drop uses exactly what the marker shows.
+  const spotRef = useRef<DropSpot | null>(null);
+  const [dropAt, setDropAt] = useState<DropSpot | null>(null);
+  const showDropSpot = () => {
+    const next = spotRef.current;
+    setDropAt((prev) =>
+      prev && next && samePlace(prev.place, next.place) && prev.beforeId === next.beforeId && prev.afterId === next.afterId
+        ? prev
+        : next
+    );
+  };
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -608,24 +621,26 @@ const BlogBuilder = () => {
   // of always falling back to the end of the list.
   const collisionDetection: CollisionDetection = (args) => {
     const data = args.active.data.current;
-    const type = data?.isNew
-      ? (data.type as ComponentType)
-      : findInTree(components, String(args.active.id))?.type;
-    const allowed = {
+    const activeId = String(args.active.id);
+    const type = data?.isNew ? (data.type as ComponentType) : findInTree(components, activeId)?.type;
+    // Only places the pointer is in, and that may hold this block.
+    const collisions = pointerWithin({
       ...args,
       droppableContainers: args.droppableContainers.filter((d) => canGoIn(type, d.data.current?.place ?? null)),
-    };
-    const pointerCollisions = pointerWithin(allowed);
+    });
     // Several targets nest under the pointer; the smallest is the one meant.
     const area = (id: string | number) => {
       const r = args.droppableRects.get(id);
       return r ? r.width * r.height : Infinity;
     };
-    const collisions = pointerCollisions.length
-      ? [...pointerCollisions].sort((a, b) => area(a.id) - area(b.id))
-      : rectIntersection(allowed);
-    const specific = collisions.filter((c) => c.id !== "canvas");
-    return specific.length ? specific : collisions;
+    collisions.sort((a, b) => area(a.id) - area(b.id));
+    const over = collisions[0];
+    const place = over && (args.droppableContainers.find((d) => d.id === over.id)?.data.current?.place as Place);
+    spotRef.current =
+      over && args.pointerCoordinates
+        ? dropSpot(components, place ?? null, activeId, args.pointerCoordinates.y, (id) => args.droppableRects.get(id))
+        : null;
+    return collisions;
   };
 
   const newId = (type: string) =>
@@ -776,6 +791,7 @@ const BlogBuilder = () => {
   };
 
   const handleDragStart = (event: DragStartEvent) => {
+    spotRef.current = null;
     const data = event.active.data.current as PaletteDragData | undefined;
     if (data?.isNew) {
       const meta = getComponentMeta(data.type);
@@ -793,47 +809,27 @@ const BlogBuilder = () => {
     });
   };
 
-  const handleDragCancel = () => setActiveDrag(null);
+  const handleDragCancel = () => {
+    setActiveDrag(null);
+    setDropAt(null);
+  };
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     setActiveDrag(null);
-    if (!over) return;
+    setDropAt(null);
+    const spot = spotRef.current;
+    if (!over || !spot) return;
 
     const activeData = active.data.current;
-    const overId = String(over.id);
-
-    // Insert after the hovered item when the drop point is past its vertical
-    // midpoint; otherwise before it.
-    const dropIsAfter = (() => {
-      const activeRect = active.rect.current.translated;
-      const overRect = over.rect;
-      if (!activeRect || !overRect) return false;
-      const activeCenter = activeRect.top + activeRect.height / 2;
-      const overCenter = overRect.top + overRect.height / 2;
-      return activeCenter > overCenter;
-    })();
-
-    // Dropped on a column, on a block (on the page or in a column), or on the page.
-    const column = over.data.current?.column ? (over.data.current.place as Place) : null;
-    const overBlock = column ? null : locate(components, overId);
-    const place = column ?? overBlock?.place ?? null;
-
     if (activeData?.isNew) {
       const { type, shared } = activeData as PaletteDragData;
       const added = shared ? linkToLibrary(cloneWithNewIds(shared)) : makeComponent(type);
-      const index = overBlock ? overBlock.index + (dropIsAfter ? 1 : 0) : undefined;
-      setComponents((prev) => insertBlock(prev, added, place, index));
+      setComponents((prev) => insertBlock(prev, added, spot.place, spot.index));
       finishAdd(added.id);
       return;
     }
-
-    const id = String(active.id);
-    const from = locate(components, id);
-    if (!from || id === overId) return;
-    let index = overBlock?.index;
-    if (overBlock && !samePlace(from.place, place) && dropIsAfter) index = overBlock.index + 1;
-    setComponents((prev) => moveBlock(prev, id, place, index));
+    setComponents((prev) => moveBlock(prev, String(active.id), spot.place, spot.index));
   };
 
   // Editing a linked block updates every instance of it on this page too, so the
@@ -1219,6 +1215,7 @@ const BlogBuilder = () => {
           onMoveTo={handleMoveTo}
           onAddTo={handleAddTo}
           addTarget={addTarget}
+          dropAt={dropAt}
           onDuplicate={handleDuplicateComponent}
           onEdit={(id) => {
             setSelectedId(id);
@@ -1238,6 +1235,8 @@ const BlogBuilder = () => {
         sensors={sensors}
         collisionDetection={collisionDetection}
         onDragStart={handleDragStart}
+        onDragMove={showDropSpot}
+        onDragOver={showDropSpot}
         onDragEnd={handleDragEnd}
         onDragCancel={handleDragCancel}
       >

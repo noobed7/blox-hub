@@ -1,12 +1,11 @@
 import { createContext, useContext } from "react";
 import { useDroppable } from "@dnd-kit/core";
-import { SortableContext, verticalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
+import { SortableContext, useSortable } from "@dnd-kit/sortable";
 import { BlogComponent } from "./types";
 import { ComponentPreview } from "./ComponentPreview";
 import { getComponentMeta } from "./ComponentPalette";
 import { ColumnContext, type ColumnProps } from "./columns";
-import { moveTargets, type Place } from "./tree";
+import { moveTargets, samePlace, type DropSpot, type Place } from "./tree";
 import type { DataContext } from "./schema/binding";
 import { cn } from "@/lib/utils";
 import { GripVertical, Trash2, ArrowUp, ArrowDown, ArrowRightLeft, Copy, Pencil, Plus } from "lucide-react";
@@ -28,6 +27,8 @@ interface BuilderCanvasProps {
   onEdit: (id: string) => void;
   /** "Add a block" inside a column. */
   onAddTo: (place: NonNullable<Place>) => void;
+  /** Where the block being dragged would land. */
+  dropAt?: DropSpot | null;
   /** Column that the next added block goes into. */
   addTarget?: Place;
   dataContext?: DataContext;
@@ -40,6 +41,17 @@ const useCanvas = () => useContext(CanvasContext)!;
 
 const actionBtn =
   "inline-flex items-center justify-center rounded-md min-h-11 min-w-11 lg:min-h-0 lg:min-w-0 lg:p-1.5 bg-muted hover:bg-muted/80 text-foreground disabled:opacity-40 disabled:pointer-events-none";
+
+/** Shows where the dragged block will land. Takes no space, so nothing moves under the pointer. */
+const DropMarker = ({ className }: { className: string }) => (
+  <div data-drop-marker className={cn("pointer-events-none absolute inset-x-0 z-30 flex h-1.5 items-center justify-center rounded-full bg-primary", className)}>
+    <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground shadow">Drops here</span>
+  </div>
+);
+
+/** The dragged block lands in the list at `place` while it has no other block. */
+const landsInEmpty = (spot: DropSpot | null | undefined, place: Place) =>
+  Boolean(spot && samePlace(spot.place, place) && !spot.beforeId && !spot.afterId);
 
 interface ActionsProps {
   id: string;
@@ -110,8 +122,8 @@ interface SortableItemProps {
 }
 
 const SortableItem = ({ component, place, canMoveUp, canMoveDown }: SortableItemProps) => {
-  const { selectedId, onSelect, dataContext, editing } = useCanvas();
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+  const { selectedId, onSelect, dataContext, editing, dropAt } = useCanvas();
+  const { attributes, listeners, setNodeRef, isDragging } = useSortable({
     id: component.id,
     data: { place },
   });
@@ -127,7 +139,7 @@ const SortableItem = ({ component, place, canMoveUp, canMoveDown }: SortableItem
       {...attributes}
       {...listeners}
       onClick={(e) => e.stopPropagation()}
-      className={cn("p-1.5 rounded bg-muted hover:bg-muted/80 cursor-grab active:cursor-grabbing", className)}
+      className={cn("touch-none p-1.5 rounded bg-muted hover:bg-muted/80 cursor-grab active:cursor-grabbing", className)}
     >
       <GripVertical className="h-4 w-4 text-muted-foreground" />
     </button>
@@ -136,7 +148,6 @@ const SortableItem = ({ component, place, canMoveUp, canMoveDown }: SortableItem
   return (
     <div
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
       data-block-id={component.id}
       className={cn("relative group/block", isDragging && "opacity-50 z-50")}
       onClick={(e) => {
@@ -156,7 +167,7 @@ const SortableItem = ({ component, place, canMoveUp, canMoveDown }: SortableItem
           )}
           onClick={(e) => e.stopPropagation()}
         >
-          {nested && dragHandle("hidden lg:block")}
+          {dragHandle("inline-flex min-h-11 min-w-11 items-center justify-center lg:min-h-0 lg:min-w-0")}
           <span className="flex-1 min-w-0 truncate px-2 text-xs font-medium text-muted-foreground">
             {label}
           </span>
@@ -176,6 +187,8 @@ const SortableItem = ({ component, place, canMoveUp, canMoveDown }: SortableItem
       )}
       {nested && !isSelected && dragHandle("hidden lg:group-hover/block:block absolute right-1 top-1 z-10")}
 
+      {dropAt?.beforeId === component.id && <DropMarker className="-top-2" />}
+      {dropAt?.afterId === component.id && <DropMarker className="-bottom-2" />}
       <ComponentPreview component={component} isSelected={isSelected} dataContext={dataContext} />
     </div>
   );
@@ -183,7 +196,8 @@ const SortableItem = ({ component, place, canMoveUp, canMoveDown }: SortableItem
 
 /** A sortable list of blocks: the page itself or one column. */
 const BlockList = ({ blocks, place, className }: { blocks: BlogComponent[]; place: Place; className: string }) => (
-  <SortableContext items={blocks.map((c) => c.id)} strategy={verticalListSortingStrategy}>
+  // Blocks stay where they are while dragging; the drop marker shows the target.
+  <SortableContext items={blocks.map((c) => c.id)} strategy={() => null}>
     <div className={className}>
       {blocks.map((component, i) => (
         <SortableItem
@@ -199,9 +213,9 @@ const BlockList = ({ blocks, place, className }: { blocks: BlogComponent[]; plac
 );
 
 const Column = ({ parentId, zone, blocks, label }: ColumnProps) => {
-  const { onAddTo, addTarget } = useCanvas();
+  const { onAddTo, addTarget, dropAt } = useCanvas();
   const place = { parentId, zone };
-  const { setNodeRef, isOver } = useDroppable({
+  const { setNodeRef } = useDroppable({
     id: `${parentId}-${zone === "leftContent" ? "left" : "right"}`,
     data: { place, column: true },
   });
@@ -210,12 +224,15 @@ const Column = ({ parentId, zone, blocks, label }: ColumnProps) => {
   return (
     <div
       ref={setNodeRef}
+      data-drop-column={dropAt && samePlace(dropAt.place, place) ? "" : undefined}
       className={cn(
-        "flex min-h-[200px] flex-col gap-2 rounded-lg border-2 border-dashed p-2 transition-colors",
+        "relative flex min-h-[200px] flex-col gap-2 rounded-lg border-2 border-dashed p-2 transition-colors",
         blocks.length === 0 && "justify-center",
-        (isOver || targeted) && "border-primary bg-primary/5"
+        targeted && "border-primary bg-primary/5",
+        dropAt && samePlace(dropAt.place, place) && "border-solid border-primary bg-primary/10"
       )}
     >
+      {landsInEmpty(dropAt, place) && <DropMarker className="top-2" />}
       {blocks.length === 0 ? (
         <div className="text-center px-4 text-muted-foreground">
           <p className="font-medium mb-1">{label}</p>
@@ -243,19 +260,21 @@ const renderColumn = (props: ColumnProps) => <Column {...props} />;
 
 export const BuilderCanvas = (props: BuilderCanvasProps) => {
   const { components } = props;
-  const { setNodeRef, isOver } = useDroppable({
+  const { setNodeRef } = useDroppable({
     id: 'canvas',
   });
+  const dropsOnPage = props.dropAt && props.dropAt.place === null;
 
   return (
     <div
       ref={setNodeRef}
       className={cn(
-        "min-h-full bg-background rounded-lg border-2 border-dashed border-border transition-colors",
-        isOver && "border-primary bg-primary/5",
+        "relative min-h-full bg-background rounded-lg border-2 border-dashed border-border transition-colors",
+        dropsOnPage && "border-primary bg-primary/5",
         components.length === 0 && "flex items-center justify-center"
       )}
     >
+      {components.length === 0 && landsInEmpty(props.dropAt, null) && <DropMarker className="top-3" />}
       {components.length === 0 ? (
         <div className="text-center p-8">
           <p className="text-muted-foreground text-lg mb-2">

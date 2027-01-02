@@ -75,11 +75,12 @@ describe("dragging on a computer", () => {
     return () => spy.mockRestore();
   };
 
-  const drag = async (from: Element, to: [number, number]) => {
+  const drag = async (from: Element, to: [number, number], whileOver?: () => void) => {
     const at = (x: number, y: number) => ({ clientX: x, clientY: y, isPrimary: true, button: 0 });
     await act(async () => void fireEvent.pointerDown(from, at(5, 5)));
     await act(async () => void fireEvent.pointerMove(document, at(20, 20)));
     await act(async () => void fireEvent.pointerMove(document, at(...to)));
+    whileOver?.();
     await act(async () => void fireEvent.pointerUp(document, at(...to)));
     // The sensor swallows clicks for a moment after a drag.
     await act(() => new Promise((done) => setTimeout(done, 100)));
@@ -98,7 +99,13 @@ describe("dragging on a computer", () => {
       [ui.block("cols"), 200, 0, 800, 400],
       [zone, 210, 10, 500, 300],
     ]);
-    await drag(entry, [400, 100]);
+    await drag(entry, [400, 100], () => {
+      // The empty column is highlighted and shows where the block will go.
+      expect(zone.hasAttribute("data-drop-column")).toBe(true);
+      expect(zone.querySelector("[data-drop-marker]")).toBeTruthy();
+      expect(ui.canvas().querySelectorAll("[data-drop-marker]")).toHaveLength(1);
+    });
+    expect(ui.canvas().querySelector("[data-drop-marker]")).toBeNull();
     restoreLayout();
 
     await waitFor(() => expect(within(ui.canvas()).getByText(/Shared - on 2 pages/)).toBeTruthy());
@@ -133,9 +140,29 @@ describe("dragging on a computer", () => {
       [zone(), 500, 10, 290, 300],
       [ui.block("top"), 510, 20, 270, 100],
     ]);
-    await drag(grip(), [100, 700]);
+    await drag(grip(), [100, 700], () => {
+      // Below the columns, on the page.
+      expect(ui.block("cols").querySelector(":scope > [data-drop-marker]")).toBeTruthy();
+      expect(ui.canvas().querySelectorAll("[data-drop-marker]")).toHaveLength(1);
+    });
     restoreLayout();
     expect(shape((await ui.save()).content)).toEqual([{ cols: [[], []] }, "top"]);
+    restore();
+  });
+
+  it("shows no marker and changes nothing outside the page", async () => {
+    const restore = desktop();
+    vi.stubGlobal("PointerEvent", class extends MouseEvent { isPrimary = true; });
+    const ui = await renderBuilder({ content: [text("a", "A"), text("b", "B")] });
+    const grip = within(ui.block("a")).getAllByRole("button", { name: "Drag to reorder" })[0];
+    const restoreLayout = layOut([
+      [ui.canvas().querySelector(":scope > div")!, 300, 0, 500, 900],
+      [ui.block("a"), 300, 0, 500, 100],
+      [ui.block("b"), 300, 100, 500, 100],
+    ]);
+    await drag(grip, [50, 300], () => expect(ui.canvas().querySelector("[data-drop-marker]")).toBeNull());
+    restoreLayout();
+    expect(shape((await ui.save()).content)).toEqual(["a", "b"]);
     restore();
   });
 });
