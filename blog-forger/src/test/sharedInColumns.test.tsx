@@ -120,7 +120,11 @@ describe("dragging on a computer", () => {
     vi.stubGlobal("PointerEvent", class extends MouseEvent { isPrimary = true; });
     const ui = await renderBuilder({ content: [text("top", "Top"), columns([])] });
     const page = () => ui.canvas().querySelector(":scope > div")!;
-    const grip = () => within(ui.block("top")).getAllByRole("button", { name: "Drag to reorder" })[0];
+    // The handle shows on the block under the mouse.
+    const grip = () => {
+      fireEvent.mouseOver(ui.block("top"));
+      return within(ui.block("top")).getByRole("button", { name: "Drag to reorder" });
+    };
     const zone = () => screen.getByRole("button", { name: "Add block to Sidebar (30%)" }).parentElement!;
 
     let restoreLayout = layOut([
@@ -154,7 +158,8 @@ describe("dragging on a computer", () => {
     const restore = desktop();
     vi.stubGlobal("PointerEvent", class extends MouseEvent { isPrimary = true; });
     const ui = await renderBuilder({ content: [text("a", "A"), text("b", "B")] });
-    const grip = within(ui.block("a")).getAllByRole("button", { name: "Drag to reorder" })[0];
+    fireEvent.mouseOver(ui.block("a"));
+    const grip = within(ui.block("a")).getByRole("button", { name: "Drag to reorder" });
     const restoreLayout = layOut([
       [ui.canvas().querySelector(":scope > div")!, 300, 0, 500, 900],
       [ui.block("a"), 300, 0, 500, 100],

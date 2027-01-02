@@ -1,5 +1,5 @@
-import { createContext, useContext } from "react";
-import { useDroppable } from "@dnd-kit/core";
+import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
+import { useDndContext, useDroppable } from "@dnd-kit/core";
 import { SortableContext, useSortable } from "@dnd-kit/sortable";
 import { BlogComponent } from "./types";
 import { ComponentPreview } from "./ComponentPreview";
@@ -36,7 +36,13 @@ interface BuilderCanvasProps {
   editing?: boolean;
 }
 
-const CanvasContext = createContext<BuilderCanvasProps | null>(null);
+interface CanvasState extends BuilderCanvasProps {
+  /** The innermost block under the mouse. */
+  hoveredId: string | null;
+  onHover: (id: string | null) => void;
+}
+
+const CanvasContext = createContext<CanvasState | null>(null);
 const useCanvas = () => useContext(CanvasContext)!;
 
 const actionBtn =
@@ -58,7 +64,6 @@ interface ActionsProps {
   canMoveUp: boolean;
   canMoveDown: boolean;
   iconClass: string;
-  /** The side column on computers has no edit button: the panel is already open. */
   withEdit?: boolean;
 }
 
@@ -122,15 +127,29 @@ interface SortableItemProps {
 }
 
 const SortableItem = ({ component, place, canMoveUp, canMoveDown }: SortableItemProps) => {
-  const { selectedId, onSelect, dataContext, editing, dropAt } = useCanvas();
+  const { selectedId, onSelect, dataContext, editing, dropAt, hoveredId, onHover } = useCanvas();
+  // The pointer crosses other blocks while dragging; the bar stays put then.
+  const { active } = useDndContext();
   const { attributes, listeners, setNodeRef, isDragging } = useSortable({
     id: component.id,
     data: { place },
   });
   const isSelected = selectedId === component.id;
-  const nested = place !== null;
+  const isHovered = !selectedId && hoveredId === component.id;
+  const showBar = (isSelected || isHovered) && !editing;
   const label = getComponentMeta(component.type)?.label ?? component.type;
-  const actions = { id: component.id, canMoveUp, canMoveDown };
+
+  // A block in a narrow column is narrower than its bar: on computers the bar keeps
+  // one row and moves left as far as needed to stay inside the canvas.
+  const barRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    const canvas = bar?.closest("[data-bf-canvas]");
+    if (!bar || !canvas) return;
+    bar.style.marginLeft = "";
+    const over = bar.getBoundingClientRect().right - canvas.getBoundingClientRect().right + 4;
+    if (over > 0) bar.style.marginLeft = `${-over}px`;
+  });
 
   const dragHandle = (className: string) => (
     <button
@@ -149,43 +168,43 @@ const SortableItem = ({ component, place, canMoveUp, canMoveDown }: SortableItem
     <div
       ref={setNodeRef}
       data-block-id={component.id}
-      className={cn("relative group/block", isDragging && "opacity-50 z-50")}
+      className={cn(
+        "relative",
+        isHovered && "rounded-lg outline outline-2 outline-primary/60",
+        isDragging && "opacity-50 z-50"
+      )}
+      onMouseOver={(e) => {
+        e.stopPropagation();
+        if (!active) onHover(component.id);
+      }}
       onClick={(e) => {
         e.stopPropagation();
         onSelect(component.id);
       }}
     >
-      {/* Action bar above the selected block (no hover needed). Blocks in a column
-          use it on computers too, where a side column would cover the neighbour. */}
-      {isSelected && !editing && (
+      {/* One action bar at a time, so that it is always clear which block it
+          belongs to: above the selected block, else over the top edge of the
+          innermost block under the mouse. */}
+      {showBar && (
         <div
+          ref={barRef}
           role="toolbar"
           aria-label={`${label} actions`}
           className={cn(
-            "flex flex-wrap items-center gap-0.5 mb-1 sticky top-[4.25rem] z-20 rounded-md bg-card border border-border p-1 shadow-sm",
-            !nested && "lg:hidden"
+            "flex flex-wrap items-center gap-0.5 z-20 rounded-md bg-card border p-1 lg:flex-nowrap lg:w-max lg:min-w-full",
+            isSelected
+              ? "mb-1 sticky top-[4.25rem] lg:top-0 border-border shadow-sm"
+              : "absolute inset-x-0 top-0 z-30 border-primary shadow-lg"
           )}
           onClick={(e) => e.stopPropagation()}
         >
           {dragHandle("inline-flex min-h-11 min-w-10 items-center justify-center lg:min-h-0 lg:min-w-0")}
-          <span className="basis-[calc(100%-3rem)] lg:basis-0 lg:flex-1 min-w-0 truncate px-2 text-xs font-medium text-muted-foreground">
+          <span className="basis-[calc(100%-3rem)] lg:basis-0 lg:flex-1 min-w-0 lg:min-w-16 truncate px-2 text-xs font-medium text-muted-foreground">
             {label}
           </span>
-          <BlockActions {...actions} iconClass="h-5 w-5 lg:h-4 lg:w-4" withEdit />
+          <BlockActions id={component.id} canMoveUp={canMoveUp} canMoveDown={canMoveDown} iconClass="h-5 w-5 lg:h-4 lg:w-4" withEdit />
         </div>
       )}
-
-      {/* Computers: side handle and actions (hover or selected) */}
-      {!nested && (
-        <div className={cn(
-          "hidden lg:flex absolute left-0 top-0 -translate-x-full pr-2 opacity-0 group-hover/block:opacity-100 focus-within:opacity-100 transition-opacity flex-col gap-1",
-          isSelected && "opacity-100"
-        )}>
-          {dragHandle("")}
-          <BlockActions {...actions} iconClass="h-4 w-4" />
-        </div>
-      )}
-      {nested && !isSelected && dragHandle("hidden lg:group-hover/block:block absolute right-1 top-1 z-10")}
 
       {dropAt?.beforeId === component.id && <DropMarker className="-top-2" />}
       {dropAt?.afterId === component.id && <DropMarker className="-bottom-2" />}
@@ -262,6 +281,7 @@ const renderColumn = (props: ColumnProps) => <Column {...props} />;
 
 export const BuilderCanvas = (props: BuilderCanvasProps) => {
   const { components } = props;
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
   const { setNodeRef } = useDroppable({
     id: 'canvas',
   });
@@ -270,6 +290,8 @@ export const BuilderCanvas = (props: BuilderCanvasProps) => {
   return (
     <div
       ref={setNodeRef}
+      onMouseLeave={() => setHoveredId(null)}
+      data-bf-canvas=""
       className={cn(
         "relative min-h-full bg-background rounded-lg border-2 border-dashed border-border transition-colors",
         dropsOnPage && "border-primary bg-primary/5",
@@ -288,9 +310,9 @@ export const BuilderCanvas = (props: BuilderCanvasProps) => {
           </p>
         </div>
       ) : (
-        <CanvasContext.Provider value={props}>
+        <CanvasContext.Provider value={{ ...props, hoveredId, onHover: setHoveredId }}>
           <ColumnContext.Provider value={renderColumn}>
-            <BlockList blocks={components} place={null} className="px-2 lg:px-10 space-y-2 py-4" />
+            <BlockList blocks={components} place={null} className="px-2 lg:px-4 space-y-2 py-4 lg:pb-20" />
           </ColumnContext.Provider>
         </CanvasContext.Provider>
       )}
