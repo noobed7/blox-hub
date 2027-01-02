@@ -7,7 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { usePagesList } from "@/hooks/usePages";
+import { useAllPages } from "@/hooks/usePages";
 import { useSharedBlocks } from "@/hooks/useSharedBlocks";
 import type { PageRecord } from "@/lib/api/types";
 import { ComponentPreview } from "./ComponentPreview";
@@ -40,7 +40,7 @@ export const CopyBlocksDialog = ({
   onCopy,
 }: CopyBlocksDialogProps) => {
   const [source, setSource] = useState<PageRecord | null>(null);
-  const pagesQuery = usePagesList({ limit: 100 }, { enabled: open });
+  const pagesQuery = useAllPages({ enabled: open });
   const sharedQuery = useSharedBlocks({ enabled: open });
   const sharedBlocks = sharedQuery.data ?? [];
   const sharedName = (id?: string) => sharedBlocks.find((b) => b.id === id)?.name;

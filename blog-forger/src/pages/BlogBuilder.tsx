@@ -110,7 +110,7 @@ import {
   usePage,
   useUpdatePage,
 } from "@/hooks/usePages";
-import { usePagesList, PAGES_QUERY_KEYS } from "@/hooks/usePages";
+import { useAllPages, PAGES_QUERY_KEYS } from "@/hooks/usePages";
 import { useCreateSharedBlock, useSharedBlocks, SHARED_BLOCKS_QUERY_KEY } from "@/hooks/useSharedBlocks";
 import { sharedBlocksApi, settingsApi } from "@/lib/api";
 import type { SharedBlockRecord, SharedUpdate, PageRecord, PageStatus, UpdatePageInput } from "@/lib/api/types";
@@ -555,7 +555,7 @@ const BlogBuilder = () => {
       designEdit !== null || snapshotOf(components, pageMeta) !== savedSnapshot,
     [components, pageMeta, designEdit, savedSnapshot]
   );
-  const pagesQuery = usePagesList({ page: 1, limit: 100 });
+  const pagesQuery = useAllPages();
   const publishedPages = useMemo(
     () => new Set((pagesQuery.data?.pages ?? []).filter((p) => p.status === "published").map((p) => p.slug)).size,
     [pagesQuery.data]
