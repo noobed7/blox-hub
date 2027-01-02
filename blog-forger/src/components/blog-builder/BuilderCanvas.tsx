@@ -168,7 +168,7 @@ const SortableItem = ({ component, place, canMoveUp, canMoveDown }: SortableItem
           onClick={(e) => e.stopPropagation()}
         >
           {dragHandle("inline-flex min-h-11 min-w-10 items-center justify-center lg:min-h-0 lg:min-w-0")}
-          <span className="basis-full lg:basis-0 lg:flex-1 min-w-0 truncate px-2 text-xs font-medium text-muted-foreground">
+          <span className="basis-[calc(100%-3rem)] lg:basis-0 lg:flex-1 min-w-0 truncate px-2 text-xs font-medium text-muted-foreground">
             {label}
           </span>
           <BlockActions {...actions} iconClass="h-5 w-5 lg:h-4 lg:w-4" withEdit />
