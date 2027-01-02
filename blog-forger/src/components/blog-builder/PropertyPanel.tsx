@@ -67,6 +67,8 @@ interface PropertyPanelProps {
   shared?: { info: SharedInfo; changed: boolean } | null;
   /** Turns the selected block into a shared one (asks for a name first). */
   onMakeShared?: () => void;
+  /** Opens renaming and deleting of the selected block's shared block. */
+  onManageShared?: () => void;
   /** Detaches the selected block from its shared block; it keeps its current look. */
   onMakeIndependent?: () => void;
 }
@@ -107,6 +109,7 @@ export const PropertyPanel = ({
   shared,
   onMakeShared,
   onMakeIndependent,
+  onManageShared,
 }: PropertyPanelProps) => {
   const [showMediaPicker, setShowMediaPicker] = useState(false);
   const [mediaTarget, setMediaTarget] = useState<string>("");
@@ -883,6 +886,11 @@ export const PropertyPanel = ({
                 {shared.info.pageCount === 1 ? "this page" : "all of them"} when you publish
                 {shared.changed ? " (you have unsaved changes to it)" : ""}.
               </p>
+              {onManageShared && (
+                <Button variant="outline" className="h-11 w-full bg-background" onClick={onManageShared}>
+                  Rename or delete this shared block
+                </Button>
+              )}
               {onMakeIndependent && (
                 <Button variant="outline" className="h-11 w-full bg-background" onClick={onMakeIndependent}>
                   Make independent (stop sharing)

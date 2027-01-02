@@ -41,6 +41,7 @@ import {
   type Place,
 } from "@/components/blog-builder/tree";
 import { CopyBlocksDialog } from "@/components/blog-builder/CopyBlocksDialog";
+import { ManageSharedDialog } from "@/components/blog-builder/ManageSharedDialog";
 import { BuilderCanvas } from "@/components/blog-builder/BuilderCanvas";
 import { PropertyPanel } from "@/components/blog-builder/PropertyPanel";
 import { TemplateSelector } from "@/components/blog-builder/TemplateSelector";
@@ -182,6 +183,9 @@ const BlogBuilder = () => {
   const [pendingPublishAfterMeta, setPendingPublishAfterMeta] = useState(false);
   // "Make shared" name prompt, and the "publishing also changes other pages" confirmation.
   const [shareTarget, setShareTarget] = useState<{ id: string; name: string } | null>(null);
+  // The shared block being renamed or deleted, and those deleted while here.
+  const [managedShared, setManagedShared] = useState<string | null>(null);
+  const deletedShared = useRef(new Set<string>());
   const [publishConfirm, setPublishConfirm] = useState<{
     items: PendingItems;
     seen: NonNullable<UpdatePageInput["publishPending"]>;
@@ -657,13 +661,28 @@ const BlogBuilder = () => {
   // Deep copy with fresh ids (including blocks nested in column layouts).
   const cloneWithNewIds = (c: BlogComponent): BlogComponent => cloneBlocks([c], newId)[0];
 
+  /** Blocks of a deleted shared block are ordinary blocks now. */
+  const unlinkDeleted = (tree: BlogComponent[]) =>
+    mapTree(tree, (c) => (c.sharedId && deletedShared.current.has(c.sharedId) ? stripShared(c) : c));
+
+  // The server has already given the saved pages their own copy; do the same here.
+  const handleSharedDeleted = (id: string) => {
+    deletedShared.current.add(id);
+    delete sharedBase.current[id];
+    setComponents(unlinkDeleted);
+    setSavedSnapshot((saved) => {
+      const { components: list, meta } = JSON.parse(saved);
+      return snapshotOf(unlinkDeleted(list), meta);
+    });
+  };
+
   /** An undo from before another page was opened must not touch that page. */
   const undoFor = (change: (tree: BlogComponent[]) => BlogComponent[]) => {
     const opened = pageSession.current;
     return {
       label: "Undo",
       onClick: () => {
-        if (opened === pageSession.current) setComponents(change);
+        if (opened === pageSession.current) setComponents((tree) => unlinkDeleted(change(tree)));
       },
     };
   };
@@ -1170,6 +1189,10 @@ const BlogBuilder = () => {
             searchQuery={searchQuery}
             onAdd={handleAddComponent}
             onAddShared={(b) => handleCopyBlock(b, { replace: false, linked: true })}
+          onManageShared={(id) => {
+            setMobilePaletteOpen(false);
+            setManagedShared(id);
+          }}
           />
         </div>
       </ScrollArea>
@@ -1197,6 +1220,7 @@ const BlogBuilder = () => {
         })
       }
       onMakeIndependent={() => selectedComponent && handleMakeIndependent(selectedComponent.id)}
+      onManageShared={() => selectedComponent?.sharedId && setManagedShared(selectedComponent.sharedId)}
     />
   );
 
@@ -1569,6 +1593,12 @@ const BlogBuilder = () => {
           ) : null}
         </DragOverlay>
       </DndContext>
+
+      <ManageSharedDialog
+        block={(managedShared && sharedById.get(managedShared)) || null}
+        onClose={() => setManagedShared(null)}
+        onDeleted={handleSharedDeleted}
+      />
 
       {/* Make shared: ask for a name */}
       <Dialog open={Boolean(shareTarget)} onOpenChange={(o) => !o && setShareTarget(null)}>

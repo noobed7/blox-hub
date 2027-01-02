@@ -27,7 +27,8 @@ import {
   Hash,
   Calendar,
   Heading,
-  ListChecks
+  ListChecks,
+  Pencil,
 } from "lucide-react";
 import { Link2 } from "lucide-react";
 import { ComponentType, BlogComponent } from "./types";
@@ -153,9 +154,11 @@ interface ComponentPaletteProps {
   onAdd?: (type: ComponentType) => void;
   /** Called when a shared block is tapped: adds a linked instance. */
   onAddShared?: (block: BlogComponent) => void;
+  /** Opens renaming and deleting of one shared block. */
+  onManageShared?: (sharedId: string) => void;
 }
 
-export const ComponentPalette = ({ searchQuery, onAdd, onAddShared }: ComponentPaletteProps) => {
+export const ComponentPalette = ({ searchQuery, onAdd, onAddShared, onManageShared }: ComponentPaletteProps) => {
   const sharedQuery = useSharedBlocks();
   const q = searchQuery.toLowerCase();
   const sharedMatches = (sharedQuery.data ?? []).filter(
@@ -183,13 +186,13 @@ export const ComponentPalette = ({ searchQuery, onAdd, onAddShared }: ComponentP
             const meta = componentMetaByType.get(b.type);
             const block: BlogComponent = { id: `shared-${b.id}`, type: b.type, props: b.props, order: 0, sharedId: b.id };
             return (
+              <div key={b.id} className="flex items-stretch gap-1">
               <PaletteItem
-                key={b.id}
                 dragId={`palette-shared-${b.id}`}
                 data={{ isNew: true, type: b.type, shared: block }}
                 onAdd={() => onAddShared?.(block)}
                 canDrag={canDrag}
-                className="border-violet-500"
+                className="min-w-0 flex-1 border-violet-500"
               >
                 <span className="rounded-md bg-violet-600 p-2 text-white">
                   <Link2 className="h-4 w-4" />
@@ -201,6 +204,17 @@ export const ComponentPalette = ({ searchQuery, onAdd, onAddShared }: ComponentP
                   </span>
                 </span>
               </PaletteItem>
+              {onManageShared && (
+                <button
+                  type="button"
+                  aria-label={`Rename or delete ${b.name}`}
+                  onClick={() => onManageShared(b.id)}
+                  className="flex w-11 shrink-0 items-center justify-center rounded-lg border border-violet-500 bg-card hover:bg-accent/50"
+                >
+                  <Pencil className="h-4 w-4" />
+                </button>
+              )}
+              </div>
             );
           })}
         </div>
