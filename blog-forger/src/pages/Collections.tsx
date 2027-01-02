@@ -61,6 +61,7 @@ import type {
   CollectionFieldType,
   CollectionRecord,
 } from "@/lib/api/types";
+import { CommaInput, listItemFieldsFor, toKey } from "@/components/collections/fieldText";
 
 const NONE = "__none__";
 
@@ -77,12 +78,8 @@ const FIELD_TYPES: { label: string; value: CollectionFieldType }[] = [
   { label: "Recipe", value: "recipe" },
 ];
 
-const toKey = (label: string) =>
-  label
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "");
+/** A field being edited; `saved` holds the stored version of an existing one. */
+type FieldDraft = CollectionField & { saved?: CollectionField };
 
 interface FormState {
   name: string;
@@ -90,7 +87,7 @@ interface FormState {
   basePath: string;
   categoryBasePath: string;
   hasCategories: boolean;
-  fields: CollectionField[];
+  fields: FieldDraft[];
   singleTemplatePageId: string | null;
   archiveTemplatePageId: string | null;
 }
@@ -165,7 +162,7 @@ const Collections = () => {
       basePath: c.basePath,
       categoryBasePath: c.categoryBasePath,
       hasCategories: c.hasCategories,
-      fields: c.fields ?? [],
+      fields: (c.fields ?? []).map((f) => ({ ...f, saved: f })),
       singleTemplatePageId: c.singleTemplatePageId,
       archiveTemplatePageId: c.archiveTemplatePageId,
     });
@@ -240,7 +237,7 @@ const Collections = () => {
       basePath: form.basePath.trim() || toKey(form.name).replace(/_/g, "-"),
       categoryBasePath: form.categoryBasePath.trim() || "category",
       hasCategories: form.hasCategories,
-      fields: form.fields,
+      fields: form.fields.map(({ saved: _saved, ...field }) => field),
       singleTemplatePageId: form.singleTemplatePageId,
       archiveTemplatePageId: form.archiveTemplatePageId,
     };
@@ -665,7 +662,7 @@ const Collections = () => {
 };
 
 interface FieldRowProps {
-  field: CollectionField;
+  field: FieldDraft;
   index: number;
   isFirst: boolean;
   isLast: boolean;
@@ -682,8 +679,6 @@ const FieldRow = ({
   onRemove,
   onMove,
 }: FieldRowProps) => {
-  const optionsText = (field.options ?? []).map((o) => o.label).join(", ");
-
   return (
     <div className="rounded-lg border p-3 space-y-3">
       <div className="flex items-start gap-2">
@@ -694,10 +689,11 @@ const FieldRow = ({
               value={field.label}
               onChange={(e) => {
                 const label = e.target.value;
-                // Keep key in sync only if it still matches the derived key.
+                // Keep a new field's key in sync while it still matches the label.
+                // A saved key never changes: entries store their values under it.
                 const derived = toKey(field.label);
                 onChange(
-                  field.key === derived || !field.key
+                  !field.saved && (field.key === derived || !field.key)
                     ? { label, key: toKey(label) }
                     : { label }
                 );
@@ -708,6 +704,8 @@ const FieldRow = ({
             <Label className="text-xs">Key</Label>
             <Input
               value={field.key}
+              readOnly={!!field.saved}
+              className={field.saved ? "bg-muted text-muted-foreground" : undefined}
               onChange={(e) => onChange({ key: toKey(e.target.value) })}
             />
           </div>
@@ -773,17 +771,11 @@ const FieldRow = ({
       {field.type === "select" && (
         <div className="space-y-1">
           <Label className="text-xs">Options (comma separated)</Label>
-          <Input
-            value={optionsText}
+          <CommaInput
+            values={(field.options ?? []).map((o) => o.label)}
             placeholder="Easy, Medium, Hard"
-            onChange={(e) =>
-              onChange({
-                options: e.target.value
-                  .split(",")
-                  .map((s) => s.trim())
-                  .filter(Boolean)
-                  .map((label) => ({ label, value: label })),
-              })
+            onChange={(labels) =>
+              onChange({ options: labels.map((label) => ({ label, value: label })) })
             }
           />
         </div>
@@ -792,16 +784,12 @@ const FieldRow = ({
       {field.type === "list" && (
         <div className="space-y-1">
           <Label className="text-xs">List item fields (comma separated labels)</Label>
-          <Input
-            value={(field.listItemFields ?? []).map((f) => f.label).join(", ")}
+          <CommaInput
+            values={(field.listItemFields ?? []).map((f) => f.label)}
             placeholder="Text"
-            onChange={(e) =>
+            onChange={(labels) =>
               onChange({
-                listItemFields: e.target.value
-                  .split(",")
-                  .map((s) => s.trim())
-                  .filter(Boolean)
-                  .map((label) => ({ label, key: toKey(label), type: "text" as const })),
+                listItemFields: listItemFieldsFor(labels, field.saved?.listItemFields),
               })
             }
           />
