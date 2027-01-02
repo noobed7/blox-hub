@@ -80,6 +80,11 @@ export const useUnsavedGuard = (dirty: boolean) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
       const anchor = (e.target as HTMLElement | null)?.closest?.("a[href]");
       if (!anchor || anchor.getAttribute("target") === "_blank") return;
+      // Links of the page being built are only pictures of links.
+      if (anchor.closest("[data-bf-preview]")) {
+        e.preventDefault();
+        return;
+      }
       const href = anchor.getAttribute("href") ?? "";
       if (!href.startsWith("/")) return;
       e.preventDefault();

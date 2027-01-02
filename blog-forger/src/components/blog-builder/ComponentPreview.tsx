@@ -106,6 +106,14 @@ interface ComponentPreviewProps {
   dataContext?: DataContext;
 }
 
+/**
+ * Nothing shown in the builder or Preview may leave it: a link tapped to select
+ * a block, or out of curiosity, would throw the editor away.
+ */
+const stopLinks = (e: React.MouseEvent) => {
+  if ((e.target as HTMLElement).closest("a[href]")) e.preventDefault();
+};
+
 export const ComponentPreview = ({ component, isSelected, dataContext }: ComponentPreviewProps) => {
   const strings = useSiteStrings();
   const { type } = component;
@@ -1141,10 +1149,15 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
   const block = props.hidden === true ? <div className="opacity-40" data-hidden="true">{renderComponent()}</div> : renderComponent();
 
   return (
-    <div className={cn(
-      "relative group",
-      isSelected && "ring-2 ring-primary ring-offset-2 ring-offset-background rounded-lg"
-    )}>
+    <div
+      data-bf-preview=""
+      onClickCapture={stopLinks}
+      onAuxClickCapture={stopLinks}
+      className={cn(
+        "relative group",
+        isSelected && "ring-2 ring-primary ring-offset-2 ring-offset-background rounded-lg"
+      )}
+    >
       {sharedInfo ? (
         // Linked block: violet frame + badge, so it is obvious that edits reach other pages.
         <div className={cn("rounded-lg border-2", SHARED_RING)}>
