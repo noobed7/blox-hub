@@ -14,8 +14,6 @@ import {
   MessageSquare,
   Clock,
   Users,
-  GripVertical,
-  Trash2,
   Heart,
   Flame,
   X
@@ -23,9 +21,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { useDroppable } from "@dnd-kit/core";
-import { SortableContext, verticalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
+import { useContext } from "react";
+import { ColumnContext } from "./columns";
 import { blockAttrs, LAYOUT } from "@style";
 import { HeaderPreview } from "./HeaderPreview";
 import { SocialIcon } from "./SocialIcon";
@@ -105,135 +102,14 @@ type TagItem = { label: string; link: string };
 interface ComponentPreviewProps {
   component: BlogComponent;
   isSelected: boolean;
-  onSelect?: (id: string) => void;
-  onDelete?: (id: string) => void;
   /** Optional sample data so bound components preview realistic content. */
   dataContext?: DataContext;
 }
 
-// Nested sortable item for two-column layout
-interface NestedSortableItemProps {
-  component: BlogComponent;
-  isSelected: boolean;
-  onSelect: (id: string) => void;
-  onDelete: (id: string) => void;
-  dataContext?: DataContext;
-}
-
-const NestedSortableItem = ({ component, isSelected, onSelect, onDelete, dataContext }: NestedSortableItemProps) => {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: component.id });
-
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-  };
-
-  return (
-    <div
-      ref={setNodeRef}
-      style={style}
-      className={cn(
-        "relative group",
-        isDragging && "opacity-50 z-50"
-      )}
-      onClick={(e) => {
-        e.stopPropagation();
-        onSelect(component.id);
-      }}
-    >
-      <div className={cn(
-        "absolute left-0 top-0 -translate-x-full pr-2 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col gap-1 z-10",
-        isSelected && "opacity-100"
-      )}>
-        <button
-          {...attributes}
-          {...listeners}
-          className="p-1 rounded bg-muted hover:bg-muted/80 cursor-grab active:cursor-grabbing"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <GripVertical className="h-3 w-3 text-muted-foreground" />
-        </button>
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onDelete(component.id);
-          }}
-          className="p-1 rounded bg-destructive/10 hover:bg-destructive/20 text-destructive"
-        >
-          <Trash2 className="h-3 w-3" />
-        </button>
-      </div>
-      <ComponentPreview component={component} isSelected={isSelected} dataContext={dataContext} />
-    </div>
-  );
-};
-
-// Droppable zone for nested components
-interface NestedDropZoneProps {
-  id: string;
-  components: BlogComponent[];
-  selectedId: string | null;
-  onSelect: (id: string) => void;
-  onDelete: (id: string) => void;
-  label: string;
-  width: number;
-  gap?: number;
-  dataContext?: DataContext;
-}
-
-const NestedDropZone = ({ id, components, selectedId, onSelect, onDelete, label, width, gap = 40, dataContext }: NestedDropZoneProps) => {
-  const { setNodeRef, isOver } = useDroppable({ id });
-  const basis = `calc(${width}% - ${((gap * width) / 100).toFixed(2)}px)`;
-
-  return (
-    <div style={{ flex: `0 1 ${basis}` }} className="w-full min-w-0 lg:w-auto">
-      <div
-        ref={setNodeRef}
-        className={cn(
-          "min-h-[200px] border-2 border-dashed rounded-lg transition-colors",
-          isOver && "border-primary bg-primary/5",
-          components.length === 0 && "flex items-center justify-center"
-        )}
-      >
-        {components.length === 0 ? (
-          <div className="text-center p-6 text-muted-foreground">
-            <p className="font-medium mb-1">{label}</p>
-            <p className="text-xs">Drag components here</p>
-          </div>
-        ) : (
-          <SortableContext
-            items={components.map(c => c.id)}
-            strategy={verticalListSortingStrategy}
-          >
-            <div className="p-2 space-y-2">
-              {components.map((component) => (
-                <NestedSortableItem
-                  key={component.id}
-                  component={component}
-                  isSelected={selectedId === component.id}
-                  onSelect={onSelect}
-                  onDelete={onDelete}
-                  dataContext={dataContext}
-                />
-              ))}
-            </div>
-          </SortableContext>
-        )}
-      </div>
-    </div>
-  );
-};
-
 export const ComponentPreview = ({ component, isSelected, dataContext }: ComponentPreviewProps) => {
   const strings = useSiteStrings();
   const { type } = component;
+  const renderColumn = useContext(ColumnContext);
   const sharedInfo = useSharedInfo(component.sharedId);
   // Merge stored props over schema defaults so every field has a value and
   // previously "ignored" props are honored consistently.
@@ -1081,88 +957,35 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
         const reverseOnMobile = (props.reverseOnMobile as boolean) === true;
         const columnDirection = reverseOnMobile ? "flex-col-reverse lg:flex-row" : "flex-col lg:flex-row";
         
-        // If no callbacks provided (preview mode), render nested components directly
-        if (!component.onSelect || !component.onDelete) {
-          return (
-            <div
-              {...root}
-              className={cn("flex gap-y-6 lg:gap-y-0", columnDirection)}
-              style={{ columnGap: `${gap}px` }}
-            >
-              {/* Left Column */}
-              <div style={{ flex: `0 1 calc(${leftWidth}% - ${((gap * leftWidth) / 100).toFixed(2)}px)` }} className="w-full min-w-0 lg:w-auto">
-                {leftContent.length === 0 ? (
-                  <div className="p-6 border-2 border-dashed rounded-lg text-center text-muted-foreground">
-                    <p className="font-medium mb-2">Main Content Area ({leftWidth}%)</p>
-                    <p className="text-sm">Drag components here</p>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {leftContent.map((nestedComponent) => (
-                      <ComponentPreview 
-                        key={nestedComponent.id} 
-                        component={nestedComponent} 
-                        isSelected={false} 
-                        dataContext={dataContext}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-              
-              {/* Right Column */}
-              <div style={{ flex: `0 1 calc(${rightWidth}% - ${((gap * rightWidth) / 100).toFixed(2)}px)` }} className="w-full min-w-0 lg:w-auto">
-                {rightContent.length === 0 ? (
-                  <div className="p-6 border-2 border-dashed rounded-lg text-center text-muted-foreground">
-                    <p className="font-medium mb-2">Sidebar ({rightWidth}%)</p>
-                    <p className="text-sm">Drag widgets here</p>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {rightContent.map((nestedComponent) => (
-                      <ComponentPreview 
-                        key={nestedComponent.id} 
-                        component={nestedComponent} 
-                        isSelected={false} 
-                        dataContext={dataContext}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          );
-        }
-        
-        // Builder mode with drag-and-drop
+        const columns = [
+          { zone: "leftContent" as const, blocks: leftContent, width: leftWidth, name: "Main Content" },
+          { zone: "rightContent" as const, blocks: rightContent, width: rightWidth, name: "Sidebar" },
+        ];
+
         return (
           <div
-              {...root}
-              className={cn("flex gap-y-6 lg:gap-y-0", columnDirection)}
+            {...root}
+            className={cn("flex gap-y-6 lg:gap-y-0", columnDirection)}
             style={{ columnGap: `${gap}px` }}
           >
-            <NestedDropZone
-              id={`${component.id}-left`}
-              components={leftContent}
-              selectedId={component.selectedId || null}
-              onSelect={component.onSelect}
-              onDelete={component.onDelete}
-              label={`Main Content (${leftWidth}%)`}
-              width={leftWidth}
-              gap={gap}
-              dataContext={dataContext}
-            />
-            <NestedDropZone
-              id={`${component.id}-right`}
-              components={rightContent}
-              selectedId={component.selectedId || null}
-              onSelect={component.onSelect}
-              onDelete={component.onDelete}
-              label={`Sidebar (${rightWidth}%)`}
-              width={rightWidth}
-              gap={gap}
-              dataContext={dataContext}
-            />
+            {columns.map(({ zone, blocks, width, name }) => (
+              <div key={zone} style={{ flex: `0 1 calc(${width}% - ${((gap * width) / 100).toFixed(2)}px)` }} className="w-full min-w-0 lg:w-auto">
+                {renderColumn ? (
+                  renderColumn({ parentId: component.id, zone, blocks, label: `${name} (${width}%)` })
+                ) : blocks.length === 0 ? (
+                  <div className="p-6 border-2 border-dashed rounded-lg text-center text-muted-foreground">
+                    <p className="font-medium">{name} ({width}%)</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {/* Like the live site, previews leave hidden blocks out. */}
+                    {blocks.filter((c) => c.props.hidden !== true).map((nested) => (
+                      <ComponentPreview key={nested.id} component={nested} isSelected={false} dataContext={dataContext} />
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
         );
       }

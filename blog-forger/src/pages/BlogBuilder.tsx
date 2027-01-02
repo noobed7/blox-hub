@@ -12,13 +12,13 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { arrayMove } from "@dnd-kit/sortable";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { ComponentPalette, getComponentMeta } from "@/components/blog-builder/ComponentPalette";
 import {
   SharedInfoContext,
   findInTree,
   mapTree,
+  walkTree,
   pageCountFor,
   pagesLabel,
   sharedInstances,
@@ -26,6 +26,16 @@ import {
   stripShared,
   type SharedInfo,
 } from "@/components/blog-builder/sharedBlocks";
+import {
+  ZONE_NAMES,
+  canGoIn,
+  insertBlock,
+  locate,
+  moveBlock,
+  removeBlock,
+  samePlace,
+  type Place,
+} from "@/components/blog-builder/tree";
 import { CopyBlocksDialog } from "@/components/blog-builder/CopyBlocksDialog";
 import { BuilderCanvas } from "@/components/blog-builder/BuilderCanvas";
 import { PropertyPanel } from "@/components/blog-builder/PropertyPanel";
@@ -130,6 +140,8 @@ const BlogBuilder = () => {
 
   const [components, setComponents] = useState<BlogComponent[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Column chosen with its "Add block here" button; the next added block goes there.
+  const [addTarget, setAddTarget] = useState<Place>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeDrag, setActiveDrag] = useState<{
     label: string;
@@ -583,14 +595,27 @@ const BlogBuilder = () => {
   // Prefer a specific drop target (an item or a column zone) over the generic
   // "canvas" container, so a new component lands where the pointer is instead
   // of always falling back to the end of the list.
-  const collisionDetection: CollisionDetection = useCallback((args) => {
-    const pointerCollisions = pointerWithin(args);
+  const collisionDetection: CollisionDetection = (args) => {
+    const data = args.active.data.current;
+    const type = data?.isNew
+      ? (data.type as ComponentType)
+      : findInTree(components, String(args.active.id))?.type;
+    const allowed = {
+      ...args,
+      droppableContainers: args.droppableContainers.filter((d) => canGoIn(type, d.data.current?.place ?? null)),
+    };
+    const pointerCollisions = pointerWithin(allowed);
+    // Several targets nest under the pointer; the smallest is the one meant.
+    const area = (id: string | number) => {
+      const r = args.droppableRects.get(id);
+      return r ? r.width * r.height : Infinity;
+    };
     const collisions = pointerCollisions.length
-      ? pointerCollisions
-      : rectIntersection(args);
+      ? [...pointerCollisions].sort((a, b) => area(a.id) - area(b.id))
+      : rectIntersection(allowed);
     const specific = collisions.filter((c) => c.id !== "canvas");
     return specific.length ? specific : collisions;
-  }, []);
+  };
 
   const newId = (type: string) =>
     `${type}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -620,21 +645,41 @@ const BlogBuilder = () => {
     }, 120);
   };
 
-  // Tap/click in the palette: insert after the selected block (or at the end).
+  /**
+   * Where a tapped or copied block goes: the chosen column, else right after the
+   * selected block (in the same column), else the end of the page.
+   */
+  const placeFor = (type: ComponentType): { place: Place; index?: number } => {
+    if (addTarget && findInTree(components, addTarget.parentId) && canGoIn(type, addTarget)) {
+      return { place: addTarget };
+    }
+    const selected = selectedId ? locate(components, selectedId) : null;
+    if (!selected) return { place: null };
+    if (canGoIn(type, selected.place)) return { place: selected.place, index: selected.index + 1 };
+    const top = components.findIndex((c) => findInTree([c], selected.block.id));
+    return { place: null, index: top + 1 };
+  };
+
+  // Tap/click in the palette.
   const handleAddComponent = (type: ComponentType) => {
     const nc = makeComponent(type);
-    const nested = selectedId ? findNested(selectedId) : null;
-    const anchorId = nested ? nested.parentId : selectedId;
-    setComponents((prev) => {
-      const at = anchorId ? prev.findIndex((c) => c.id === anchorId) : -1;
-      const next = [...prev];
-      next.splice(at === -1 ? next.length : at + 1, 0, nc);
-      return reindex(next);
-    });
-    setSelectedId(nc.id);
-    setMobilePaletteOpen(false);
-    scrollToBlock(nc.id);
+    const { place, index } = placeFor(type);
+    setComponents((prev) => insertBlock(prev, nc, place, index));
+    finishAdd(nc.id);
     toast.success(`${getComponentMeta(type)?.label ?? "Block"} added`);
+  };
+
+  const finishAdd = (id: string) => {
+    setSelectedId(id);
+    setAddTarget(null);
+    setMobilePaletteOpen(false);
+    scrollToBlock(id);
+  };
+
+  const handleAddTo = (place: NonNullable<Place>) => {
+    setSelectedId(null);
+    setAddTarget(place);
+    if (!isDesktop) setMobilePaletteOpen(true);
   };
 
   // Re-link blocks that carry a sharedId to the current shared library: they take the
@@ -660,34 +705,29 @@ const BlogBuilder = () => {
     source: BlogComponent,
     { replace, linked }: { replace: boolean; linked: boolean }
   ) => {
-    const copy = linked
+    const linkedCopy = linked
       ? linkToLibrary(cloneWithNewIds(source))
       : mapTree([cloneWithNewIds(source)], stripShared)[0];
     // A pagination link to a list that isn't on this page falls back to automatic.
-    const binding = copy.props.binding as { query?: { target?: string } } | undefined;
-    if (binding?.query?.target && !components.some((c) => c.id === binding.query?.target)) {
-      copy.props = { ...copy.props, binding: { ...binding, query: { ...binding.query, target: undefined } } };
-    }
-    const before = components;
-    setComponents((prev) => {
-      const next = [...prev];
-      const existing = replace ? next.findIndex((c) => c.type === copy.type) : -1;
-      if (existing !== -1) {
-        next[existing] = copy;
-        return reindex(next);
-      }
-      // Headers belong at the top, footers at the bottom, the rest after the selection.
-      const selected = next.findIndex((c) => c.id === selectedId);
-      const at =
-        copy.type === "header" ? 0
-        : copy.type === "footer" || selected === -1 ? next.length
-        : selected + 1;
-      next.splice(at, 0, copy);
-      return reindex(next);
+    const [copy] = mapTree([linkedCopy], (c) => {
+      const binding = c.props.binding as { query?: { target?: string } } | undefined;
+      if (!binding?.query?.target || findInTree(components, binding.query.target)) return c;
+      return { ...c, props: { ...c.props, binding: { ...binding, query: { ...binding.query, target: undefined } } } };
     });
-    setSelectedId(copy.id);
-    setMobilePaletteOpen(false);
-    scrollToBlock(copy.id);
+    const before = components;
+    let existing: BlogComponent | undefined;
+    if (replace) walkTree(components, (c) => { if (!existing && c.type === copy.type) existing = c; });
+    // Headers belong at the top, footers at the bottom, unless a column was chosen.
+    const { place, index } =
+      !addTarget && copy.type === "header" ? { place: null, index: 0 }
+      : !addTarget && copy.type === "footer" ? { place: null, index: undefined }
+      : placeFor(copy.type);
+    const replaced = existing;
+    setComponents((prev) =>
+      replaced ? mapTree(prev, (c) => (c.id === replaced.id ? { ...copy, order: c.order } : c))
+      : insertBlock(prev, copy, place, index)
+    );
+    finishAdd(copy.id);
     toast.success(
       copy.sharedId
         ? `${replace ? "Block replaced" : "Block added"} - linked to shared block`
@@ -700,89 +740,26 @@ const BlogBuilder = () => {
   };
 
   const handleMoveComponent = (id: string, dir: -1 | 1) => {
-    const top = components.findIndex((c) => c.id === id);
-    if (top !== -1) {
-      const to = top + dir;
-      if (to < 0 || to >= components.length) return;
-      setComponents((prev) => reindex(arrayMove(prev, top, to)));
-      scrollToBlock(id);
-      return;
-    }
-    const nested = findNested(id);
-    if (!nested) return;
-    setComponents((prev) =>
-      prev.map((c) => {
-        if (c.id !== nested.parentId) return c;
-        const list = [...((c.props[nested.zone] as BlogComponent[]) || [])];
-        const to = nested.index + dir;
-        if (to < 0 || to >= list.length) return c;
-        return { ...c, props: { ...c.props, [nested.zone]: arrayMove(list, nested.index, to) } };
-      })
-    );
+    const at = locate(components, id);
+    if (!at || at.index + dir < 0) return;
+    setComponents((prev) => moveBlock(prev, id, at.place, at.index + dir));
+    scrollToBlock(id);
+  };
+
+  const handleMoveTo = (id: string, place: Place, index?: number) => {
+    setComponents((prev) => moveBlock(prev, id, place, index));
+    setSelectedId(id);
+    scrollToBlock(id);
   };
 
   const handleDuplicateComponent = (id: string) => {
-    const top = components.findIndex((c) => c.id === id);
-    if (top !== -1) {
-      const copy = cloneWithNewIds(components[top]);
-      setComponents((prev) => {
-        const next = [...prev];
-        next.splice(top + 1, 0, copy);
-        return reindex(next);
-      });
-      setSelectedId(copy.id);
-      scrollToBlock(copy.id);
-      toast.success("Block duplicated");
-      return;
-    }
-    const nested = findNested(id);
-    if (!nested) return;
-    const parent = components.find((c) => c.id === nested.parentId);
-    const original = ((parent?.props[nested.zone] as BlogComponent[]) || [])[nested.index];
-    if (original) {
-      const copy = cloneWithNewIds(original);
-      insertIntoZone(nested.parentId, nested.zone, copy, nested.index + 1);
-      setSelectedId(copy.id);
-      toast.success("Block duplicated");
-    }
-  };
-
-  const reindex = (list: BlogComponent[]) =>
-    list.map((c, i) => ({ ...c, order: i }));
-
-  // Locate an id inside a two-column layout's zones.
-  const findNested = (
-    id: string
-  ): { parentId: string; zone: "leftContent" | "rightContent"; index: number } | null => {
-    for (const c of components) {
-      if (c.type !== "two-column-layout") continue;
-      const left = (c.props.leftContent as BlogComponent[]) || [];
-      const li = left.findIndex((n) => n.id === id);
-      if (li !== -1) return { parentId: c.id, zone: "leftContent", index: li };
-      const right = (c.props.rightContent as BlogComponent[]) || [];
-      const ri = right.findIndex((n) => n.id === id);
-      if (ri !== -1) return { parentId: c.id, zone: "rightContent", index: ri };
-    }
-    return null;
-  };
-
-  const insertIntoZone = (
-    parentId: string,
-    zone: "leftContent" | "rightContent",
-    component: BlogComponent,
-    index: number
-  ) => {
-    setComponents((prev) =>
-      prev.map((c) => {
-        if (c.id === parentId && c.type === "two-column-layout") {
-          const content = [...((c.props[zone] as BlogComponent[]) || [])];
-          const at = Math.min(Math.max(index, 0), content.length);
-          content.splice(at, 0, component);
-          return { ...c, props: { ...c.props, [zone]: content } };
-        }
-        return c;
-      })
-    );
+    const at = locate(components, id);
+    if (!at) return;
+    const copy = cloneWithNewIds(at.block);
+    setComponents((prev) => insertBlock(prev, copy, at.place, at.index + 1));
+    setSelectedId(copy.id);
+    scrollToBlock(copy.id);
+    toast.success("Block duplicated");
   };
 
   const handleDragStart = (event: DragStartEvent) => {
@@ -824,59 +801,26 @@ const BlogBuilder = () => {
       return activeCenter > overCenter;
     })();
 
+    // Dropped on a column, on a block (on the page or in a column), or on the page.
+    const column = over.data.current?.column ? (over.data.current.place as Place) : null;
+    const overBlock = column ? null : locate(components, overId);
+    const place = column ?? overBlock?.place ?? null;
+
     if (activeData?.isNew) {
-      const newComponent = makeComponent(activeData.type as ComponentType);
-
-      // Dropped on an empty column zone.
-      if (overId.endsWith("-left") || overId.endsWith("-right")) {
-        const parentId = overId.replace(/-(left|right)$/, "");
-        const zone = overId.endsWith("-left") ? "leftContent" : "rightContent";
-        insertIntoZone(parentId, zone, newComponent, Number.MAX_SAFE_INTEGER);
-        setSelectedId(newComponent.id);
-        return;
-      }
-
-      // Dropped over a component that lives inside a column zone.
-      const nested = findNested(overId);
-      if (nested) {
-        insertIntoZone(
-          nested.parentId,
-          nested.zone,
-          newComponent,
-          nested.index + (dropIsAfter ? 1 : 0)
-        );
-        setSelectedId(newComponent.id);
-        return;
-      }
-
-      // Dropped over a top-level component → insert at that position.
-      const topIndex = components.findIndex((c) => c.id === overId);
-      if (topIndex !== -1) {
-        setComponents((prev) => {
-          const next = [...prev];
-          next.splice(topIndex + (dropIsAfter ? 1 : 0), 0, newComponent);
-          return reindex(next);
-        });
-        setSelectedId(newComponent.id);
-        return;
-      }
-
-      // Fallback (empty canvas / gaps) → append to the end.
-      setComponents((prev) => reindex([...prev, newComponent]));
-      setSelectedId(newComponent.id);
+      const added = makeComponent(activeData.type as ComponentType);
+      const index = overBlock ? overBlock.index + (dropIsAfter ? 1 : 0) : undefined;
+      setComponents((prev) => insertBlock(prev, added, place, index));
+      setSelectedId(added.id);
+      setAddTarget(null);
       return;
     }
 
-    // Reordering existing top-level components.
-    if (active.id !== over.id) {
-      setComponents((items) => {
-        const oldIndex = items.findIndex((i) => i.id === active.id);
-        if (oldIndex === -1) return items;
-        let newIndex = items.findIndex((i) => i.id === over.id);
-        if (newIndex === -1) newIndex = items.length - 1;
-        return reindex(arrayMove(items, oldIndex, newIndex));
-      });
-    }
+    const id = String(active.id);
+    const from = locate(components, id);
+    if (!from || id === overId) return;
+    let index = overBlock?.index;
+    if (overBlock && !samePlace(from.place, place) && dropIsAfter) index = overBlock.index + 1;
+    setComponents((prev) => moveBlock(prev, id, place, index));
   };
 
   // Editing a linked block updates every instance of it on this page too, so the
@@ -928,58 +872,17 @@ const BlogBuilder = () => {
     toast.success("Now independent. It keeps its look but no longer follows the shared block.");
   };
 
-  const handleDeleteComponent = useCallback(
-    (id: string) => {
-      const before = components;
-      toast("Block deleted", {
-        duration: 8000,
-        action: { label: "Undo", onClick: () => setComponents(before) },
-      });
-      const mainComponent = components.find((c) => c.id === id);
-      if (mainComponent) {
-        setComponents((prev) => prev.filter((c) => c.id !== id));
-        if (selectedId === id) setSelectedId(null);
-        return;
-      }
-      setComponents((prev) =>
-        prev.map((c) => {
-          if (c.type === "two-column-layout") {
-            const leftContent = (c.props.leftContent as BlogComponent[]) || [];
-            const rightContent = (c.props.rightContent as BlogComponent[]) || [];
-            return {
-              ...c,
-              props: {
-                ...c.props,
-                leftContent: leftContent.filter((item) => item.id !== id),
-                rightContent: rightContent.filter((item) => item.id !== id),
-              },
-            };
-          }
-          return c;
-        })
-      );
-      if (selectedId === id) setSelectedId(null);
-    },
-    [selectedId, components]
-  );
-
-  useEffect(() => {
-    const handleNestedSelect = (e: Event) => {
-      const customEvent = e as CustomEvent;
-      setSelectedId(customEvent.detail.id);
-    };
-    const handleNestedDelete = (e: Event) => {
-      const customEvent = e as CustomEvent;
-      handleDeleteComponent(customEvent.detail.id);
-    };
-
-    window.addEventListener("component-select", handleNestedSelect);
-    window.addEventListener("component-delete", handleNestedDelete);
-    return () => {
-      window.removeEventListener("component-select", handleNestedSelect);
-      window.removeEventListener("component-delete", handleNestedDelete);
-    };
-  }, [handleDeleteComponent]);
+  const handleDeleteComponent = (id: string) => {
+    const before = components;
+    toast("Block deleted", {
+      duration: 8000,
+      action: { label: "Undo", onClick: () => setComponents(before) },
+    });
+    const next = removeBlock(components, id);
+    setComponents(next);
+    // Deleting columns also removes whatever was selected inside them.
+    if (selectedId && !findInTree(next, selectedId)) setSelectedId(null);
+  };
 
   useEffect(() => {
     if (!showPreview) return;
@@ -998,6 +901,7 @@ const BlogBuilder = () => {
       return;
     }
     setSelectedId(null);
+    setAddTarget(null);
     // Templates saved in the browser may contain links to shared blocks.
     setComponents(templateComponents.map((c) => linkToLibrary(c)));
     setCurrentTemplateId(templateId || null);
@@ -1172,6 +1076,7 @@ const BlogBuilder = () => {
     }
     setComponents([]);
     setSelectedId(null);
+    setAddTarget(null);
     setCurrentPageId(null);
     setCurrentTemplateId(null);
     setDesignEdit(null);
@@ -1213,6 +1118,35 @@ const BlogBuilder = () => {
           />
         </div>
       </div>
+      {addTarget && (
+        <div role="status" className="space-y-2 border-b border-border bg-primary/10 p-3 text-sm">
+          <p className="font-medium">Adding to the {ZONE_NAMES[addTarget.zone]}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-11 lg:h-9"
+              onClick={() => {
+                setMobilePaletteOpen(false);
+                setShowCopy(true);
+              }}
+            >
+              <Copy className="h-4 w-4 mr-2" /> Copy from a page
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-11 lg:h-9"
+              onClick={() => {
+                setAddTarget(null);
+                setMobilePaletteOpen(false);
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
       <ScrollArea className="flex-1 min-h-0">
         <div className="p-3">
           <ComponentPalette
@@ -1269,9 +1203,15 @@ const BlogBuilder = () => {
         <BuilderCanvas
           components={components}
           selectedId={selectedId}
-          onSelect={setSelectedId}
+          onSelect={(id) => {
+            setSelectedId(id);
+            setAddTarget(null);
+          }}
           onDelete={handleDeleteComponent}
           onMove={handleMoveComponent}
+          onMoveTo={handleMoveTo}
+          onAddTo={handleAddTo}
+          addTarget={addTarget}
           onDuplicate={handleDuplicateComponent}
           onEdit={(id) => {
             setSelectedId(id);
@@ -1322,12 +1262,24 @@ const BlogBuilder = () => {
                     />
                   </DialogContent>
                 </Dialog>
-                <Button variant="outline" size="sm" className="h-11 lg:h-9" onClick={() => setShowCopy(true)}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-11 lg:h-9"
+                  onClick={() => {
+                    // On a phone a column chosen earlier is no longer on screen.
+                    if (!isDesktop) setAddTarget(null);
+                    setShowCopy(true);
+                  }}
+                >
                   <Copy className="h-4 w-4 mr-2" /> Copy block
                 </Button>
                 <CopyBlocksDialog
                   open={showCopy}
-                  onOpenChange={setShowCopy}
+                  onOpenChange={(open) => {
+                    setShowCopy(open);
+                    if (!open && !isDesktop) setAddTarget(null);
+                  }}
                   currentPageId={currentPageId}
                   components={components}
                   onCopy={handleCopyBlock}
@@ -1521,7 +1473,13 @@ const BlogBuilder = () => {
         {/* Mobile drawers for palette + properties */}
         {!isDesktop && (
           <>
-            <Sheet open={mobilePaletteOpen} onOpenChange={setMobilePaletteOpen}>
+            <Sheet
+              open={mobilePaletteOpen}
+              onOpenChange={(open) => {
+                setMobilePaletteOpen(open);
+                if (!open) setAddTarget(null);
+              }}
+            >
               <SheetContent side="left" className="w-[88vw] max-w-sm p-0 flex flex-col h-[100dvh]">
                 <SheetHeader className="p-3 pr-12 border-b border-border text-left">
                   <SheetTitle>Tap a block to add it</SheetTitle>
@@ -1545,7 +1503,10 @@ const BlogBuilder = () => {
             <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t border-border bg-background/95 backdrop-blur p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
               <Button
                 className="h-11 px-3"
-                onClick={() => setMobilePaletteOpen(true)}
+                onClick={() => {
+                  setAddTarget(null);
+                  setMobilePaletteOpen(true);
+                }}
                 aria-label="Add block"
               >
                 <Plus className="h-5 w-5 mr-1" /> Add
