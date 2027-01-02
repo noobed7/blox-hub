@@ -29,7 +29,7 @@ import { SocialIcon } from "./SocialIcon";
 import { useSiteStrings } from "./siteStrings";
 import { RecipeDetails } from "./RecipeDetails";
 import type { Recipe } from "@/lib/recipe";
-import { mergeWithDefaults, applyBinding, type DataContext } from "./schema";
+import { mergeWithDefaults, applyBinding, isLeftOut, type DataContext } from "./schema";
 import { Youtube, Linkedin, Link2, Megaphone, Calendar } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Image as ImageIcon } from "lucide-react";
@@ -987,7 +987,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
                 ) : (
                   <div className="space-y-2">
                     {/* Like the live site, previews leave hidden blocks out. */}
-                    {blocks.filter((c) => c.props.hidden !== true).map((nested) => (
+                    {blocks.filter((c) => !isLeftOut(c.props, dataContext)).map((nested) => (
                       <ComponentPreview key={nested.id} component={nested} isSelected={false} dataContext={dataContext} />
                     ))}
                   </div>
@@ -1146,7 +1146,7 @@ export const ComponentPreview = ({ component, isSelected, dataContext }: Compone
   };
 
   // Hidden blocks are dimmed in the builder; the live site and full preview leave them out.
-  const block = props.hidden === true ? <div className="opacity-40" data-hidden="true">{renderComponent()}</div> : renderComponent();
+  const block = isLeftOut(props, dataContext) ? <div className="opacity-40" data-hidden="true">{renderComponent()}</div> : renderComponent();
 
   return (
     <div

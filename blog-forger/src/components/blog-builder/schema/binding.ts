@@ -179,6 +179,10 @@ export interface DataContext {
     results?: Record<string, QueryResultView>;
 }
 
+/** Whether visitors of the page shown do not get this block. */
+export const isLeftOut = (props: Record<string, unknown>, ctx: DataContext | undefined): boolean =>
+    props.hidden === true || (props.hideOnCategory === true && Boolean(ctx?.category));
+
 const isRecord = (v: unknown): v is Record<string, unknown> =>
     typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -293,6 +297,7 @@ export function applyBinding(
     if (component.type === "post-meta" && ctx?.entry && binding?.mode !== "static") {
         const meta = { ...component.props };
         if (ctx.entry.publishedOn) meta.date = formatEntryDate(ctx.entry.publishedOn);
+        if (ctx.authorName) meta.author = ctx.authorName;
         const { basePath, categoryBasePath } = ctx.collection ?? {};
         meta.categories = ctx.entry.categories.map((c) => ({
             name: c.name,

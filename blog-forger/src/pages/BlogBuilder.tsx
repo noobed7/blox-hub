@@ -49,7 +49,7 @@ import { useSettings, SETTINGS_QUERY_KEYS } from "@/hooks/useSettings";
 import { PendingBanner, PendingList, type PendingItems } from "@/components/blog-builder/PendingChanges";
 import { ComponentPreview } from "@/components/blog-builder/ComponentPreview";
 import { BlogComponent, ComponentType } from "@/components/blog-builder/types";
-import { makeDefaultProps, getBinding } from "@/components/blog-builder/schema";
+import { makeDefaultProps, getBinding, isLeftOut } from "@/components/blog-builder/schema";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -116,6 +116,7 @@ import { sharedBlocksApi, settingsApi } from "@/lib/api";
 import type { SharedBlockRecord, SharedUpdate, PageRecord, PageStatus, UpdatePageInput } from "@/lib/api/types";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCollectionsList } from "@/hooks/useCollections";
+import { useCollectionsData } from "@/hooks/useCollectionsData";
 import { useEntriesList } from "@/hooks/useEntries";
 import { useCategoriesList } from "@/hooks/useCategories";
 import { categoryOptionLabel, nestCategories } from "@/lib/categories";
@@ -418,31 +419,48 @@ const BlogBuilder = () => {
     [previewEntries, selectedEntryId]
   );
 
+  // Blocks that name no collection list the template's own, else the first one,
+  // as on the public site. Blocks may name further collections.
+  const defaultCollection = templateCollection ?? collectionsQuery.data?.[0];
+  const listedCollections = useMemo(
+    () =>
+      (collectionsQuery.data ?? []).filter(
+        (c) => c.id === defaultCollection?.id || referencedCollectionSlugs.has(c.slug)
+      ),
+    [collectionsQuery.data, defaultCollection, referencedCollectionSlugs]
+  );
+  const listedData = useCollectionsData(listedCollections);
+
   // Prefer a live context built from real data; fall back to synthetic sample
   // data only when a templated collection has no entries yet.
   const previewContext = useMemo(() => {
-    if (!previewCollection) return undefined;
-    if (previewEntries.length === 0) {
-      return templateCollection ? buildSampleContext(templateCollection) : undefined;
-    }
-    return buildLivePreviewContext({
-      collection: previewCollection,
-      entries: previewEntries,
-      categories: previewCategories,
+    const primary = listedData.find((d) => d.collection.id === defaultCollection?.id);
+    if (!primary) return undefined;
+    const live = buildLivePreviewContext({
+      ...primary,
+      others: listedData.filter((d) => d !== primary),
       components,
       selectedEntry,
       implicit: templateRole === "archive",
       pageCategory: templateRole === "archive" ? previewCategorySlug || null : null,
     });
+    const context =
+      templateCollection && primary.entries.length === 0
+        ? { ...buildSampleContext(templateCollection), results: live.results }
+        : live;
+    return {
+      ...context,
+      authorName: blogSettings?.authorName?.trim() || blogSettings?.siteTitle?.trim() || "",
+    };
   }, [
-    previewCollection,
+    listedData,
+    defaultCollection,
     templateCollection,
     templateRole,
-    previewEntries,
-    previewCategories,
     components,
     selectedEntry,
     previewCategorySlug,
+    blogSettings,
   ]);
 
   // Remember the shared version each linked block on the page was loaded at.
@@ -1208,7 +1226,7 @@ const BlogBuilder = () => {
             setSelectedId(id);
             setMobilePropsOpen(true);
           }}
-          dataContext={previewContext && { ...previewContext, authorName: blogSettings?.authorName ?? "" }}
+          dataContext={previewContext}
           editing={mobilePropsOpen}
         />
         </SharedInfoContext.Provider>
@@ -1772,10 +1790,7 @@ const BlogBuilder = () => {
               ) : (
                 <div className="w-full">
                   {components
-                    .filter(
-                      (component) =>
-                        component.props?.hidden !== true
-                    )
+                    .filter((component) => !isLeftOut(component.props, previewContext))
                     .map((component) => (
                       <div key={component.id}>
                         <ComponentPreview

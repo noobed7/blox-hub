@@ -67,9 +67,12 @@ const flatten = (components: BlogComponent[]): BlogComponent[] => {
 };
 
 interface LivePreviewArgs {
+  /** The collection that blocks naming none of their own list. */
   collection: CollectionRecord;
   entries: EntryRecord[];
   categories: CategoryRecord[];
+  /** Further collections that blocks on the page name. */
+  others?: CollectionData[];
   components: BlogComponent[];
   selectedEntry?: EntryRecord | null;
   page?: number;
@@ -88,17 +91,8 @@ interface LivePreviewArgs {
  * step required. Query components are filled with actual entries (mirroring the
  * server-side loader), and single-entry bindings read from the selected entry.
  */
-export const buildLivePreviewContext = ({
-  collection,
-  entries,
-  categories,
-  components,
-  selectedEntry,
-  page = 1,
-  implicit = false,
-  pageCategory = null,
-}: LivePreviewArgs): DataContext => {
-  const imageField = imageFieldOf(collection);
+/** One collection's data, shaped for the blocks that list it. */
+const viewsOf = ({ collection, entries, categories }: CollectionData) => {
   const catsById = new Map(categories.map((c) => [c.id, c]));
   const entryViews = entries.map((e) => toEntryView(collection, e, catsById));
   const categoryViews = categories.map((c) => toCategoryView(collection, c));
@@ -116,6 +110,39 @@ export const buildLivePreviewContext = ({
     const covered = coveredBy(slug);
     return list.filter((e) => e.categories.some((c) => covered.has(c.id)));
   };
+  return {
+    collection,
+    // Lists on the public site only hold published entries.
+    listed: entryViews.filter((_, i) => entries[i].status !== "draft"),
+    categoryViews,
+    topViews,
+    filedUnder,
+    catsById,
+    imageField: imageFieldOf(collection),
+  };
+};
+
+interface CollectionData {
+  collection: CollectionRecord;
+  entries: EntryRecord[];
+  categories: CategoryRecord[];
+}
+
+export const buildLivePreviewContext = ({
+  collection,
+  entries,
+  categories,
+  others = [],
+  components,
+  selectedEntry,
+  page = 1,
+  implicit = false,
+  pageCategory = null,
+}: LivePreviewArgs): DataContext => {
+  const primary = viewsOf({ collection, entries, categories });
+  const sources = new Map(others.map((o) => [o.collection.slug, viewsOf(o)]));
+  sources.set(collection.slug, primary);
+  const { imageField, catsById } = primary;
 
   const results: Record<string, QueryResultView> = {};
   const queryComps = flatten(components).filter((c) => isQueryComponent(c.type));
@@ -147,12 +174,13 @@ export const buildLivePreviewContext = ({
     const explicit = binding?.mode === "query";
     const q = explicit ? (binding!.query ?? {}) : {};
 
-    // We only hold data for `collection`. Fill a component when it explicitly
-    // targets this collection, or (archive templates) when it implicitly uses
-    // the current collection. This mirrors the server so preview == live.
-    const usesCurrent = !q.collection && (implicit || explicit);
-    const appliesToThis = q.collection === collection.slug || usesCurrent;
-    if (!appliesToThis) continue;
+    // Fill a component when it names a collection, or (archive templates) when
+    // it implicitly uses the current one. This mirrors the server so preview == live.
+    const source = q.collection
+      ? sources.get(q.collection)
+      : implicit || explicit ? primary : undefined;
+    if (!source) continue;
+    const { categoryViews, topViews, filedUnder } = source;
 
     // Popular recipes use their own "max items"; others use the limit (default 12).
     const maxItems = (comp.props as Record<string, unknown>).maxItems;
@@ -172,18 +200,19 @@ export const buildLivePreviewContext = ({
         page: 1,
         totalPages: 1,
         total: views.length,
-        basePath: collection.basePath,
-        categoryBasePath: collection.categoryBasePath,
-        imageField,
+        basePath: source.collection.basePath,
+        categoryBasePath: source.collection.categoryBasePath,
+        imageField: source.imageField,
       };
       continue;
     }
 
-    let list = entryViews;
+    let list = source.listed;
     if (typeof q.category === "string" && q.category && q.category !== "current") {
       list = filedUnder(list, q.category);
     } else if (
       pageCategory &&
+      categoryViews.some((c) => c.slug === pageCategory) &&
       comp.type !== "popular-recipes" &&
       (!q.category || q.category === "current")
     ) {
@@ -211,9 +240,9 @@ export const buildLivePreviewContext = ({
       page,
       totalPages: Math.max(1, Math.ceil(total / limit)),
       total,
-      basePath: collection.basePath,
-      categoryBasePath: collection.categoryBasePath,
-      imageField,
+      basePath: source.collection.basePath,
+      categoryBasePath: source.collection.categoryBasePath,
+      imageField: source.imageField,
     };
   }
 
@@ -231,7 +260,7 @@ export const buildLivePreviewContext = ({
       total: tgt.total,
       basePath: tgt.basePath,
       categoryBasePath: tgt.categoryBasePath,
-      imageField,
+      imageField: tgt.imageField,
     };
   }
 
@@ -239,6 +268,7 @@ export const buildLivePreviewContext = ({
 
   return {
     entry: activeEntry ? toEntryView(collection, activeEntry, catsById) : undefined,
+    category: pageCategory ? primary.categoryViews.find((c) => c.slug === pageCategory) : undefined,
     collection: {
       slug: collection.slug,
       name: collection.name,
