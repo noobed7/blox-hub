@@ -5,7 +5,7 @@ Steps that need account access, secrets or a person. Do them in order.
 ## 1. Code
 
 - [ ] Push `feat/wire-comments-settings`, merge its PR.
-- [ ] Push `feat/launch-readiness`, open a PR against `master`, review and merge.
+- [ ] Push `feat/launch-readiness`, open a PR against `master` (text in `PR_DESCRIPTION.md`), review and merge.
 - [ ] Commit the updated `.env.example` files (add `R2_ENDPOINT`, `R2_REGION`).
 
 ## 2. Hosting and secrets
@@ -26,8 +26,9 @@ Steps that need account access, secrets or a person. Do them in order.
 ## 3. Database
 
 - [ ] Back up the production database if it already has data.
-- [ ] From `backend/`: `DATABASE_URL='<production>' npm run db:migrate` (includes 0010 to 0013, then the recipe format conversion,
-      which keeps the originals in the `recipe_data_backup` table).
+- [ ] From `backend/`: `DATABASE_URL='<production>' npm run db:migrate`. It applies the SQL migrations
+      (0010 to 0018), then converts stored content to the current formats (recipes keep their originals in
+      the `recipe_data_backup` table). Run it together with deploying the new code, not before.
 - [ ] Create her account:
       `INSERT INTO tenant_metadata (admin_email) VALUES ('<her Google email>') RETURNING client_guid;`
 
@@ -35,9 +36,16 @@ Steps that need account access, secrets or a person. Do them in order.
 
 - [ ] Sign in to the admin as her and press **Set up recipe blog**.
 - [ ] Set language to Bulgarian and timezone to Europe/Sofia in Settings.
-- [ ] Run the import, image and comment scripts as described in
-      `backend/scripts/migration/README.md`: dry run first, then `--apply`.
-      They have only been tested with fake data.
+- [ ] Run the recipe import, **photo**, comment and tag scripts as described in
+      `backend/scripts/migration/README.md`: dry run first, then `--apply`. The photo script has only
+      been tested with fake data. Until it has run, photos load from the old site and vanish when it closes.
+- [ ] Import the About and Contacts pages with `backend/scripts/import-wp-pages.mjs` (set `WP_API_BASE`;
+      usage is at the top of the script).
+- [ ] After the photo script, check that no page still loads pictures from the old address, including
+      the newsletter picture and the category tiles.
+- [ ] Open **Design** in the admin and check colours and fonts; check block sizes under a block's
+      **Size and layout**. Publish the pages that are still drafts.
+- [ ] Replace leftover sample content: the "about me" box on the recipe page, and any test categories.
 - [ ] Check recipes whose titles are duplicated (their old links may not redirect).
 - [ ] Rewrite the About and Contacts text and choose the home page content.
 - [ ] Open `/contacts` and check the text. With no contact page of your own, a recipe blog shows
@@ -49,6 +57,8 @@ Steps that need account access, secrets or a person. Do them in order.
 ## 5. Check by hand before switching the domain
 
 - [ ] Sign in, create a recipe with a Bulgarian title and photo, preview, publish, edit, unpublish.
+- [ ] In the builder, change a style and a size, press **Save draft** and confirm the live site is unchanged,
+      then **Publish** and confirm it changed.
 - [ ] Find an old recipe with search and the status and category filters.
 - [ ] Post a comment, approve it, reply, and check it shows only on that recipe.
 - [ ] Send the contact form and sign up to the newsletter; both appear in the admin.
@@ -77,6 +87,10 @@ Steps that need account access, secrets or a person. Do them in order.
 ## Known limits at launch
 
 - Newsletter sign-ups are stored only. Sending needs an email service (export the CSV).
+- Subscribers of the old blog are not imported.
+- "Save and make live" on the Design screen is immediate; in the builder, changes go live on Publish.
+- The recipe editor has no autosave.
+- Photos served through a proxy such as `i0.wp.com`, or by relative address, are not moved by the photo script.
 - No email notification for new comments or messages.
 - Rate limits are per server instance.
 - Auto-approval of "previously approved" commenters trusts an unverified email.
