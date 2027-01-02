@@ -41,6 +41,8 @@ export type CommentDetail = {
     content: string;
     status: string;
     parentId: string | null;
+    /** A reply written from the admin, which needs no moderation. */
+    isAdmin: boolean;
     date: string;
     replies: CommentDetail[];
 };

@@ -173,6 +173,8 @@ export interface CommentRecord {
   content: string;
   status: CommentStatus;
   parentId: string | null;
+  /** A reply written from the admin, which needs no moderation. */
+  isAdmin: boolean;
   date: string;
   replies: CommentRecord[];
 }

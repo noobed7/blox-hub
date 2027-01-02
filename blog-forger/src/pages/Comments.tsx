@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Check, X, Reply, CornerDownRight, Trash2, Loader2 } from "lucide-react";
 import {
-  useCommentsList,
+  useCommentThreads,
   useDeleteComment,
   useReplyToComment,
   useUpdateCommentStatus,
@@ -56,15 +56,18 @@ const Comments = () => {
   const [commentToDelete, setCommentToDelete] = useState<CommentRecord | null>(null);
   const [replyText, setReplyText] = useState("");
 
-  const commentsQuery = useCommentsList({
-    status: statusFilter === "all" ? undefined : statusFilter,
-  });
+  const commentsQuery = useCommentThreads(statusFilter === "all" ? undefined : statusFilter);
   const updateStatus = useUpdateCommentStatus();
   const replyToComment = useReplyToComment();
   const deleteComment = useDeleteComment();
 
-  const comments = commentsQuery.data?.comments ?? [];
-  const counts = commentsQuery.data?.counts ?? { approved: 0, pending: 0, spam: 0 };
+  // A new comment shifts the pages along, so the same thread can arrive twice.
+  const comments = [
+    ...new Map(
+      (commentsQuery.data?.pages ?? []).flatMap((p) => p.comments).map((c) => [c.id, c])
+    ).values(),
+  ];
+  const counts = commentsQuery.data?.pages[0]?.counts ?? { approved: 0, pending: 0, spam: 0 };
   const totalCount = counts.approved + counts.pending + counts.spam;
 
   const errorMessage =
@@ -133,6 +136,31 @@ const Comments = () => {
       setCommentToDelete(null);
     }
   };
+
+  const moderationButtons = (comment: CommentRecord) => (
+    <>
+      <Button
+        variant="outline"
+        size="sm"
+        className="order-first text-green-600 hover:text-green-700"
+        onClick={() => handleApprove(comment.id)}
+        disabled={updateStatus.isPending}
+      >
+        <Check className="mr-2 h-4 w-4" />
+        Approve
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        className="text-destructive hover:text-destructive"
+        onClick={() => handleMarkSpam(comment.id)}
+        disabled={updateStatus.isPending}
+      >
+        <X className="mr-2 h-4 w-4" />
+        Mark as Spam
+      </Button>
+    </>
+  );
 
   return (
     <AdminLayout title="Comments" subtitle="Manage and moderate user comments">
@@ -204,30 +232,7 @@ const Comments = () => {
                         <Reply className="mr-2 h-4 w-4" />
                         Reply
                       </Button>
-                      {comment.status === "pending" && (
-                        <>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="order-first text-green-600 hover:text-green-700"
-                            onClick={() => handleApprove(comment.id)}
-                            disabled={updateStatus.isPending}
-                          >
-                            <Check className="mr-2 h-4 w-4" />
-                            Approve
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="text-destructive hover:text-destructive"
-                            onClick={() => handleMarkSpam(comment.id)}
-                            disabled={updateStatus.isPending}
-                          >
-                            <X className="mr-2 h-4 w-4" />
-                            Mark as Spam
-                          </Button>
-                        </>
-                      )}
+                      {comment.status === "pending" && moderationButtons(comment)}
                       <Button
                         variant="outline"
                         size="sm"
@@ -245,20 +250,50 @@ const Comments = () => {
                 {comment.replies && comment.replies.map((reply) => (
                   <div key={reply.id} className="ml-4 sm:ml-14 flex gap-3 sm:gap-4 rounded-lg border border-dashed bg-accent/30 p-3 sm:p-4">
                     <CornerDownRight className="h-4 w-4 text-muted-foreground shrink-0 mt-1" />
-                    <div className="flex-1">
+                    <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="font-medium text-sm">{reply.author}</p>
-                        <Badge variant="secondary" className="text-xs">Admin</Badge>
+                        {reply.isAdmin ? (
+                          <Badge variant="secondary" className="text-xs">Admin</Badge>
+                        ) : (
+                          getStatusBadge(reply.status)
+                        )}
                         <span className="text-xs text-muted-foreground">
                           {formatDistanceToNow(new Date(reply.date), { addSuffix: true })}
                         </span>
                       </div>
-                      <p className="text-sm mt-1">{reply.content}</p>
+                      {!reply.isAdmin && (
+                        <p className="text-sm text-muted-foreground break-words">{reply.email}</p>
+                      )}
+                      <p className="text-sm mt-1 break-words">{reply.content}</p>
+                      <div className="flex flex-wrap gap-2 pt-2">
+                        {!reply.isAdmin && reply.status === "pending" && moderationButtons(reply)}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-destructive hover:text-destructive"
+                          onClick={() => handleDeleteClick(reply)}
+                        >
+                          <Trash2 className="mr-2 h-4 w-4" />
+                          Delete
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 ))}
               </div>
               ))
+            )}
+            {commentsQuery.hasNextPage && (
+              <Button
+                variant="outline"
+                className="min-h-11 w-full"
+                onClick={() => commentsQuery.fetchNextPage()}
+                disabled={commentsQuery.isFetchingNextPage}
+              >
+                {commentsQuery.isFetchingNextPage && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Load more
+              </Button>
             )}
           </CardContent>
         </Card>

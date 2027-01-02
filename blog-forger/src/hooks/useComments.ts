@@ -1,4 +1,5 @@
 import {
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
@@ -26,6 +27,15 @@ export const useCommentsList = (
     queryFn: () => commentsApi.list({ page, limit, status }),
   });
 };
+
+/** The moderation list, loaded a page at a time. */
+export const useCommentThreads = (status?: CommentStatus, limit = 50) =>
+  useInfiniteQuery({
+    queryKey: [...COMMENTS_QUERY_KEYS.all, "threads", { status, limit }],
+    queryFn: ({ pageParam }) => commentsApi.list({ page: pageParam, limit, status }),
+    initialPageParam: 1,
+    getNextPageParam: (last) => (last.page < last.totalPages ? last.page + 1 : undefined),
+  });
 
 export const useUpdateCommentStatus = () => {
   const qc = useQueryClient();

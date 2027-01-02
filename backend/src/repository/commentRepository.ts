@@ -1,10 +1,13 @@
-import { and, count, desc, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import db, { DbOrTx } from "@/db";
 import { collectionEntriesTable, collectionsTable, commentsTable } from "@/db/index";
 import { CommentStatus, COMMENT_STATUS } from "../constants/commentStatus";
 
 type CommentRow = typeof commentsTable.$inferSelect;
 type NewComment = typeof commentsTable.$inferInsert;
+
+/** Replies written from the admin carry no email address; visitors must give one. */
+const fromVisitor = or(isNull(commentsTable.parentId), ne(commentsTable.email, ""));
 
 export const commentRepository = {
     getById: async (
@@ -33,16 +36,28 @@ export const commentRepository = {
         tx?: DbOrTx
     ): Promise<{ rows: CommentRow[]; total: number }> => {
         const client = tx ?? db;
-        const where = status
-            ? and(
-                eq(commentsTable.clientGuid, clientGuid),
-                eq(commentsTable.status, status),
-                isNull(commentsTable.parentId)
-            )
-            : and(
-                eq(commentsTable.clientGuid, clientGuid),
-                isNull(commentsTable.parentId)
-            );
+        // Threads are listed by their first comment. With a status filter, a thread
+        // also qualifies when a visitor's reply in it has that status.
+        const where = and(
+            eq(commentsTable.clientGuid, clientGuid),
+            isNull(commentsTable.parentId),
+            status
+                ? or(
+                    eq(commentsTable.status, status),
+                    inArray(
+                        commentsTable.id,
+                        client.select({ id: sql<string>`${commentsTable.parentId}` })
+                            .from(commentsTable)
+                            .where(and(
+                                eq(commentsTable.clientGuid, clientGuid),
+                                eq(commentsTable.status, status),
+                                isNotNull(commentsTable.parentId),
+                                ne(commentsTable.email, "")
+                            ))
+                    )
+                )
+                : undefined
+        );
 
         const [rows, [{ total }]] = await Promise.all([
             client.select()
@@ -210,7 +225,7 @@ export const commentRepository = {
             .from(commentsTable)
             .where(and(
                 eq(commentsTable.clientGuid, clientGuid),
-                isNull(commentsTable.parentId)
+                fromVisitor
             ))
             .groupBy(commentsTable.status);
 

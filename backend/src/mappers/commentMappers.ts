@@ -33,6 +33,7 @@ export const toCommentDetail = (
     content: row.content,
     status: row.status,
     parentId: row.parentId,
+    isAdmin: Boolean(row.parentId) && row.email === "",
     date: row.createdOn.toISOString(),
     replies,
 });

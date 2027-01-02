@@ -45,7 +45,7 @@ const Dashboard = () => {
   const { siteUrl } = useSiteUrl();
 
   const collections = collectionsQuery.data ?? [];
-  const pendingCount = pendingQuery.data?.total ?? 0;
+  const pendingCount = pendingQuery.data?.counts.pending ?? 0;
   const unreadCount = messagesQuery.data?.unread ?? 0;
 
   return (
