@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
 import BlogBuilder from "@/pages/BlogBuilder";
+import { Toaster } from "@/components/ui/sonner";
 import type { BlogComponent } from "@/components/blog-builder/types";
 
 /** The real builder against a mocked API, as a phone sees it (no media query matches). */
@@ -37,9 +38,23 @@ interface Options {
   content: BlogComponent[];
   shared?: unknown[];
   otherPages?: unknown[];
+  /** Saving is not answered until this resolves. */
+  hold?: Promise<void>;
 }
 
-export const renderBuilder = async ({ content, shared = [], otherPages = [] }: Options) => {
+/** The database stores JSON as jsonb, which does not keep the order of keys. */
+const asStored = (value: unknown): unknown =>
+  Array.isArray(value)
+    ? value.map(asStored)
+    : value && typeof value === "object"
+      ? Object.fromEntries(
+          Object.entries(value)
+            .sort(([a], [b]) => a.length - b.length || a.localeCompare(b))
+            .map(([k, v]) => [k, asStored(v)])
+        )
+      : value;
+
+export const renderBuilder = async ({ content, shared = [], otherPages = [], hold }: Options) => {
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   Element.prototype.scrollIntoView = () => {};
 
@@ -49,12 +64,15 @@ export const renderBuilder = async ({ content, shared = [], otherPages = [] }: O
     new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
   vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
     const { pathname } = new URL(input);
+    // A network is never instant: answers arrive after React has re-rendered.
+    await new Promise((done) => setTimeout(done, 5));
     if (pathname === "/api/pages/p1") {
       if (init?.method !== "PUT") return reply(page);
       const body = JSON.parse(String(init.body));
       saved.push(body);
-      page.content = body.content;
-      return reply({ draft: { ...page, content: body.content }, published: null });
+      await hold;
+      page.content = asStored(body.content) as BlogComponent[];
+      return reply({ draft: page, published: null });
     }
     if (pathname === "/api/pages") return reply({ pages: [page, ...otherPages], total: 1 });
     if (pathname === "/api/shared-blocks") return reply(shared);
@@ -66,6 +84,7 @@ export const renderBuilder = async ({ content, shared = [], otherPages = [] }: O
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={["/blog-builder?id=p1"]}>
         <BlogBuilder />
+        <Toaster />
       </MemoryRouter>
     </QueryClientProvider>
   );
@@ -77,6 +96,9 @@ export const renderBuilder = async ({ content, shared = [], otherPages = [] }: O
   const block = (id: string) => canvas().querySelector<HTMLElement>(`[data-block-id="${id}"]`)!;
   return {
     ...view,
+    /** The bodies of the save requests, and the page as the server holds it. */
+    requests: saved,
+    server: page,
     canvas,
     block,
     select: (id: string) => fireEvent.click(block(id).querySelector("[data-bf-id]")!),

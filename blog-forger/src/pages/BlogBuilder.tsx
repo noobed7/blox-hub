@@ -108,7 +108,7 @@ import {
 import { usePagesList, PAGES_QUERY_KEYS } from "@/hooks/usePages";
 import { useCreateSharedBlock, useSharedBlocks, SHARED_BLOCKS_QUERY_KEY } from "@/hooks/useSharedBlocks";
 import { sharedBlocksApi, settingsApi } from "@/lib/api";
-import type { SharedBlockRecord, SharedUpdate, PageStatus, UpdatePageInput } from "@/lib/api/types";
+import type { SharedBlockRecord, SharedUpdate, PageRecord, PageStatus, UpdatePageInput } from "@/lib/api/types";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCollectionsList } from "@/hooks/useCollections";
 import { useEntriesList } from "@/hooks/useEntries";
@@ -132,6 +132,10 @@ type PageMeta = {
 };
 
 const EMPTY_META: PageMeta = { title: "", description: "", category: "" };
+
+/** For telling whether anything is unsaved. The database does not keep the order of keys. */
+const snapshotOf = (components: BlogComponent[], meta: PageMeta) =>
+  stableStringify({ components, meta });
 
 const BlogBuilder = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -180,9 +184,11 @@ const BlogBuilder = () => {
   const sharedBase = useRef<Record<string, { updatedAt: string; propsJson: string }>>({});
 
   // Serialized "last saved/loaded" state, used for unsaved-changes protection.
-  const [savedSnapshot, setSavedSnapshot] = useState(() =>
-    JSON.stringify({ components: [], meta: EMPTY_META })
-  );
+  const [savedSnapshot, setSavedSnapshot] = useState(() => snapshotOf([], EMPTY_META));
+  // The page as it is on screen now, for code that runs after waiting on the server.
+  const onScreen = useRef("");
+  onScreen.current = snapshotOf(components, pageMeta);
+  const loadedPageId = useRef<string | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -436,27 +442,32 @@ const BlogBuilder = () => {
     }
   }, [pageIdFromUrl, currentPageId]);
 
-  useEffect(() => {
-    if (!pageQuery.data) return;
+  /** Shows the page as the server has it; nothing is unsaved afterwards. */
+  const showServerPage = (page: PageRecord) => {
+    const content = page.content ?? [];
+    const meta = {
+      title: page.title ?? "",
+      description: page.description ?? "",
+      category: page.category ?? "",
+    };
     // The server already resolved linked blocks to their current shared version.
-    rememberSharedBase(pageQuery.data.content ?? [], pageQuery.data.sharedVersions ?? {});
-    setComponents(pageQuery.data.content ?? []);
-    setPageMeta({
-      title: pageQuery.data.title ?? "",
-      description: pageQuery.data.description ?? "",
-      category: pageQuery.data.category ?? "",
-    });
-    setSavedSnapshot(
-      JSON.stringify({
-        components: pageQuery.data.content ?? [],
-        meta: {
-          title: pageQuery.data.title ?? "",
-          description: pageQuery.data.description ?? "",
-          category: pageQuery.data.category ?? "",
-        },
-      })
-    );
+    rememberSharedBase(content, page.sharedVersions ?? {});
+    loadedPageId.current = page.id;
+    setComponents(content);
+    setPageMeta(meta);
+    setSavedSnapshot(snapshotOf(content, meta));
+  };
+
+  useEffect(() => {
+    const page = pageQuery.data;
+    if (!page) return;
+    // The same page fetched again (after a save, or coming back to the tab)
+    // never replaces changes that are not saved yet.
+    if (loadedPageId.current === page.id && onScreen.current !== savedSnapshot) return;
+    showServerPage(page);
     setShowTemplates(false);
+    // Only a new answer from the server is of interest, not later edits.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageQuery.data]);
 
   // If we land on /blog-builder with no id, show the templates picker (the
@@ -501,7 +512,7 @@ const BlogBuilder = () => {
 
   const isDirty = useMemo(
     () =>
-      designEdit !== null || JSON.stringify({ components, meta: pageMeta }) !== savedSnapshot,
+      designEdit !== null || snapshotOf(components, pageMeta) !== savedSnapshot,
     [components, pageMeta, designEdit, savedSnapshot]
   );
   const pagesQuery = usePagesList({ page: 1, limit: 100 });
@@ -972,39 +983,34 @@ const BlogBuilder = () => {
       status,
     };
 
-    const snapshotAtSave = JSON.stringify({
-      components,
-      meta: pageMeta,
-    });
+    const sentSnapshot = snapshotOf(components, pageMeta);
+    const sentDesign = designEdit;
 
     try {
-      if (currentPageId) {
-        const result = await updatePage.mutateAsync({
-          id: currentPageId,
-          input: payload,
-        });
-        toast.success(
-          status === "published" ? "Page published" : "Draft saved. Your site is unchanged until you publish."
-        );
-        rememberSharedBase(result.draft.content ?? [], result.draft.sharedVersions ?? {});
-        await refreshPending();
-        setDesignEdit(null);
-        // Keep editing the draft id (stable across saves)
-        setCurrentPageId(result.draft.id);
-        setSavedSnapshot(snapshotAtSave);
-        setSearchParams({ id: result.draft.id }, { replace: true });
+      const result = currentPageId
+        ? await updatePage.mutateAsync({ id: currentPageId, input: payload })
+        : await createPage.mutateAsync(payload);
+      toast.success(
+        currentPageId
+          ? status === "published" ? "Page published" : "Draft saved. Your site is unchanged until you publish."
+          : status === "published" ? "Page created and published" : "Draft created"
+      );
+      if (onScreen.current === sentSnapshot) {
+        showServerPage(result.draft);
       } else {
-        const result = await createPage.mutateAsync(payload);
-        toast.success(
-          status === "published" ? "Page created and published" : "Draft created"
-        );
+        // Edited while saving: keep those edits, which are still unsaved.
         rememberSharedBase(result.draft.content ?? [], result.draft.sharedVersions ?? {});
-        await refreshPending();
-        setDesignEdit(null);
-        setCurrentPageId(result.draft.id);
-        setSavedSnapshot(snapshotAtSave);
-        setSearchParams({ id: result.draft.id }, { replace: true });
+        loadedPageId.current = result.draft.id;
+        setSavedSnapshot(sentSnapshot);
       }
+      await refreshPending();
+      // A design change made while saving stays, now on top of what was saved.
+      setDesignEdit((now) =>
+        now === sentDesign || !now ? null : { design: now.design, base: sentDesign?.design ?? now.base }
+      );
+      // Keep editing the draft id (stable across saves)
+      setCurrentPageId(result.draft.id);
+      setSearchParams({ id: result.draft.id }, { replace: true });
     } catch (err) {
       const message =
         err instanceof ApiError || err instanceof Error
@@ -1083,9 +1089,8 @@ const BlogBuilder = () => {
     setCurrentTemplateId(null);
     setDesignEdit(null);
     setPageMeta(EMPTY_META);
-    setSavedSnapshot(
-      JSON.stringify({ components: [], meta: EMPTY_META })
-    );
+    setSavedSnapshot(snapshotOf([], EMPTY_META));
+    loadedPageId.current = null;
     navigate("/blog-builder", { replace: true });
     setShowTemplates(true);
   };
