@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 export const LEAVE_MESSAGE = "You have unsaved changes. Leave this page and lose them?";
 
@@ -19,6 +19,7 @@ const onGuardEntry = () => Boolean(window.history.state?.[MARK]);
  */
 export const useUnsavedGuard = (dirty: boolean) => {
   const navigate = useNavigate();
+  const { pathname, search } = useLocation();
   const releasing = useRef<Promise<void> | null>(null);
 
   const release = useCallback(() => {
@@ -104,7 +105,9 @@ export const useUnsavedGuard = (dirty: boolean) => {
       window.removeEventListener("beforeunload", onBeforeUnload);
       document.removeEventListener("click", onClick, true);
     };
-  }, [dirty, release, navigate]);
+    // The address can change while dirty (a new page gets its id on saving);
+    // the extra entry has to be added for the new one.
+  }, [dirty, release, navigate, pathname, search]);
 
   return { leave, release };
 };

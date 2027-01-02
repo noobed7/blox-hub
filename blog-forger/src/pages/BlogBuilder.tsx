@@ -61,6 +61,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
@@ -571,34 +572,8 @@ const BlogBuilder = () => {
     await Promise.all([refreshPending(), qc.invalidateQueries({ queryKey: PAGES_QUERY_KEYS.all })]);
   };
 
-  const isDirtyRef = useRef(false);
-  isDirtyRef.current = isDirty;
-
-  // Warn before closing/reloading the tab, or following an in-app link, while
-  // there are unsaved edits.
-  useEffect(() => {
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (!isDirtyRef.current) return;
-      e.preventDefault();
-      e.returnValue = "";
-    };
-    const onLinkClick = (e: MouseEvent) => {
-      if (!isDirtyRef.current || e.defaultPrevented) return;
-      const a = (e.target as HTMLElement | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
-      if (!a || a.target === "_blank" || a.origin !== window.location.origin) return;
-      if (a.pathname === window.location.pathname && a.search === window.location.search) return;
-      if (!confirm("You have unsaved changes. Leave without saving?")) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    };
-    window.addEventListener("beforeunload", onBeforeUnload);
-    document.addEventListener("click", onLinkClick, true);
-    return () => {
-      window.removeEventListener("beforeunload", onBeforeUnload);
-      document.removeEventListener("click", onLinkClick, true);
-    };
-  }, []);
+  // Reload, in-app links and the phone's Back button ask before losing edits.
+  const { leave, release } = useUnsavedGuard(isDirty);
 
   // Close the properties drawer when nothing is selected any more.
   useEffect(() => {
@@ -1005,9 +980,13 @@ const BlogBuilder = () => {
       setDesignEdit((now) =>
         now === sentDesign || !now ? null : { design: now.design, base: sentDesign?.design ?? now.base }
       );
-      // Keep editing the draft id (stable across saves)
-      setCurrentPageId(result.draft.id);
-      setSearchParams({ id: result.draft.id }, { replace: true });
+      // Keep editing the draft id (stable across saves). Only a new page needs
+      // its address changed.
+      if (result.draft.id !== pageIdFromUrl) {
+        await release();
+        setCurrentPageId(result.draft.id);
+        setSearchParams({ id: result.draft.id }, { replace: true });
+      }
     } catch (err) {
       const message =
         err instanceof ApiError || err instanceof Error
@@ -1069,16 +1048,7 @@ const BlogBuilder = () => {
     toast.success(`Template "${saveForm.name}" saved locally`);
   };
 
-  const handleNewPage = () => {
-    if (isDirty) {
-      if (
-        !confirm(
-          "Start a new page? Any unsaved changes to the current page will be lost."
-        )
-      ) {
-        return;
-      }
-    }
+  const handleNewPage = () => leave(() => {
     setComponents([]);
     setSelectedId(null);
     setAddTarget(null);
@@ -1090,7 +1060,7 @@ const BlogBuilder = () => {
     loadedPageId.current = null;
     navigate("/blog-builder", { replace: true });
     setShowTemplates(true);
-  };
+  });
 
   const isLoadingExisting = Boolean(pageIdFromUrl) && pageQuery.isLoading;
   const loadError =
@@ -1326,9 +1296,7 @@ const BlogBuilder = () => {
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem
                       className="min-h-11 lg:min-h-0"
-                      onSelect={() => {
-                        if (!isDirty || window.confirm("You have unsaved changes. Leave without saving them?")) navigate("/design");
-                      }}
+                      onSelect={() => void leave(() => navigate("/design"))}
                     >
                       <Palette className="h-4 w-4 mr-2" />
                       Blog design (colours, fonts)

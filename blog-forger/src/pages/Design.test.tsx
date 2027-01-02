@@ -8,6 +8,7 @@ vi.mock("@/hooks/useSettings", () => ({
   useSettings: () => ({ data: { design: { colors: { primary: "10 20% 30%" } }, designDraft }, isLoading: false, isError: false }),
   useUpdateSettings: () => ({ mutateAsync, isPending: false }),
 }));
+vi.mock("@/hooks/useUnsavedGuard", () => ({ useUnsavedGuard: () => ({}) }));
 vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({}) }));
 vi.mock("@/components/layout/AdminLayout", () => ({ AdminLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 

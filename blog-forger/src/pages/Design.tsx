@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Check, Loader2, RotateCcw, Save } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -16,6 +16,7 @@ import type { BlogComponent } from "@/components/blog-builder/types";
 import { StyleControl } from "@/components/design/StyleControls";
 import { readStyle, setStyle, withDesignStyles, type Screen } from "@/components/design/styleModel";
 import { useSettings, useUpdateSettings, SETTINGS_QUERY_KEYS } from "@/hooks/useSettings";
+import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import { useQueryClient } from "@tanstack/react-query";
 import { settingsApi } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -60,12 +61,7 @@ const Design = () => {
   const theme = resolveTheme(design);
   const vars = themeCssVars(design);
 
-  useEffect(() => {
-    if (!draft) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [draft]);
+  useUnsavedGuard(Boolean(draft));
 
   const samples = useMemo(
     () => SAMPLES.map(([type, props], order) => ({ id: `sample-${type}`, type, order, props: { ...mergeWithDefaults(type, {}), ...props } }) as BlogComponent),
