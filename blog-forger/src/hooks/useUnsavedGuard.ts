@@ -53,7 +53,17 @@ export const useUnsavedGuard = (dirty: boolean) => {
       void release();
       return;
     }
+    // Until our extra entry is there, a Back step is not the visitor's.
+    let armed = false;
+    let stale = false;
     const arm = () => {
+      if (stale) return;
+      // Dirty again before an earlier release finished: wait for it.
+      if (releasing.current) {
+        void releasing.current.then(arm);
+        return;
+      }
+      armed = true;
       if (onGuardEntry()) return;
       const state = window.history.state ?? {};
       window.history.pushState(
@@ -65,7 +75,7 @@ export const useUnsavedGuard = (dirty: boolean) => {
 
     let left = false;
     const onPopState = () => {
-      if (left || releasing.current || onGuardEntry()) return;
+      if (!armed || left || releasing.current || onGuardEntry()) return;
       if (window.confirm(LEAVE_MESSAGE)) {
         left = true;
         window.history.back();
@@ -101,6 +111,7 @@ export const useUnsavedGuard = (dirty: boolean) => {
     window.addEventListener("beforeunload", onBeforeUnload);
     document.addEventListener("click", onClick, true);
     return () => {
+      stale = true;
       window.removeEventListener("popstate", onPopState);
       window.removeEventListener("beforeunload", onBeforeUnload);
       document.removeEventListener("click", onClick, true);

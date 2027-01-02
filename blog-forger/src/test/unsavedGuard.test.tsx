@@ -113,3 +113,15 @@ it("does not overwrite unsaved settings with a refetch", async () => {
   fireEvent.click(screen.getByText("Discard mine and load the latest"));
   expect(title.value).toBe("Theirs");
 });
+
+it("does not ask when edited again right as the guard is released", async () => {
+  const confirm = vi.spyOn(window, "confirm");
+  await openForm();
+  fireEvent.click(screen.getByText("type"));
+  fireEvent.click(screen.getByText("save"));
+  fireEvent.click(screen.getByText("type"));
+  await waitFor(() => expect(window.history.state?.unsavedGuard).toBeTruthy());
+  await act(() => new Promise((done) => setTimeout(done, 20)));
+  expect(window.history.state?.unsavedGuard).toBeTruthy();
+  expect(confirm).not.toHaveBeenCalled();
+});
